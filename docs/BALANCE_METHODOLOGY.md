@@ -384,7 +384,7 @@ closure.
 | persistence (last observed level) | 6.85 / 3.10 | 6.85 / 3.10 |
 | climatology (the well's mean level in that season, other years) | 6.84 / **1.32** | 6.84 / 1.32 |
 
-![Measured depths (points) and the free-running model at sample wells, from the final fit and with the well's tehsil left out.](figures/fig_well_timeseries.png)
+![Measured depth to water (points) and modelled depth at one typical well for each aquifer type (rows) and store (shallow store, dug wells, left; deep store, bore and tube wells, right), CLOSED5. Solid: final fit, carried to the well by its factor $A_w$ from its first May reading; dashed: seasonal changes predicted with the well's tehsil left out, added up from the same start. Each well is the one in its group whose leave-one-tehsil-out error is closest to the group's median; the error in each title is the RMSE of the well's seasonal changes.](figures/fig_well_timeseries.png)
 
 ![Measured against predicted, tehsil left out: mean monsoon and dry-season change per well, net yearly change per well, and deep-store trend per tehsil.](figures/fig_scatter.png)
 
@@ -411,6 +411,79 @@ regions (0.015-0.05 in the others); share of shallow-assigned pumping actually d
 0.06-0.78 in granite. Recession exponent β = 1.02-1.52 (most near 1.1). Alluvium Sy₁ 0.06-0.12 (it was 0.04-0.10 in
 CLOSED3; the value moves with the recession term, so it is not identified on its own). Rural MWS medians, mm a year:
 pumping from S₁ 9, from S₂ 27, drainage 54, leakage 44, seepage 9, homes and animals 5.
+
+### 10.1 Performance by aquifer type, store and region (CLOSED5)
+
+All scores with each tehsil left out, on the seasonal changes (May→Nov and Nov→May) of the campaign wells, 2017-24
+(`fig_perf_regions.py`; `all3_perf_by_aquifer.csv`, `all3_perf_by_region.csv`). *Skill* = 1 − RMSE / RMSE of
+predicting no change; *r, anomaly* = correlation of the year-to-year departures from each well's mean seasonal change;
+*swing* = mean Nov→May change minus mean May→Nov change (how much deeper the water is in May than in November).
+
+| Aquifer type | Store | Wells / tehsils | RMSE (m) | No-change RMSE | Skill | Median tehsil RMSE | r, change | r, anomaly | Swing, wells / model (m) |
+|--------------------|-------|--------|------|------|------|------|------|-------|---------|
+| alluvium | deep | 132 / 9 | 3.88 | 4.20 | 0.08 | 2.78 | 0.40 | 0.17 | 3.2 / 1.4 |
+| alluvium | shallow | 196 / 14 | 3.30 | 3.81 | 0.13 | 2.91 | 0.53 | 0.23 | 4.9 / 2.8 |
+| basalt | deep | 24 / 8 | 8.29 | 9.35 | 0.11 | 6.87 | 0.48 | -0.12 | 13.8 / 4.4 |
+| basalt | shallow | 223 / 12 | 4.24 | 5.75 | 0.26 | 4.16 | 0.67 | 0.06 | 9.0 / 6.3 |
+| granite-gneiss | deep | 97 / 14 | 8.63 | 8.55 | -0.01 | 6.01 | 0.13 | -0.12 | 9.3 / 1.4 |
+| granite-gneiss | shallow | 276 / 17 | 5.15 | 6.62 | 0.22 | 4.53 | 0.63 | 0.28 | 9.4 / 4.6 |
+| schist-quartzite | deep | 7 / 4 | 4.29 | 5.36 | 0.20 | 3.16 | 0.62 | 0.02 | 8.2 / 4.2 |
+| schist-quartzite | shallow | 26 / 7 | 4.77 | 6.20 | 0.23 | 4.79 | 0.64 | 0.13 | 8.9 / 5.6 |
+| sedimentary | deep | 11 / 5 | 8.18 | 7.75 | -0.06 | 7.93 | 0.03 | 0.03 | 11.6 / -1.4 |
+| sedimentary | shallow | 92 / 7 | 3.79 | 5.06 | 0.25 | 3.25 | 0.67 | 0.10 | 7.1 / 4.2 |
+
+By region (aquifer type × rainfall band), groups with 5 or more wells:
+
+| Region (aquifer, rain) | Store | Wells / tehsils | RMSE (m) | No-change RMSE | Skill | Median tehsil RMSE | r, change | r, anomaly | Swing, wells / model (m) |
+|--------------------|-------|--------|------|------|------|------|------|-------|---------|
+| alluvium, 750-1000 mm | shallow | 61 / 6 | 2.91 | 3.40 | 0.14 | 2.54 | 0.53 | 0.09 | 4.7 / 2.7 |
+| alluvium, <750 mm | deep | 128 / 6 | 3.91 | 4.22 | 0.07 | 2.94 | 0.39 | 0.17 | 3.2 / 1.4 |
+| alluvium, <750 mm | shallow | 80 / 9 | 3.88 | 4.41 | 0.12 | 3.46 | 0.52 | 0.27 | 5.5 / 3.2 |
+| alluvium, >1000 mm | shallow | 55 / 2 | 2.18 | 2.68 | 0.19 | 1.91 | 0.58 | 0.15 | 4.0 / 2.1 |
+| basalt, 750-1000 mm | deep | 19 / 4 | 8.59 | 9.86 | 0.13 | 9.21 | 0.51 | -0.12 | 15.0 / 5.4 |
+| basalt, 750-1000 mm | shallow | 120 / 6 | 4.53 | 6.18 | 0.27 | 4.86 | 0.68 | 0.07 | 9.7 / 6.9 |
+| basalt, <750 mm | shallow | 49 / 3 | 3.98 | 5.15 | 0.23 | 3.63 | 0.63 | -0.01 | 8.2 / 5.2 |
+| basalt, >1000 mm | shallow | 54 / 5 | 3.39 | 4.78 | 0.29 | 3.25 | 0.71 | 0.14 | 7.5 / 5.1 |
+| granite-gneiss, 750-1000 mm | deep | 7 / 4 | 12.89 | 12.88 | -0.00 | 8.37 | -0.18 | -0.21 | 12.1 / -0.1 |
+| granite-gneiss, 750-1000 mm | shallow | 52 / 7 | 5.92 | 5.85 | -0.01 | 3.62 | 0.27 | 0.12 | 8.1 / 1.5 |
+| granite-gneiss, <750 mm | deep | 48 / 6 | 8.28 | 8.27 | -0.00 | 7.66 | 0.21 | -0.05 | 11.0 / 2.5 |
+| granite-gneiss, <750 mm | shallow | 108 / 6 | 5.73 | 8.04 | 0.29 | 5.56 | 0.71 | 0.33 | 12.7 / 7.0 |
+| granite-gneiss, >1000 mm | deep | 42 / 6 | 8.45 | 8.25 | -0.03 | 5.17 | -0.25 | -0.39 | 6.1 / -0.3 |
+| granite-gneiss, >1000 mm | shallow | 116 / 6 | 3.32 | 3.73 | 0.11 | 2.47 | 0.47 | 0.10 | 4.8 / 2.5 |
+| schist-quartzite, 750-1000 mm | shallow | 9 / 1 | 3.50 | 3.54 | 0.01 | 3.50 | 0.54 | 0.06 | 3.5 / 5.7 |
+| schist-quartzite, <750 mm | deep | 6 / 3 | 4.33 | 5.55 | 0.22 | 2.29 | 0.64 | 0.02 | 8.3 / 4.9 |
+| schist-quartzite, <750 mm | shallow | 13 / 5 | 5.50 | 7.39 | 0.26 | 5.34 | 0.67 | 0.14 | 11.8 / 5.9 |
+| sedimentary, 750-1000 mm | shallow | 16 / 3 | 5.13 | 7.10 | 0.28 | 5.47 | 0.69 | 0.05 | 10.6 / 7.0 |
+| sedimentary, >1000 mm | deep | 5 / 3 | 3.89 | 3.79 | -0.03 | 3.05 | -0.46 | -0.60 | 5.4 / -0.3 |
+| sedimentary, >1000 mm | shallow | 72 / 4 | 2.98 | 3.77 | 0.21 | 2.74 | 0.62 | 0.09 | 5.2 / 3.3 |
+
+![Leave-one-tehsil-out performance by region and store, CLOSED5. (a) RMSE of seasonal change, model (filled) against predicting no change (open). (b) Mean seasonal swing, model (filled) against wells (open). Groups with 5 or more wells.](figures/fig_perf_regions.png)
+
+**What this shows.**
+
+- *Shallow store, all aquifer types:* the model beats no change in every aquifer type (skill 0.13–0.26; correlation with the
+  observed change 0.53–0.67). Hard rock has the largest errors in metres (granite-gneiss 5.2 m, basalt 4.2 m) because
+  its swings are large (9 m), but also the largest skill (0.22–0.26). Alluvium has the smallest errors (3.3 m) because
+  its swings are small (4.9 m); its skill is lower (0.13). "Alluvium does well" is mostly "alluvium moves less".
+- *Deep store, hard rock: no skill.* Granite-gneiss (97 wells) and sedimentary (11) deep wells are predicted no better
+  than no change (skill −0.01, −0.06; r 0.13, 0.03); basalt (24) a little (0.11). The model's deep swing is 1–4 m
+  against 9–14 m in the wells. With the deep store's small storage coefficient fitted to the long-term trend, the
+  seasonal response the wells show is not reproduced; the deep wells' seasonal swing behaves more like the shallow
+  store's than like a slow, confined store. Alluvial tube wells (132) are fitted better (skill 0.08, r 0.40) because
+  alluvium is one store.
+- *Swings are under-predicted in every group,* by a third to a half in the shallow store (alluvium 4.9 vs 2.8 m,
+  basalt 9.0 vs 6.3 m, granite-gneiss 9.4 vs 4.6 m). This is the main remaining error. Since recharge and pumping are bounded by outside data, too small a swing points to too
+  large a fitted specific yield, or to monsoon recharge and dry-season pumping both being too small. The well factor
+  $A_w$ absorbs part of it at fitted wells, not at a left-out tehsil.
+- *By region,* the worst are granite-gneiss 750–1000 mm (shallow skill −0.01: the model swing 1.5 m against 8.1 m)
+  and the deep stores of all granite-gneiss and sedimentary regions; the best are basalt above 1000 mm (shallow skill
+  0.29), granite-gneiss below 750 mm (0.29) and sedimentary 750–1000 mm (0.28).
+- *Year-to-year (r, anomaly)* is low everywhere (−0.12 to 0.28); highest in granite-gneiss and alluvium shallow wells.
+
+**Next steps these point to:** (i) let the deep store respond seasonally where deep wells swing (a deep share of
+pumping drawn from storage near the well, or a seasonal storage coefficient fitted to the deep wells' swings, not
+only to their trend); (ii) test larger recharge and pumping within their bounds, and smaller $S_{y1}$, against the
+swings; (iii) granite-gneiss 750–1000 mm needs its own look (7 tehsils with near-zero modelled swing).
 
 ## 11. Limits and next steps
 

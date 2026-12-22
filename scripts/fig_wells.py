@@ -7,7 +7,8 @@ Well series: measured = every campaign reading (Jan, May, Aug, Nov). Modelled = 
 the end of each season (Nov, Feb, May), carried to the well as  d_well(t) = d_well(t0) + A_w (d_MWS(t) - d_MWS(t0)),
 with t0 the well's first May reading in 2017-24 and A_w its fitted well factor; and, from the test with the well's tehsil
 left out, the predicted seasonal changes added up from the same start. Sample wells: in each aquifer group, the well
-with at least 12 seasonal changes whose tehsil-left-out error is closest to that group's median (not the best wells).
+with at least 12 seasonal changes whose tehsil-left-out error is closest to that group's median (not the best wells),
+for each aquifer type (rows) and store (shallow and deep columns).
 """
 import sys
 from pathlib import Path
@@ -44,18 +45,26 @@ J["t"] = pd.to_datetime(dict(year=J.year + J.season.map(lambda s: END[s][0]), mo
 e = sp.assign(e2=(sp.pred - sp.ddtw) ** 2).groupby(["well", "uid", "deep"]).agg(n=("e2", "size"), rmse=("e2", "mean"))
 e["rmse"] = np.sqrt(e.rmse)
 e = e.reset_index()
-e["group"] = np.where(e.deep, "deep store (bore, tube)", e.uid.map(reg).map(
-    {"alluvium": "alluvium", "basalt": "basalt", "granite_gneiss": "granite and gneiss", "schist_quartzite":
-     "granite and gneiss", "sedimentary": "sedimentary"}))
-e = e[e.n >= 12]
+NAMES = {"alluvium": "alluvium", "basalt": "basalt", "granite_gneiss": "granite-gneiss",
+         "schist_quartzite": "schist-quartzite", "sedimentary": "sedimentary"}
+e["sub"] = e.uid.map(reg)
+e["store"] = np.where(e.deep, "deep", "shallow")
 picks = []
-for g, x in e.groupby("group"):
-    picks.append(x.iloc[(x.rmse - x.rmse.median()).abs().argsort().iloc[0]])
+for sub in NAMES:
+    for store in ["shallow", "deep"]:
+        x = e[(e["sub"] == sub) & (e.store == store)]
+        x = x[x.n >= 12] if (x.n >= 12).any() else x[x.n >= 6]
+        if len(x):
+            r = x.iloc[(x.rmse - x.rmse.median()).abs().argsort().iloc[0]].copy()
+            r["group"] = f"{NAMES[sub]}, {'deep store (bore, tube)' if store == 'deep' else 'shallow store (dug, shallow)'}"
+            r["slot"] = (list(NAMES).index(sub), 0 if store == "shallow" else 1)
+            picks.append(r)
 picks = pd.DataFrame(picks).reset_index(drop=True)
 print(picks[["group", "well", "n", "rmse"]].round(2).to_string())
 
-fig, axs = plt.subplots(3, 2, figsize=(7.2, 7.4), sharex=True)
-for ax, (_, r) in zip(axs.flat, picks.iterrows()):
+fig, axs = plt.subplots(5, 2, figsize=(7.2, 10.5), sharex=True)
+for _, r in picks.iterrows():
+    ax = axs[r.slot]
     o = lv[lv.well == r.well].sort_values("t")
     j = J[J.uid == r.uid].sort_values("t")
     col = "dtw2" if r.deep else "dtw1"
@@ -79,22 +88,28 @@ for ax, (_, r) in zip(axs.flat, picks.iterrows()):
     ax.plot(tt, dd, color="#e6550d", lw=1.0, ls="--", marker="s", ms=2.5, label="model, tehsil left out")
     ax.plot(o.t, o.dtw_m, "o", color="black", ms=3, label="measured")
     ax.invert_yaxis()
-    ax.set_title(f"{r.group[0].upper() + r.group[1:]}, {sp[sp.well == r.well].tehsil.iloc[0]}"
-                 f" (error {r.rmse:.1f} m)", loc="left", fontsize=8)
+    ax.set_title(f"{sp[sp.well == r.well].tehsil.iloc[0]} (error {r.rmse:.1f} m)", loc="left", fontsize=8)
     ax.margins(x=0.02, y=0.08)
-for ax in axs[:, 0]:
-    ax.set_ylabel("Depth to water (m)")
-for ax in axs.flat[len(picks):]:
-    ax.axis("off")
+for i, sub in enumerate(NAMES):
+    axs[i, 0].set_ylabel(f"{NAMES[sub][0].upper() + NAMES[sub][1:]}\ndepth to water (m)")
+axs[0, 0].annotate("Shallow store (dug wells)", xy=(0.5, 1.22), xycoords="axes fraction", ha="center",
+                   fontsize=9, fontweight="bold")
+axs[0, 1].annotate("Deep store (bore and tube wells)", xy=(0.5, 1.22), xycoords="axes fraction", ha="center",
+                   fontsize=9, fontweight="bold")
+used = set(picks.slot)
+for i in range(5):
+    for k in range(2):
+        if (i, k) not in used:
+            axs[i, k].axis("off")
 h, l = axs.flat[0].get_legend_handles_labels()
-fig.tight_layout(rect=(0, 0.04, 1, 1))
+fig.tight_layout(rect=(0, 0.03, 1, 0.98))
 fig.legend(h, l, loc="lower center", ncol=3, fontsize=7, frameon=False)
-# Shows: Measured depth to water (dots, four campaigns a year) and modelled depth (final fit, solid; tehsil left out, dashed) at one typical well per aquifer group, 2017-24; depth axis inverted.
+# Shows: Measured depth to water (dots) and modelled depth (final fit, solid; tehsil left out, dashed) at one typical well per aquifer type (rows) and store (shallow left, deep right), 2017-24; depth axis inverted.
 # Methods:
 # 1. Measured: every campaign reading of the well (CGWB, India-WRIS, ABY), 2017-25.
 # 2. Final fit: the closed-balance model's MWS depth at each season end, carried to the well by its fitted factor A from its first May reading.
 # 3. Tehsil left out: the seasonal changes predicted with the well's tehsil excluded from the fit, added up from the same start.
-# 4. Wells: per aquifer group, the well with 12+ seasonal changes whose tehsil-left-out error is closest to the group median.
+# 4. Wells: per aquifer type and store, the well with 12+ seasonal changes (6+ where none has 12) whose tehsil-left-out error is closest to that group's median.
 fig.savefig(FIG / "fig_well_timeseries.png")
 FIG_TS = fig
 
