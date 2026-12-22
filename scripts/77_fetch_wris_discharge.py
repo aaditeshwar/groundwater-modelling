@@ -16,6 +16,12 @@ differently; districts with no rows are listed at the end.
 Output: data/raw/streamflow/wris/basin_<code>/<state>__<district>.csv (all rows as served, repeats removed),
         data/raw/streamflow/wris/basin_<code>/stations.csv (station code, name, lat, lon, rows, first, last day)
 Re-running skips districts already saved. Run where indiawris.gov.in is reachable.
+
+Certificates: indiawris.gov.in does not send its intermediate certificate, so a normal verified request fails
+("unable to get local issuer certificate"). On that error the script fetches the missing intermediate from the
+address named in the server's own certificate (its Authority Information Access field), adds it to the usual CA
+list in data/raw/streamflow/wris/ca_bundle.pem and verifies against that, so verification stays on. It needs the
+`cryptography` package. --insecure turns verification off instead (not recommended; only if the repair fails).
 """
 import argparse
 import sqlite3
@@ -25,6 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+import certifi
 
 import settings
 
@@ -33,6 +40,68 @@ URL = "https://indiawris.gov.in/Dataset/River Water Discharge"
 SIZE = 1000
 S = requests.Session()
 S.headers.update({"Accept": "application/json", "User-Agent": "groundwater-modelling (IIT Delhi research)"})
+
+
+def repaired_bundle(host="indiawris.gov.in"):
+    """CA bundle = certifi + the intermediate certificate(s) named in the server's AIA field."""
+    import os
+    import socket
+    import ssl
+    from urllib.parse import urlsplit
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+    from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
+    proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
+    if proxy:  # CONNECT through the proxy, as requests does
+        p = urlsplit(proxy if "://" in proxy else "http://" + proxy)
+        sock = socket.create_connection((p.hostname, p.port or 80), timeout=30)
+        sock.sendall(f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n".encode())
+        if b" 200" not in sock.recv(4096).split(b"\r\n")[0]:
+            raise RuntimeError("proxy refused CONNECT")
+    else:
+        sock = socket.create_connection((host, 443), timeout=30)
+    ctx = ssl.create_default_context()
+    ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # only to read the server's certificate
+    with ctx.wrap_socket(sock, server_hostname=host) as t:
+        leaf = x509.load_der_x509_certificate(t.getpeercert(binary_form=True))
+    pems, cert = [], leaf
+    for _ in range(3):  # walk up until an issuer is already trusted
+        try:
+            aia = cert.extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_INFORMATION_ACCESS).value
+        except x509.ExtensionNotFound:
+            break
+        urls = [d.access_location.value for d in aia if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS]
+        if not urls:
+            break
+        raw = requests.get(urls[0], timeout=60).content
+        try:
+            cert = x509.load_der_x509_certificate(raw)
+        except ValueError:
+            cert = x509.load_pem_x509_certificate(raw)
+        pems.append(cert.public_bytes(Encoding.PEM).decode())
+        if cert.issuer == cert.subject:
+            break
+    if not pems:
+        raise RuntimeError("server certificate names no issuer to fetch")
+    out = ROOT / "data" / "raw" / "streamflow" / "wris" / "ca_bundle.pem"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(Path(certifi.where()).read_text() + "\n" + "\n".join(pems))
+    print(f"CA bundle repaired with {len(pems)} intermediate certificate(s): {out}", flush=True)
+    return str(out)
+
+
+def check_tls(insecure):
+    if insecure:
+        import urllib3
+        urllib3.disable_warnings()
+        S.verify = False
+        print("WARNING: certificate verification is off (--insecure)", flush=True)
+        return
+    try:
+        S.get("https://indiawris.gov.in/", timeout=60)
+    except requests.exceptions.SSLError:
+        S.verify = repaired_bundle()
+        S.get("https://indiawris.gov.in/", timeout=60)  # raises if still unverifiable
 
 
 def post(params, tries=3):
@@ -77,8 +146,10 @@ def main():
     ap.add_argument("--basin", required=True, help="basin code in pan_india_basins.gpkg, e.g. 04 (Krishna)")
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2024-12-31")
+    ap.add_argument("--insecure", action="store_true", help="turn certificate verification off (not recommended)")
     ap.add_argument("--gpkg", default=str(Path(settings.ACT4D_ROOT) / "base_layers/basins/pan_india_basins.gpkg"))
     a = ap.parse_args()
+    check_tls(a.insecure)
     con = sqlite3.connect(f"file:{a.gpkg}?mode=ro", uri=True)
     dist = pd.read_sql("select distinct state_slug, district_slug from tehsil_basin_summary where bacode = ?", con,
                        params=(a.basin,))
