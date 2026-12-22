@@ -105,6 +105,10 @@ def upstream_counts(uids):
 def well_covariates(D):
     w = pd.read_csv(I / "wells_mws_pilots.csv", dtype={"station_id": str, "uid": str})
     w["well"] = w.source + ":" + w.station_id
+    jw = D.ob[D.ob.source == "jaldoot"].drop_duplicates("well")
+    if len(jw):  # Jaldoot wells are open dug wells; depth and position in the MWS unknown (filled below)
+        w = pd.concat([w, pd.DataFrame(dict(source="jaldoot", station_id=jw.station_id.values, uid=jw.uid.values,
+                                            well_type="Dug Well", well=jw.well.values))], ignore_index=True)
     w = w[w.well.isin(D.ob.well)].drop_duplicates("well").set_index("well")
     w["dug"] = w.well_type.fillna("").str.lower().str.contains("dug").astype(float)
     w["log_depth"] = np.log(w.well_depth_m.clip(lower=2))
@@ -130,7 +134,8 @@ def well_covariates(D):
         w["log_thick"] = np.log(th.astype(float).clip(lower=0.5))
     for c in COV:
         w[c] = w[c].fillna(w.groupby("cls")[c].transform("median")).fillna(w[c].median())
-    stats = {c: (w[c].mean(), w[c].std() or 1.0) for c in COV}
+    ref = w[w.source != "jaldoot"]
+    stats = {c: (ref[c].mean(), ref[c].std() or 1.0) for c in COV}
     for c in COV:
         w[c + "_z"] = (w[c] - stats[c][0]) / stats[c][1]
     print("upstream counts known for %.0f%% of pilot MWS" % (100 * upc.notna().mean()))
@@ -199,7 +204,7 @@ def resid(z, D, ob, A):
     j52.apply_withdrawal(D, zl)
     p = params(D, zp, zk)
     dd1, dd2, _ = b49.simulate(D, p)
-    r = (b49.predict_obs(D, ob, dd1, dd2) * A - ob.ddtw.values) * np.where(ob.deep.values, np.sqrt(b49.DEEP_WEIGHT), 1.0)
+    r = (b49.predict_obs(D, ob, dd1, dd2) * A - ob.ddtw.values) * np.where(ob.deep.values, np.sqrt(b49.DEEP_WEIGHT), 1.0) * np.sqrt(ob.wt.values)
     pen = list((zp - D.zprior) / D.zsig)
     lam = j52.LMAX / (1 + np.exp(-zl))
     pen2 = [(l - j52.PRIOR_L[k]) / j52.sd_l(k) for (k, _), l in zip(D.lab, lam)]
@@ -225,6 +230,7 @@ def predict(D, z, ob):
 def fit_amp(W, ob, pred):
     """per-well scale -> covariate model per class -> shrunk log A per well"""
     d = pd.DataFrame({"well": ob.well.values, "o": ob.ddtw.values, "p": pred})
+    d = d[ob.source.values != "jaldoot"]  # Jaldoot wells take A from the covariates only (one change each)
     g = d.groupby("well").apply(lambda x: pd.Series({"po": (x.p * x.o).sum(), "pp": (x.p ** 2).sum(), "n": len(x)}),
                                 include_groups=False)
     g["s"] = (g.po / g.pp.where(g.pp > 1e-6)).clip(A_MIN, A_MAX)
@@ -335,6 +341,7 @@ def main():
     allp["pred"] = allp.pred_mws * allp.A
     if "ddtw_raw" in allp:  # HARM_TARGET: fitted to smoothed levels, scored on the raw readings
         allp["ddtw"] = allp.ddtw_raw
+    allp = allp[allp.source != "jaldoot"]  # Jaldoot is fitted to, never scored
     trp, tep = allp[allp.year <= 2021], allp[allp.year >= 2022].copy()
     clim = trp.groupby(["well", "span"]).ddtw.mean()
     tep["clim"] = pd.Series(list(zip(tep.well, tep.span))).map(clim).values
@@ -351,7 +358,7 @@ def main():
 
     # spatial, leave one tehsil out; A for the left-out wells from covariates only
     preds = []
-    for t in sorted(ob.tehsil.unique()):
+    for t in sorted(ob[ob.source != "jaldoot"].tehsil.unique()):
         trn, tst = ob[ob.tehsil != t].reset_index(drop=True), ob[ob.tehsil == t].copy()
         Atr = trn.well.map(am).values
         if DEEP_TREND:
@@ -359,6 +366,7 @@ def main():
         zt = fit_phys(D, trn, Atr, z)
         g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
         a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
+        tst = tst[tst.source != "jaldoot"].copy()
         tst["pred_mws"] = predict(D, zt, tst)
         tst["A"] = tst.well.map(a2).values
         tst["pred"] = tst.pred_mws * tst.A

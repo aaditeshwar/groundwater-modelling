@@ -127,6 +127,9 @@ SY1 = {"alluvium": 0.12, "basalt": 0.02, "granite_gneiss": 0.015, "sedimentary":
 #   summer season it is set to d2(June) - net yearly dS2 / (1000 sd2). sd2 fitted per region (0.2-8%, prior 1.5%).
 DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
 CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
+# JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
+# where < 20 % of both-level pairs fall over the monsoon by > 1 m; never scored in validation
+JALDOOT = float(os.environ.get("JALDOOT", "0"))
 # T_PRIORS=pdf (2026-12-22, methodology §12): prior transmissivity per aquifer sub-type from the hydrogeology chapters
 #   of the CGWB state GWRA reports (exploratory drilling ranges, typical middle values, m2/day): alluvium 500
 #   (80-6,700), basalt 30 (1-369, mostly <250), granite-gneiss 20 (<1-630, mostly 5-80), schist-quartzite 15
@@ -526,6 +529,17 @@ def load():
                 rows.append((src, sid, u, deep, y, 1, c2 - b, rc - rb))
     ob = pd.DataFrame(rows, columns=["source", "station_id", "uid", "deep", "year", "span", "ddtw", "ddtw_raw"])
     ob = ob[(ob.ddtw_raw.abs() < 30) & ob.ddtw.notna()].reset_index(drop=True)
+    ob["wt"] = 1.0
+    if JALDOOT > 0:
+        jp = pd.read_csv(I / "jaldoot_pairs_pilots.csv", dtype={"well_id": str, "uid": str})
+        ws = jp[jp.both].groupby("state").f_wrongsign.mean()
+        jp = jp[jp.clean & jp.uid.isin(D.ix) & jp.state.isin(ws[ws < 0.2].index) & jp.year.isin(YEARS)]
+        jo = pd.DataFrame(dict(source="jaldoot", station_id=jp.well_id.values, uid=jp.uid.values, deep=False,
+                               year=jp.year.values, span=0, ddtw=-jp.rise_m.values, ddtw_raw=-jp.rise_m.values,
+                               wt=JALDOOT))
+        ob = pd.concat([ob, jo], ignore_index=True)
+        print(f"JALDOOT: {len(jo)} May-Oct changes from {jo.station_id.nunique()} Jaldoot wells "
+              f"({', '.join(ws[ws < 0.2].index)}), weight {JALDOOT}")
     ob["i"], ob["yi"] = ob.uid.map(D.ix), ob.year.map(yi)
     ob["tehsil"] = D.tehsil[ob.i]
     ob["well"] = ob.source + ":" + ob.station_id
@@ -680,7 +694,7 @@ def predict_obs(D, ob, dd1, dd2):
 def resid(z, D, ob):
     p = params_per_mws(D, z)
     dd1, dd2, _ = simulate(D, p)
-    r = (predict_obs(D, ob, dd1, dd2) - ob.ddtw.values) * np.where(ob.deep.values, np.sqrt(DEEP_WEIGHT), 1.0)
+    r = (predict_obs(D, ob, dd1, dd2) - ob.ddtw.values) * np.where(ob.deep.values, np.sqrt(DEEP_WEIGHT), 1.0) * np.sqrt(ob.wt.values)
     pen = []
     for (kind, c, nm), v, v0 in zip(D.layout, z, D.zprior):
         pen.append((v - v0) / (SIG_CLASS if kind == "class" else SIG_REGION))
