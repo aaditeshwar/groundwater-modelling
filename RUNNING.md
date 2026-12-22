@@ -38,7 +38,7 @@ Each step leaves `data/interim/_batch4_step_<n>.done` and is skipped on a re-run
 ## 4. Model variants
 
 ```bash
-bash scripts/run_variant.sh ALL3 DUAL_S2=1 T_PRIORS=pdf CANAL_RO=3     # about 45 minutes on one core
-python scripts/66_usecase_eval.py "$VARIANTS_DIR" BASE ALL3
+bash scripts/run_variant.sh KD K_COV=drainage     # CLOSED5 + one switch; about 45 minutes on one core
+python scripts/66_usecase_eval.py "$VARIANTS_DIR" BASE KD
 ```
 The switches are listed in `docs/BALANCE_PROCESS_FLOW.md` and in the header of `scripts/49_balance_pilots.py`.

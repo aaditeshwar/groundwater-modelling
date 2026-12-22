@@ -368,6 +368,7 @@ dry-season anomaly r; (f) U3 deep-trend bias (m/yr) / rank r.
 | *FR* | *CLOSED4 + regions split by regolith thickness (§13; not adopted)* | 5.15 / 3.59 | 4.44 | 4.04 | 65 | 0.14 | +0.31 / 0.34 |
 | *TP* | *CLOSED4 + transmissivity priors from CGWB reports (§12)* | 5.08 / 3.57 | 4.45 | 4.04 | 63 | 0.09 | +0.22 / 0.34 |
 | *CR* | *CLOSED4 + other-source recharge weighted to canal MWS (×4)* | 5.08 / 3.58 | 4.46 | 4.02 | 64 | 0.09 | +0.20 / 0.36 |
+| CLOSED5 | CLOSED4 + DS + TP + CR (`DUAL_S2=1 T_PRIORS=pdf CANAL_RO=3`): new default | **5.01** / 3.63 | 4.43 | 4.03 | 65 | 0.11 | **+0.17** / 0.27 |
 
 Temporal test (fit 2017-21, test 2022-24), all wells: 4.78 m (CLOSED3) → 4.62 m (CLOSED4); KD and KU 4.62, H1 5.28.
 The rows in italics are single changes tested on CLOSED4 and not adopted (§8, §12). The harmonic targets do remove
@@ -422,7 +423,8 @@ pumping from S₁ 9, from S₂ 27, drainage 54, leakage 44, seepage 9, homes and
   (+0.29 m/yr). Separate elastic (within-year) and drained (net yearly) storage (`DUAL_S2=1`, run DS) gives the best
   pooled U1 error so far (5.02 m; deep wells 6.38 → 6.20 m) and better closure and dry-season anomaly r (0.12), with
   drained storage above elastic in 10 of 12 hard-rock regions (often near its 8% bound); but the deep-trend bias falls
-  only to +0.23 m/yr and its rank correlation drops (0.34 → 0.21). Candidate for the next default.
+  only to +0.23 m/yr and its rank correlation drops (0.34 → 0.21). Adopted in CLOSED5 together with the transmissivity priors and canal-weighted recharge: all wells 5.01 m, dug
+  wells 4.43 m, deep-trend bias +0.17 m/yr (from +0.29), rank 0.27 (from 0.34), temporal test 4.66 m.
 - Alluvium specific yield is not identified on its own (it moved from 0.04 to 0.12 in dry alluvium between runs).
 - Year-to-year skill (U2, U3) is low; the dry-season fall follows the preceding monsoon rise (−0.43), not that year's
   rain (0.06).

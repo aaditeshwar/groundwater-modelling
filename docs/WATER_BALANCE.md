@@ -426,3 +426,4 @@ Single changes on CLOSED4, tehsil left out (`usecase_eval_dsfr.csv`, `usecase_ev
 | CR other recharge to canal MWS (×4) | 5.08 / 3.58 | 6.32 | 83 / 64 | 0.09 | **+0.20 / 0.36** |
 
 DS drained storage coefficient sd2 exceeds the elastic sy2 in 10 of 12 hard-rock regions (often 0.05-0.08).
+| CLOSED5 = DS + TP + CR (new default) | **5.01** / 3.63 | 6.20 | 83 / 65 | 0.11 | **+0.17** / 0.27 |

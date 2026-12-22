@@ -158,6 +158,7 @@ Four stores, the equations, every term classed known / bounded / unknown.
 | FR | CLOSED4 + `REGIONS=finer` (`72_finer_regions.py`) | worse 5.15 m; not adopted |
 | TP | CLOSED4 + `T_PRIORS=pdf` (CGWB report transmissivity) | 5.08 m; alluvium T stays at its lower bound |
 | CR | CLOSED4 + `CANAL_RO=3` (other recharge weighted to canal MWS) | 5.08 m; deep-trend bias +0.20 |
+| **CLOSED5** | CLOSED4 + `DUAL_S2=1 T_PRIORS=pdf CANAL_RO=3` | **new default**: 5.01 m; deep-trend bias +0.17 (rank 0.27); median tehsil 3.63 |
 
 ## G. Open items
 
