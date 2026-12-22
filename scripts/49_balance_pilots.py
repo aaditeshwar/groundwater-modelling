@@ -1,0 +1,821 @@
+"""Seasonal groundwater balance per micro-watershed (MWS) for the pilots, with region-wise parameters
+(partial pooling), calibrated and tested against observation wells. Version 3 (2026-12-19): as version 2
+(below) but with store-1 specific yield fixed by aquifer sub-type (SY1), deep-store wells weighted 0.5 in
+the fit, metrics reported separately for shallow- and deep-store wells, and temporal-test predictions saved.
+
+Where this fits (PROCESS_FLOW §6, strategy S4): this is the f4 groundwater model. It turns the inputs built so
+far into storage and water-table change per MWS and season, which the use-cases need: how much water is in
+the ground after the monsoon (U2), and how stores run down over one or more dry years (U3).
+
+What kind of model: a process-based ("bucket") water balance. The structure is fixed physics; inputs come
+from data; a few physical parameters (specific yield, recharge factor, discharge, leakage, transmissivity)
+are calibrated by nonlinear least squares against well-level changes. It is not a regression or ML model;
+a learned correction is a later, separate step.
+
+Changes from version 1 (scripts/49_balance_pilots_v1.py):
+ - wells placed in MWS by polygon (scripts/09e) instead of nearest centre;
+ - lateral flow between neighbouring MWS on (Darcy; neighbours and shared boundaries from 09e, head =
+   mean elevation (CoRE dem) - water-table depth);
+ - rain recharge tied to CGWB: long-term rain recharge of the block (monsoon + non-monsoon, mm/yr, parsed
+   GWRA tables, 2023-2025 median, mapped by block polygons) times a factor a, spread over seasons and years
+   in proportion to the rain surplus (sum over fortnights of max(P - runoff - ET, 0), CoRE hydrology);
+ - parameters by region = aquifer sub-type (alluvium, basalt, granite-gneiss, sedimentary,
+   schist-quartzite; dominant class of CoRE aquifer_vector) x rainfall band (<750, 750-1000, >1000 mm),
+   partially pooled: each region's parameter = its class value + a regional deviation that is penalised,
+   so regions with few wells stay near the class value and regions with many follow their own data
+   (classes: alluvium, hard rock). Parameters are fitted in logit space within physical bounds.
+   (Agro-ecological zone was the first choice for the climate axis; the CoRE API does not serve it for
+   these tehsils, so the rainfall band stands in.)
+ - evaluation adds year-to-year anomalies (each well's change minus its own mean change), which is what
+   drought questions need, and a hybrid (model anomaly + the well's own mean) for wells with a record.
+
+Seasons: K = June-October, R = November-February, Z = March-May (closing with the CGWB November and May
+campaigns). Balance year Y = June Y to May Y+1. Withdrawals (script 48) kharif -> K, rabi -> R, zaid -> Z.
+Store 1 (alluvium: the only store; hard rock: weathered zone), store 2 (hard rock: fractured zone):
+  dS1 = R + b*Qin + r*W - W1 - D - L + Lat,  dS2 = L - W2,  d(dtw) = -dS / Sy
+  R = a * RR_cgwb * SP_season / mean annual SP;  D = k * Sy1 * max(d0 - dtw1, 0);  L = c * (dtw2 - dtw1)
+  Lat = T * (h_nb - h) / dist * shared length * days / area;  b = 0.05, r = 0.30 (K), 0.20 (R, Z) fixed.
+Observations: May->November (K) and November->next May (R+Z) changes of CGWB dug wells, India-WRIS and ABY
+  levels; hard-rock tube wells, piezometers and wells deeper than 30 m are compared with store 2.
+Tests: temporal (fit 2017-2021, test 2022-2024) and spatial (leave one tehsil out). Baselines: each
+  well's mean change (climatology, temporal test only) and vertical-only delta-G / Sy (no pumping, no
+  lateral flow; the logic of CoRE's change_in_well_depth layer).
+
+Outputs: data/processed/balance_pilots_mws.csv.gz, balance_params.csv (per region),
+         balance_validation.csv, balance_predictions_spatial.csv.gz
+Usage  : python scripts/49_balance_pilots.py [repo_root] [--quick]
+"""
+import ast
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import least_squares
+
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else \
+    Path(__file__).resolve().parents[1]
+QUICK = "--quick" in sys.argv
+I, P = ROOT / "data" / "interim", ROOT / "data" / "processed"
+SEAS = ["K", "R", "Z"]
+DAYS = np.array([153.0, 120.0, 92.0])
+B_CHANNEL = 0.05
+RET = np.array([0.30, 0.20, 0.20])
+YEARS = list(range(2017, 2025))
+NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2"]
+# bounds and priors per class (hard-rock-only parameters unused on alluvium)
+BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5, 20.0), logT=(np.log(10), np.log(5000)),
+                           sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
+                           sd2=(0.002, 0.08)),
+          "hard_rock": dict(a=(0.2, 5.0), sy1=(0.005, 0.08), k=(0.0, 0.8), d0=(0.5, 25.0), logT=(np.log(0.5), np.log(500)),
+                            sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
+                            sd2=(0.002, 0.08))}
+PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015),
+         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015)}
+USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
+if os.environ.get("CLOSED", "0") == "1":
+    USED["alluvium"].append("s")
+    USED["hard_rock"].append("s")
+# PUMP_YEAR=1 (2026-12-21, BALANCE_PROCESS_FLOW open item 2): dry-season pumping (rabi, summer) responds to the monsoon:
+#   W x exp(-e x (kharif rain / the MWS's mean kharif rain - 1)), clipped to 0.5-2; e fitted per region (0-2,
+#   prior 0.3). Farmers pump more after a poor monsoon; none of the pumping sources carry that year to year.
+PUMP_YEAR = os.environ.get("PUMP_YEAR", "0") == "1"
+if PUMP_YEAR:
+    USED["alluvium"].append("e")
+    USED["hard_rock"].append("e")
+# SY_NORMS=1 (2026-12-21): shallow specific yield from the GEC-2015 norms (68, sy_norms_mws.csv): hard rock fixed per
+# MWS by its principal aquifers; alluvium (4% older to 20% gravel/aeolian) fitted per region within 4-20%, prior 10%.
+SY_NORMS = os.environ.get("SY_NORMS", "0") == "1"
+if SY_NORMS:
+    USED["alluvium"].append("sy1")
+    BOUNDS["alluvium"]["sy1"] = (0.04, 0.20)
+    PRIOR["alluvium"]["sy1"] = 0.10
+# RECESSION=1 (2026-12-21): drainage rises faster than linearly with the height of the water table above d0,
+#   Dis = k x Sy1 x 1000 x (d0 - d1)^b, b fitted per region (1-3, prior 1.5), and the dry-season cap (telemetric
+#   median recession) is doubled, since recession after wet monsoons exceeds the median (69 residual analysis).
+RECESSION = os.environ.get("RECESSION", "0") == "1"
+HARM_TARGET = os.environ.get("HARM_TARGET", "0") == "1"  # fit to harmonic-smoothed May/Nov levels (70)
+if RECESSION:
+    USED["alluvium"].append("b")
+    USED["hard_rock"].append("b")
+    PRIOR["alluvium"]["b"] = PRIOR["hard_rock"]["b"] = 1.5
+# SEMI=1 (2026-12-21): the deep store in hard rock as semi-confined: storage coefficient down to 0.0003 (prior 0.003),
+#   recovered by leakage; a fraction f of shallow-assigned pumping actually drawn from the deep store (fitted, 0-1,
+#   prior 0.3), since the MI split of tube wells by depth is uncertain; deep wells weighted as shallow ones.
+SEMI = os.environ.get("SEMI", "0") == "1"
+if SEMI:
+    BOUNDS["hard_rock"]["sy2"] = (0.0003, 0.05)
+    PRIOR["hard_rock"]["sy2"] = 0.003
+    PRIOR["hard_rock"]["f"] = 0.3
+    USED["hard_rock"].append("f")
+# SEEP_MAX (mm/day of water-spread area): upper bound of the seepage rate s (default 30)
+if "SEEP_MAX" in os.environ:
+    for _c in BOUNDS:
+        BOUNDS[_c]["s"] = (0.0, float(os.environ["SEEP_MAX"]))
+# HOMES=1 (open item 1): groundwater for homes and animals (67, people_animals_gw_mws.csv) is a known withdrawal.
+HOMES = os.environ.get("HOMES", "0") == "1"
+# Specific yield of store 1 fixed by aquifer sub-type (version 3): GEC-2015 norms (alluvium 0.08-0.16,
+# weathered basalt 0.01-0.03, weathered granite/gneiss 0.01-0.03, sandstone 0.01-0.08 (shale lower),
+# schist/quartzite 0.01-0.03); mid values taken. Fitting it with the recharge factor made both run to
+# their bounds (a rise is recharge / Sy, so the two are not separable from levels alone).
+SY1 = {"alluvium": 0.12, "basalt": 0.02, "granite_gneiss": 0.015, "sedimentary": 0.025, "schist_quartzite": 0.015}
+# DUAL_S2=1 (2026-12-22, methodology §11): the hard-rock deep store gets two storage coefficients: the seasonal
+#   (elastic) one sy2 for the swing within a water year, and a drained one sd2 for the net change over the year,
+#   which sets the long-term trend. Within the year d2 = d2(June) - cumulative dS2 / (1000 sy2); at the end of the
+#   summer season it is set to d2(June) - net yearly dS2 / (1000 sd2). sd2 fitted per region (0.2-8%, prior 1.5%).
+DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
+CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
+# T_PRIORS=pdf (2026-12-22, methodology §12): prior transmissivity per aquifer sub-type from the hydrogeology chapters
+#   of the CGWB state GWRA reports (exploratory drilling ranges, typical middle values, m2/day): alluvium 500
+#   (80-6,700), basalt 30 (1-369, mostly <250), granite-gneiss 20 (<1-630, mostly 5-80), schist-quartzite 15
+#   (0.9-186), sedimentary 50 (5-600); region logT prior centred there with a tighter width (SIG_T).
+T_PRIORS = os.environ.get("T_PRIORS", "") == "pdf"
+T_SUB = {"alluvium": 500.0, "basalt": 30.0, "granite_gneiss": 20.0, "schist_quartzite": 15.0, "sedimentary": 50.0}
+SIG_T = 0.5
+if DUAL_S2:
+    USED["hard_rock"].append("sd2")
+# REGIONS=finer (2026-12-22, methodology §13): read regions from mws_regions_pilots_finer.csv (regions split by
+#   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
+REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else "mws_regions_pilots.csv"
+DEEP_WEIGHT = 1.0 if os.environ.get("SEMI", "0") == "1" else 0.5  # deep-store observations count half, unless SEMI=1
+SIG_CLASS, SIG_REGION = 1.5, 0.7   # prior widths in logit units: class around prior, region around class
+
+
+def logit(p):
+    return np.log(p / (1 - p))
+
+
+def to_unit(cls, name, v):
+    lo, hi = BOUNDS[cls][name]
+    return np.clip((v - lo) / (hi - lo), 1e-4, 1 - 1e-4)
+
+
+def from_logit(cls, name, z):
+    lo, hi = BOUNDS[cls][name]
+    return lo + (hi - lo) / (1 + np.exp(-z))
+
+
+# ---------------------------------------------------------------------------------------------- inputs
+def season_of(d):
+    m = d.dt.month
+    s = np.select([m.between(6, 10), (m >= 11) | (m <= 2)], [0, 1], 2)
+    y = np.where(m >= 6, d.dt.year, d.dt.year - 1)
+    return s, y
+
+
+def cgwb_rain_recharge(uids):
+    c = pd.read_csv(P / "cgwb_block_resources.csv")
+    c["u"] = c.unit.str.lower().str.strip()
+    area = c.recharge_worthy_area_ha.fillna(c.total_area_ha)
+    c["rr_mm"] = (c.rech_rain_monsoon.fillna(0) + c.rech_rain_nonmonsoon.fillna(0)) / area * 1000
+    c.loc[c.rech_rain_monsoon.isna(), "rr_mm"] = np.nan
+    rr = c[c.year.isin([2023, 2024, 2025])].groupby("u").rr_mm.median()
+    b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
+    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block"]],
+                                                                                  on="block_idx")
+    m["rr"] = m.block.str.lower().str.strip().map(rr)
+    m = m.dropna(subset=["rr"])
+    v = (m.rr * m.intersect_ha).groupby(m.uid).sum() / m.groupby("uid").intersect_ha.sum()
+    return v.reindex(uids)
+
+
+# Recharge from sources other than rain (canal seepage, tanks and ponds, water conservation structures and
+# return flow of irrigation, CGWB GWRA "other sources"), added 2026-12-20. CGWB lumps return flow from
+# groundwater irrigation into the same figure, and the model already returns RET x pumping, so that part is
+# removed: other_nonGW = max(other - 0.25 x CGWB irrigation extraction, 0). Monsoon part goes to kharif, the
+# non-monsoon part to rabi and zaid by days. OTHER_RECHARGE=0 (environment) switches it off.
+OTHER_RECHARGE = os.environ.get("OTHER_RECHARGE", "1") != "0"
+# Which wells observe the deep store (fractured zone / deeper alluvium). Variants (2026-12-20):
+#   default : every ABY point, tube/bore/piezometer types, or deeper than 30 m (the original rule)
+#   aby_type: as default, but ABY points go by their own type (ABY dug wells are shallow)
+#   d20, d50: as aby_type with the depth threshold at 20 m or 50 m
+#   thick   : as aby_type, but a well of known depth is deep when it goes below the soil + sediment thickness at the
+#             well (Pelletier, 3 x 3 cells) + 5 m, i.e. below the weathered zone; dug wells stay shallow
+DEEP_RULE = os.environ.get("DEEP_RULE", "default")
+# DIS_CAP=1 (2026-12-20): natural drainage of the shallow store in the dry seasons (rabi, zaid) may not exceed the
+# recession that India-WRIS telemetric wells show at shallow depth (0-6 m below ground, Nov-Apr month-to-month fall,
+# 51 stations in the pilots), times the store's specific yield. That fall also contains pumping, so it is an upper
+# bound on drainage. Median falls: granite-gneiss 0.185 m/month (287 steps), basalt 0.48 (28), sedimentary 0.16 (36),
+# alluvium 0.17 (12, few); schist-quartzite takes granite's. Cap in mm/day = fall x Sy1 x 1000 / 30.
+DIS_CAP = os.environ.get("DIS_CAP", "0") == "1"
+# CLOSED=1 (environment; water-balance plan step 6, 2026-12-20): the shallow store gets the terms the closure audit
+# (63) found missing or unaccounted, each from data or with a physical bound:
+#   seepage from water bodies and canals = s x water-spread share of the MWS in that season (LULC water classes:
+#     kharif k+kr+krz, rabi kr+krz, summer krz) x days; s in mm/day of the water-spread area, fitted per region,
+#     bounded 0-30 mm/day (tank and canal-bed seepage rates), weak prior 2 mm/day;
+#   tree uptake from groundwater (62);
+#   industrial pumping: CGWB block industrial extraction spread over the MWS by built-up share, to the deep store in
+#     hard rock; no return flow.
+#   Recharge timing follows soil spill below the root zone from 62 run with ROOT_SCALE (default 2), the deeper root
+#   zone the audit pointed to; the recharge amount stays at the CGWB block value.
+#   Drainage is capped by the telemetric recession (DIS_CAP is switched on with CLOSED).
+CLOSED = os.environ.get("CLOSED", "0") == "1"
+ROOT_SCALE = os.environ.get("ROOT_SCALE", "2")
+if CLOSED:
+    DIS_CAP = True
+FALL_M_MONTH = {"granite_gneiss": 0.185, "schist_quartzite": 0.185, "basalt": 0.48, "sedimentary": 0.16,
+                "alluvium": 0.17}
+RET_GW_CGWB = 0.25
+
+
+def industrial_mm(uids):
+    """CGWB industrial extraction per block (latest assessment, ham) spread over its MWS by built-up share:
+    mm/yr = block industrial extraction / block area x (MWS built-up share / mean built-up share of the block's
+    pilot MWS). factory_csr is not used yet (point data not fetched)."""
+    c = pd.read_csv(P / "cgwb_block_resources.csv")
+    c = c[c.year.isin([2023, 2024, 2025])].sort_values("year").drop_duplicates("unit", keep="last")
+    c["u"] = c.unit.str.lower().str.strip()
+    ind_mm = (c.extraction_ind.fillna(0) / c.total_area_ha * 1000).groupby(c.u).first()
+    b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
+    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block"]],
+                                                                                  on="block_idx")
+    m["u"] = m.block.str.lower().str.strip()
+    lu = pd.read_csv(P / "rural_mws.csv", dtype={"uid": str}).set_index("uid").built
+    m["built"] = m.uid.map(lu)
+    m = m.dropna(subset=["built"])
+    mb = (m.built * m.intersect_ha).groupby(m.u).sum() / m.groupby("u").intersect_ha.sum()
+    m["v"] = m.u.map(ind_mm).fillna(0) * m.built / m.u.map(mb).replace(0, np.nan)
+    v = (m.v.fillna(0) * m.intersect_ha).groupby(m.uid).sum() / m.groupby("uid").intersect_ha.sum()
+    return np.nan_to_num(np.array(v.reindex(uids).values, dtype=float))
+
+
+def cgwb_other_recharge(uids):
+    c = pd.read_csv(P / "cgwb_block_resources.csv", low_memory=False)
+    c["u"] = c.unit.str.lower().str.strip()
+    area = c.recharge_worthy_area_ha.fillna(c.total_area_ha)
+    om = c.rech_other_monsoon / area * 1000
+    on = c.rech_other_nonmonsoon.fillna(0) / area * 1000
+    irr = c.extraction_irr.fillna(0) / area * 1000
+    tot = (om + on)
+    keep = (tot - RET_GW_CGWB * irr).clip(lower=0)
+    frac = (keep / tot.where(tot > 0)).fillna(0)
+    c["om"], c["on"] = om * frac, on * frac
+    c = c[c.year.isin([2023, 2024, 2025]) & c.om.notna()]
+    med = c.groupby("u")[["om", "on"]].median()
+    b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
+    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block"]],
+                                                                                  on="block_idx")
+    m = m.join(med, on=m.block.str.lower().str.strip())
+    m = m.dropna(subset=["om"])
+    out = pd.DataFrame({k: (m[k] * m.intersect_ha).groupby(m.uid).sum() / m.groupby("uid").intersect_ha.sum()
+                        for k in ["om", "on"]})
+    if CANAL_RO > 0:
+        # CANAL_RO=g (2026-12-22): inside each block, MWS crossed by a canal get (1 + g) times the share of the
+        # block's other-source recharge (mostly canal seepage) of MWS without one; block totals are kept
+        cv = pd.read_csv(I / "mws_covariates_pilots.csv", dtype={"uid": str}).set_index("uid").canal
+        blk = m.sort_values("intersect_ha").groupby("uid").block.last()
+        area = m.groupby("uid").intersect_ha.sum()
+        w = 1 + CANAL_RO * cv.reindex(out.index).fillna(0)
+        b = blk.reindex(out.index)
+        wm = (w * area.reindex(out.index)).groupby(b).transform("sum") / area.reindex(out.index).groupby(b).transform("sum")
+        out = out.mul(w / wm, axis=0)
+        print(f"CANAL_RO={CANAL_RO}: {int(cv.reindex(out.index).fillna(0).sum())} canal MWS weighted")
+    return out.reindex(uids)
+
+
+def same_station_map():
+    """canonical well id for stations listed under two sources (wells_stations.csv same_as)"""
+    st = pd.read_csv(P / "wells_stations.csv", dtype=str, usecols=["source", "station_id", "same_as"])
+    st = st[st.same_as.notna()]
+    parent = {}
+
+    def find(x):
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+    for a, bs in zip(st.source + ":" + st.station_id, st.same_as):
+        for b in str(bs).split(";"):
+            b = b.strip()
+            if b:
+                ra, rb = find(a), find(b)
+                if ra != rb:
+                    parent[max(ra, rb)] = min(ra, rb)
+    return {k: find(k) for k in list(parent)}
+
+
+class Data:
+    pass
+
+
+def deep_rule(lv):
+    wt = lv.well_type.fillna("").str.lower()
+    bore = wt.str.contains("tube|bore|piezo")
+    dug = wt.str.contains("dug")
+    dep = lv.well_depth_m
+    if DEEP_RULE == "default":
+        return (lv.source == "aby") | bore | (dep > 30)
+    if DEEP_RULE in ("aby_type", "d20", "d50"):
+        thr = {"aby_type": 30, "d20": 20, "d50": 50}[DEEP_RULE]
+        return (bore | (dep > thr)) & ~(dug & ~(dep > thr))
+    if DEEP_RULE == "thick":
+        pc = pd.read_csv(I / "wells_point_covariates.csv", dtype={"station_id": str})
+        th = lv.merge(pc[["source", "station_id", "thick_avg_m_3x3"]], on=["source", "station_id"],
+                      how="left").thick_avg_m_3x3.values
+        below = dep.values > (np.nan_to_num(th, nan=25.0) + 5)
+        return pd.Series(np.where(dep.notna().values, below & ~dug.values, bore.values), index=lv.index)
+    raise ValueError(DEEP_RULE)
+
+
+def load():
+    D = Data()
+    f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
+    f["d"] = pd.to_datetime(f.date)
+    f["s"], f["y"] = season_of(f.d)
+    f = f[f.y.isin(YEARS)]
+    f["sp"] = (f.precip_mm - f.runoff_mm - f.et_mm).clip(lower=0)
+    f["dg"] = f.precip_mm - f.runoff_mm - f.et_mm
+    info = f.drop_duplicates("uid").set_index("uid")
+    reg = pd.read_csv(I / REGION_FILE, dtype={"uid": str}).set_index("uid")
+    uids = [u for u in info.index if u in reg.index]
+    D.uids, D.n = uids, len(uids)
+    D.ix = {u: i for i, u in enumerate(uids)}
+    D.area = info.area_ha.reindex(uids).values
+    D.tehsil = info.tehsil.reindex(uids).values
+    D.subtype = reg.subtype.reindex(uids).values
+    D.region = reg.region.reindex(uids).values
+    D.cls = np.where(D.subtype == "alluvium", "alluvium", "hard_rock")
+    ny, ns = len(YEARS), 3
+    yi = {y: i for i, y in enumerate(YEARS)}
+
+    def cube(col, df=f):
+        a = np.zeros((D.n, ny, ns))
+        g = df.groupby(["uid", "y", "s"])[col].sum()
+        for (u, y, s), v in g.items():
+            if u in D.ix:
+                a[D.ix[u], yi[y], s] = v
+        return a
+    D.sp, D.dg, D.q = cube("sp"), cube("dg"), cube("runoff_mm")
+    mean_sp = D.sp.sum(axis=2).mean(axis=1)
+    rr = np.array(cgwb_rain_recharge(uids).values, dtype=float)
+    for c in ["alluvium", "hard_rock"]:
+        m = D.cls == c
+        rr[m & np.isnan(rr)] = np.nanmedian(rr[m])
+    D.rr = rr
+    D.ro = np.zeros((D.n, 3))
+    if OTHER_RECHARGE:
+        o = cgwb_other_recharge(uids)
+        for c in ["alluvium", "hard_rock"]:
+            m = D.cls == c
+            for k in ["om", "on"]:
+                v = np.array(o[k].values, dtype=float)
+                v[m & np.isnan(v)] = np.nanmedian(v[m]) if np.isfinite(v[m]).any() else 0.0
+                o[k] = v
+        D.ro[:, 0] = o.om.values
+        D.ro[:, 1] = o.on.values * DAYS[1] / (DAYS[1] + DAYS[2])
+        D.ro[:, 2] = o.on.values * DAYS[2] / (DAYS[1] + DAYS[2])
+        D.ro = np.nan_to_num(D.ro)
+    D.rshape = D.sp / np.where(mean_sp > 0, mean_sp, np.nan)[:, None, None]
+    D.rshape = np.nan_to_num(D.rshape)
+    D.wshare, D.treegw = np.zeros((D.n, ny, ns)), np.zeros((D.n, ny, ns))
+    D.ind1, D.ind2 = np.zeros((D.n, ns)), np.zeros((D.n, ns))
+    pk = cube("precip_mm")[:, :, 0]
+    D.kratio = np.nan_to_num(pk / np.where(pk.mean(axis=1) > 0, pk.mean(axis=1), np.nan)[:, None], nan=1.0)
+    D.pa1, D.pa2 = np.zeros((D.n, ny, ns)), np.zeros((D.n, ny, ns))
+    if SY_NORMS:
+        sn = pd.read_csv(P / "sy_norms_mws.csv", dtype={"uid": str}).set_index("uid").sy_rec
+        D.sy_norm = np.nan_to_num(np.array(sn.reindex(uids).values, dtype=float), nan=0.02)
+    if HOMES:
+        h = pd.read_csv(P / "people_animals_gw_mws.csv", dtype={"uid": str})
+        h = h[h.uid.isin(D.ix) & h.year.isin(YEARS)]
+        ii, yy, ss = h.uid.map(D.ix).values, h.year.map(yi).values, h.season.map({"K": 0, "R": 1, "Z": 2}).values
+        D.pa1[ii, yy, ss], D.pa2[ii, yy, ss] = h.gw_shallow_mm.values, h.gw_deep_mm.values
+        # MWS whose year has no ET row (2024) take the mean of their other years
+        for A_ in (D.pa1, D.pa2):
+            mrow = A_.sum(axis=2)
+            fill = A_.sum(axis=1) / np.maximum((mrow > 0).sum(axis=1), 1)[:, None]
+            A_[mrow == 0] = np.repeat(fill[:, None, :], ny, axis=1)[mrow == 0]
+        print(f"homes and animals: median {np.median(D.pa1.sum(axis=2).mean(axis=1) + D.pa2.sum(axis=2).mean(axis=1)):.1f} mm/yr from groundwater")
+    if CLOSED:
+        suf = "" if float(ROOT_SCALE) == 1 else "_rs%g" % float(ROOT_SCALE)
+        e = pd.read_csv(P / f"et_by_cover_mws{suf}.csv.gz", dtype={"uid": str})
+        e = e[e.uid.isin(D.ix) & e.year.isin(YEARS)]
+        ii, yy, ss = e.uid.map(D.ix).values, e.year.map(yi).values, e.season.map({"K": 0, "R": 1, "Z": 2}).values
+        D.wshare[ii, yy, ss] = e.water_share.fillna(0).values
+        D.treegw[ii, yy, ss] = e.tree_gw.fillna(0).values
+        spill = np.zeros((D.n, ny, ns))
+        spill[ii, yy, ss] = e.spill.fillna(0).values
+        ms = spill.sum(axis=2).mean(axis=1)
+        sh = np.nan_to_num(spill / np.where(ms > 0, ms, np.nan)[:, None, None])
+        has = ms > 0
+        D.rshape[has] = sh[has]
+        ind = industrial_mm(uids)
+        hr0 = D.cls == "hard_rock"
+        for k in range(ns):
+            D.ind1[:, k] = np.where(hr0, 0.0, ind) * DAYS[k] / DAYS.sum()
+            D.ind2[:, k] = np.where(hr0, ind, 0.0) * DAYS[k] / DAYS.sum()
+        print(f"closed balance: recharge timing from spill (root scale {ROOT_SCALE}); seepage driver median "
+              f"water share K {np.median(D.wshare[:, :, 0]):.4f}; industry median {np.median(ind):.2f} mm/yr, "
+              f"90th pct {np.quantile(ind, 0.9):.2f}")
+
+    w = pd.read_csv(P / "gw_withdrawals_pilots.csv.gz", dtype={"uid": str})
+    w["s"] = w.season.map({"kharif": 0, "rabi": 1, "zaid": 2})
+    w = w[w.wyear.isin(YEARS) & w.uid.isin(D.ix)]
+    D.W, D.W1, D.W2 = (np.zeros((D.n, ny, ns)) for _ in range(3))
+    for col, arr in [("gw_mm", D.W), ("shallow_mm", D.W1), ("deep_mm", D.W2)]:
+        arr[w.uid.map(D.ix).values, w.wyear.map(yi).values, w.s.values] = w[col].values
+    hr = D.cls == "hard_rock"
+    D.W1 = np.where(hr[:, None, None], D.W1, D.W)
+    D.W2 = np.where(hr[:, None, None], D.W2, 0.0)
+
+    # routing of runoff from upstream pilot MWS
+    con = pd.read_csv(I / "mws_connectivity.csv.gz", dtype={"uid": str})
+    con = con[con.uid.isin(D.ix)]
+    up = {u: [v for v in ast.literal_eval(s) if v in D.ix] if isinstance(s, str) and s.startswith("[") else []
+          for u, s in zip(con.uid, con.upstream)}
+    order, seen = [], set()
+    sys.setrecursionlimit(100000)
+
+    def visit(u):
+        if u in seen:
+            return
+        seen.add(u)
+        for v in up.get(u, []):
+            visit(v)
+        order.append(u)
+    for u in uids:
+        visit(u)
+    qout = np.zeros_like(D.q)
+    D.qin = np.zeros_like(D.q)
+    for u in order:
+        i = D.ix[u]
+        if up.get(u):
+            js = [D.ix[v] for v in up[u]]
+            D.qin[i] = (qout[js] * D.area[js, None, None]).sum(axis=0) / D.area[i]
+        qout[i] = D.q[i] + (1 - B_CHANNEL) * D.qin[i]
+
+    # lateral flow geometry
+    adj = pd.read_csv(I / "mws_adjacency_pilots.csv", dtype={"uid_a": str, "uid_b": str})
+    adj = adj[adj.uid_a.isin(D.ix) & adj.uid_b.isin(D.ix)]
+    dem = pd.read_csv(ROOT / "data" / "raw" / "core_stack" / "static" / "dem.csv", dtype={"uid": str}) \
+        .drop_duplicates("uid").set_index("uid").mean_elevation
+    D.elev = dem.reindex(uids).values
+    ok = ~np.isnan(D.elev[adj.uid_a.map(D.ix).values]) & ~np.isnan(D.elev[adj.uid_b.map(D.ix).values])
+    adj = adj[ok]
+    D.ia, D.ib = adj.uid_a.map(D.ix).values, adj.uid_b.map(D.ix).values
+    D.cond = adj.shared_m.values / np.maximum(adj.centroid_dist_m.values, 100.0)  # shared length / distance
+
+    # observations
+    lv = pd.read_csv(I / "wells_levels_pilots.csv.gz", dtype={"station_id": str}, low_memory=False)
+    lv = lv[lv.season.isin(["season2", "season4"])].copy()
+    # QA (2026-12-20): (i) one record per physical station: the same well listed under two sources (India-WRIS,
+    # CGWB dug wells, ABY with a 'W' prefix) counted two or three times and with slightly different readings
+    # -> merged under one id, median reading per season; (ii) readings deeper than the well (+2 m) are dry-well
+    # readings, dropped; (iii) isolated spikes: a reading more than 15 m away from both the same-season readings
+    # of the years before and after, which agree with each other within 5 m, dropped.
+    n0 = len(lv)
+    canon = same_station_map()
+    key = lv.source + ":" + lv.station_id
+    wid = "indiawris:" + lv.station_id.str.replace(r"^W", "", regex=True)
+    alt = wid.where((lv.source == "aby") & lv.station_id.str.startswith("W"), key)
+    lv["cwell"] = key.map(canon).fillna(alt.map(canon)).fillna(alt)
+    mp = pd.read_csv(I / "wells_mws_pilots.csv", dtype={"station_id": str, "uid": str})
+    mp = mp[mp.uid.isin(D.ix)]
+    if "well_type" in mp.columns:  # 09e (version with all-India well list) carries type and depth
+        st = mp[["source", "station_id", "well_type", "well_depth_m"]]
+    else:
+        st = pd.read_csv(I / "wells_near_pilots_active.csv", dtype={"station_id": str})
+    lv = lv.merge(mp[["source", "station_id", "uid"]], on=["source", "station_id"]).merge(
+        st[["source", "station_id", "well_type", "well_depth_m"]].drop_duplicates(["source", "station_id"]),
+        on=["source", "station_id"], how="left")
+    n0 = len(lv)
+    lv = lv[~(lv.well_depth_m.notna() & (lv.dtw_m > lv.well_depth_m + 2))]
+    n_dry = n0 - len(lv)
+    # merge twins: prefer one row per (canonical well, year, season); keep the uid / type of the first source
+    lv = lv.sort_values(["cwell", "source"])
+    first = lv.drop_duplicates("cwell").set_index("cwell")[["source", "station_id", "uid", "well_type",
+                                                             "well_depth_m"]]
+    med = lv.groupby(["cwell", "year", "season"]).dtw_m.median().reset_index()
+    lv = med.join(first, on="cwell")
+    lv = lv.sort_values(["cwell", "season", "year"])
+    g = lv.groupby(["cwell", "season"]).dtw_m
+    prv, nxt = g.shift(1), g.shift(-1)
+    spike = (prv.notna() & nxt.notna() & ((prv - nxt).abs() <= 5) & ((lv.dtw_m - prv).abs() > 15) &
+             ((lv.dtw_m - nxt).abs() > 15))
+    lv = lv[~spike]
+    print(f"well QA: {n_dry} of {n0} readings dropped as deeper than the well; {len(first)} physical wells after merging twins; "
+          f"{int(spike.sum())} isolated spikes dropped")
+    lv["deep"] = deep_rule(lv)
+    lv["year_end"] = np.where(lv.season == "season4", lv.year, lv.year - 1)
+    lv["after"] = np.where(lv.season == "season4", "K", "Z")
+    o = lv.groupby(["source", "station_id", "uid", "deep", "year_end", "after"]).dtw_m.median().reset_index()
+    if HARM_TARGET:
+        # smoothed May / Nov depths from each well's level-and-amplitude harmonic fit (70); raw kept for scoring
+        h = pd.read_csv(P / "harmonic_targets.csv", dtype={"station_id": str})
+        h["year_end"] = np.where(h.season == "season4", h.year, h.year - 1)
+        h["after"] = np.where(h.season == "season4", "K", "Z")
+        oh = o.merge(h[["source", "station_id", "year_end", "after", "dtw_h"]],
+                     on=["source", "station_id", "year_end", "after"], how="left")
+        print(f"HARM_TARGET: harmonic level for {oh.dtw_h.notna().mean():.0%} of May/Nov readings")
+        o_fit = oh.assign(dtw_m=oh.dtw_h.fillna(oh.dtw_m))
+    else:
+        o_fit = o
+    pvs = [p_.pivot_table(index=["source", "station_id", "uid", "deep"], columns=["year_end", "after"], values="dtw_m")
+           for p_ in (o_fit, o)]
+    pv, pr = pvs[0], pvs[1].reindex(pvs[0].index)
+    rows = []
+    for (key, r), (_, rr) in zip(pv.iterrows(), pr.iterrows()):
+        src, sid, u, deep = key
+        for y in YEARS:
+            a, b, c2 = r.get((y - 1, "Z")), r.get((y, "K")), r.get((y, "Z"))
+            ra, rb, rc = rr.get((y - 1, "Z")), rr.get((y, "K")), rr.get((y, "Z"))
+            if pd.notna(ra) and pd.notna(rb):
+                rows.append((src, sid, u, deep, y, 0, b - a, rb - ra))
+            if pd.notna(rb) and pd.notna(rc):
+                rows.append((src, sid, u, deep, y, 1, c2 - b, rc - rb))
+    ob = pd.DataFrame(rows, columns=["source", "station_id", "uid", "deep", "year", "span", "ddtw", "ddtw_raw"])
+    ob = ob[(ob.ddtw_raw.abs() < 30) & ob.ddtw.notna()].reset_index(drop=True)
+    ob["i"], ob["yi"] = ob.uid.map(D.ix), ob.year.map(yi)
+    ob["tehsil"] = D.tehsil[ob.i]
+    ob["well"] = ob.source + ":" + ob.station_id
+    D.ob = ob
+    D.lev_obs = o  # per well: source, station_id, uid, deep, year_end, after (K = Nov, Z = May), dtw_m
+    first = o[o.after == "Z"].sort_values("year_end").groupby(["uid", "deep"]).dtw_m.first()
+    d1 = np.array([first.get((u, False), np.nan) for u in uids])
+    d2 = np.array([first.get((u, True), np.nan) for u in uids])
+    for c in ["alluvium", "hard_rock"]:
+        m = D.cls == c
+        d1[m & np.isnan(d1)] = np.nanmedian(d1[m]) if np.isfinite(d1[m]).any() else 6.0
+    d2 = np.where(np.isnan(d2), d1 + np.where(D.cls == "hard_rock", 10.0, 0.0), d2)
+    D.d1_0, D.d2_0 = d1, d2
+
+    # parameter layout: class base z (len NAMES each), then per region deltas (len USED[class])
+    D.regions = sorted(set(D.region))
+    D.reg_cls = {r: ("alluvium" if r.startswith("alluvium") else "hard_rock") for r in D.regions}
+    D.reg_idx = np.array([D.regions.index(r) for r in D.region])
+    layout, k = [], 0
+    for c in ["alluvium", "hard_rock"]:
+        for nm in USED[c]:
+            layout.append(("class", c, nm)); k += 1
+    for r in D.regions:
+        for nm in USED[D.reg_cls[r]]:
+            layout.append(("region", r, nm)); k += 1
+    D.layout = layout
+    D.z0 = np.array([logit(to_unit(c, nm, PRIOR[c][nm])) if kind == "class" else 0.0
+                     for kind, c, nm in layout])
+    D.zprior = D.z0.copy()
+    D.zsig = np.array([SIG_CLASS if kind == "class" else SIG_REGION for kind, _, _ in layout])
+    if T_PRIORS:
+        zc = {(c, nm): v for (kind, c, nm), v in zip(layout, D.z0) if kind == "class"}
+        for j, (kind, r, nm) in enumerate(layout):
+            if kind == "region" and nm == "logT":
+                c = D.reg_cls[r]
+                lo, hi = BOUNDS[c]["logT"]
+                tv = np.clip(np.log(T_SUB[r.split("|")[0]]), lo + 0.05, hi - 0.05)
+                D.zprior[j] = D.z0[j] = logit(to_unit(c, "logT", tv)) - zc[(c, "logT")]
+                D.zsig[j] = SIG_T
+    D.nobs = ob.groupby(ob.i.map(lambda i: D.region[i])).size()
+    return D
+
+
+# ------------------------------------------------------------------------------------------- model
+def params_per_mws(D, z):
+    zc = {}
+    for (kind, c, nm), v in zip(D.layout, z):
+        if kind == "class":
+            zc[(c, nm)] = v
+    zr = {}
+    for (kind, r, nm), v in zip(D.layout, z):
+        if kind == "region":
+            zr[(r, nm)] = v
+    out = {}
+    for nm in NAMES:
+        val = np.empty(D.n)
+        for ri, r in enumerate(D.regions):
+            c = D.reg_cls[r]
+            m = D.reg_idx == ri
+            if nm in USED[c]:
+                val[m] = from_logit(c, nm, zc[(c, nm)] + zr[(r, nm)])
+            else:
+                val[m] = PRIOR[c][nm]
+        out[nm] = val
+    if SY_NORMS:
+        out["sy1"] = np.where(D.cls == "hard_rock", D.sy_norm, out["sy1"])
+    else:
+        out["sy1"] = np.array([SY1[t] for t in D.subtype])
+    return out
+
+
+def simulate(D, p, keep=False):
+    n = D.n
+    hr = D.cls == "hard_rock"
+    T = np.exp(p["logT"])
+    if DIS_CAP:
+        D.dis_cap = np.array([FALL_M_MONTH.get(t, 0.185) for t in D.subtype]) * p["sy1"] * 1000 / 30.0
+    d1, d2 = D.d1_0.copy(), D.d2_0.copy()
+    d2y, cum2 = d2.copy(), np.zeros(n)  # DUAL_S2: deep head at the start of the water year, cumulative dS2
+    dd1 = np.zeros((n, len(YEARS), 3))
+    dd2 = np.zeros_like(dd1)
+    terms = [] if keep else None
+    A = D.area * 1e4
+    for yi in range(len(YEARS)):
+        for s in range(3):
+            if getattr(D, "use_reset", False) and s < 2:
+                # reset to the observed level at the start of the monsoon (s=0, May) and dry season (s=1, Nov)
+                r1, r2 = D.reset1[:, yi, s], D.reset2[:, yi, s]
+                d1 = np.where(np.isfinite(r1), r1, d1)
+                d2 = np.where(np.isfinite(r2), r2, np.where(hr, d2, d1))
+                if DUAL_S2:
+                    d2y, cum2 = np.where(np.isfinite(r2), d2, d2y), np.where(np.isfinite(r2), 0.0, cum2)
+            R = p["a"] * D.rr * D.rshape[:, yi, s]
+            W, W1, W2 = D.W[:, yi, s], D.W1[:, yi, s], D.W2[:, yi, s]
+            if PUMP_YEAR and s > 0:
+                fy = np.clip(np.exp(-p["e"] * (D.kratio[:, yi] - 1.0)), 0.5, 2.0)
+                W, W1, W2 = W * fy, W1 * fy, W2 * fy
+            if SEMI:
+                mv = np.where(hr, p["f"] * W1, 0.0)
+                W1, W2 = W1 - mv, W2 + mv
+            h = D.elev - d1
+            dh = h[D.ib] - h[D.ia]
+            tpair = np.sqrt(T[D.ia] * T[D.ib])  # geometric mean transmissivity
+            qv = tpair * dh * D.cond * DAYS[s]  # m3 into a
+            lat = np.zeros(n)
+            np.add.at(lat, D.ia, qv / A[D.ia] * 1000)
+            np.add.at(lat, D.ib, -qv / A[D.ib] * 1000)
+            lat = np.nan_to_num(lat)
+            Dis = p["k"] * p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0) ** p["b"]
+            if DIS_CAP and s > 0:
+                Dis = np.minimum(Dis, D.dis_cap * DAYS[s] * (2.0 if RECESSION else 1.0))
+            L = np.where(hr, p["c"] * (d2 - d1), 0.0)
+            seep = p["s"] * D.wshare[:, yi, s] * DAYS[s]
+            tg = D.treegw[:, yi, s]
+            dS1 = R + D.ro[:, s] + B_CHANNEL * D.qin[:, yi, s] + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
+                D.ind1[:, s] - D.pa1[:, yi, s]
+            dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s]
+            a1 = -dS1 / (p["sy1"] * 1000)
+            a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
+            nd1 = np.clip(d1 + a1, 0.0, 200.0)
+            nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
+            if DUAL_S2:
+                cum2 = cum2 + dS2
+                sto = p["sy2"] if s < 2 else p["sd2"]  # elastic within the year, drained for the year's net change
+                nd2 = np.where(hr, np.clip(d2y - cum2 / (sto * 1000), 0.0, 300.0), nd1)
+                if s == 2:
+                    d2y, cum2 = nd2.copy(), np.zeros(n)
+            dd1[:, yi, s], dd2[:, yi, s] = nd1 - d1, nd2 - d2
+            if keep:
+                terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "other_recharge": D.ro[:, s],
+                                           "channel": B_CHANNEL * D.qin[:, yi, s], "return": RET[s] * W,
+                                           "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
+                                           "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
+                                           "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
+                                           "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"]}))
+            d1, d2 = nd1, nd2
+    return dd1, dd2, terms
+
+
+def predict_obs(D, ob, dd1, dd2):
+    span0 = np.where(ob.span == 0, 1.0, 0.0)
+    k1 = dd1[ob.i.values, ob.yi.values, 0]
+    rz1 = dd1[ob.i.values, ob.yi.values, 1] + dd1[ob.i.values, ob.yi.values, 2]
+    k2 = dd2[ob.i.values, ob.yi.values, 0]
+    rz2 = dd2[ob.i.values, ob.yi.values, 1] + dd2[ob.i.values, ob.yi.values, 2]
+    v1 = span0 * k1 + (1 - span0) * rz1
+    v2 = span0 * k2 + (1 - span0) * rz2
+    use2 = ob.deep.values & (D.cls[ob.i.values] == "hard_rock")
+    return np.where(use2, v2, v1)
+
+
+def resid(z, D, ob):
+    p = params_per_mws(D, z)
+    dd1, dd2, _ = simulate(D, p)
+    r = (predict_obs(D, ob, dd1, dd2) - ob.ddtw.values) * np.where(ob.deep.values, np.sqrt(DEEP_WEIGHT), 1.0)
+    pen = []
+    for (kind, c, nm), v, v0 in zip(D.layout, z, D.zprior):
+        pen.append((v - v0) / (SIG_CLASS if kind == "class" else SIG_REGION))
+    return np.concatenate([r, np.array(pen)])
+
+
+def fit(D, ob, z0=None):
+    z0 = D.z0 if z0 is None else z0
+    res = least_squares(resid, z0, args=(D, ob), method="trf", x_scale=1.0, diff_step=1e-2,
+                        max_nfev=15 if QUICK else 60)
+    return res.x
+
+
+# -------------------------------------------------------------------------------------- evaluation
+def metrics(o, p):
+    o, p = np.asarray(o, float), np.asarray(p, float)
+    ok = np.isfinite(o) & np.isfinite(p)
+    o, p = o[ok], p[ok]
+    if len(o) < 5:
+        return dict(n=len(o))
+    r = np.corrcoef(o, p)[0, 1] if o.std() > 0 and p.std() > 0 else np.nan
+    kge = 1 - np.sqrt((r - 1) ** 2 + (p.std() / o.std() - 1) ** 2 + (p.mean() / o.mean() - 1) ** 2) \
+        if abs(o.mean()) > 1e-9 else np.nan
+    return dict(n=len(o), rmse=np.sqrt(np.mean((p - o) ** 2)), bias=np.mean(p - o), r=r, kge=kge,
+                skill_vs_zero=1 - np.mean((p - o) ** 2) / np.mean(o ** 2))
+
+
+def vertical(D, ob):
+    sy = np.array([SY1[t] for t in D.subtype])
+    dg = D.dg[ob.i.values, ob.yi.values]
+    v = np.where(ob.span.values == 0, dg[:, 0], dg[:, 1] + dg[:, 2])
+    return -v / (sy[ob.i.values] * 1000)
+
+
+def anomalies(df, col, ref=None, by=("well", "span")):
+    """value minus the mean of the same well and span (over `ref` rows if given, else over df itself)"""
+    ref = df if ref is None else ref
+    m = ref.groupby(list(by))[col].mean()
+    return df[col] - pd.Series(list(zip(*[df[b] for b in by]))).map(m).values
+
+
+def main():
+    t0 = time.time()
+    D = load()
+    ob = D.ob
+    print(f"{D.n} MWS, {len(D.regions)} regions, {len(D.layout)} parameters; {ob.well.nunique()} wells, "
+          f"{len(ob)} seasonal changes in {ob.uid.nunique()} MWS; neighbour pairs {len(D.ia)}")
+    print("changes per region:", D.nobs.to_dict())
+    rows, spatial_preds = [], []
+
+    # temporal holdout
+    tr, te = ob[ob.year <= 2021], ob[ob.year >= 2022]
+    z = fit(D, tr)
+    dd1, dd2, _ = simulate(D, params_per_mws(D, z))
+    for part, df in [("train", tr), ("test", te)]:
+        pass
+    allp = ob.copy()
+    allp["pred"] = predict_obs(D, ob, dd1, dd2)
+    allp["vert"] = vertical(D, ob)
+    trp, tep = allp[allp.year <= 2021], allp[allp.year >= 2022].copy()
+    clim = trp.groupby(["well", "span"]).ddtw.mean()
+    tep["clim"] = pd.Series(list(zip(tep.well, tep.span))).map(clim).values
+    mo = trp.groupby(["well", "span"]).pred.mean()
+    tep["hybrid"] = tep.pred - pd.Series(list(zip(tep.well, tep.span))).map(mo).values + tep.clim
+    lab = "temporal: fit 2017-21, test 2022-24"
+    for m in ["pred", "clim", "hybrid", "vert"]:
+        rows.append(dict(test=lab, target="seasonal change", method=m, **metrics(tep.ddtw, tep[m])))
+    # anomalies relative to each well's training-years mean (obs) and model's own training mean (model)
+    tep["obs_anom"] = tep.ddtw - tep.clim
+    tep["pred_anom"] = tep.hybrid - tep.clim
+    vm = trp.groupby(["well", "span"]).vert.mean()
+    tep["vert_anom"] = tep.vert - pd.Series(list(zip(tep.well, tep.span))).map(vm).values
+    for m in ["pred_anom", "vert_anom"]:
+        rows.append(dict(test=lab, target="anomaly", method=m, **metrics(tep.obs_anom, tep[m])))
+    print(f"temporal test done ({time.time() - t0:.0f}s)", flush=True)
+
+    # spatial holdout, leave one tehsil out (warm start from the temporal fit)
+    for t in sorted(ob.tehsil.unique()):
+        trn, tst = ob[ob.tehsil != t], ob[ob.tehsil == t]
+        zt = fit(D, trn, z0=z)
+        dd1, dd2, _ = simulate(D, params_per_mws(D, zt))
+        tp = tst.copy()
+        tp["pred"] = predict_obs(D, tst, dd1, dd2)
+        tp["vert"] = vertical(D, tst)
+        spatial_preds.append(tp)
+        print(f"  left out {t}: {len(tst)} changes ({time.time() - t0:.0f}s)", flush=True)
+    sp = pd.concat(spatial_preds)
+    sp["obs_anom"] = anomalies(sp, "ddtw")
+    sp["pred_anom"] = anomalies(sp, "pred")
+    sp["vert_anom"] = anomalies(sp, "vert")
+    lab = "spatial: leave one tehsil out"
+    for m in ["pred", "vert"]:
+        rows.append(dict(test=lab, target="seasonal change", method=m, **metrics(sp.ddtw, sp[m])))
+    for m in ["pred_anom", "vert_anom"]:
+        rows.append(dict(test=lab, target="anomaly", method=m, **metrics(sp.obs_anom, sp[m])))
+    for t, g in sp.groupby("tehsil"):
+        for m in ["pred", "vert"]:
+            rows.append(dict(test=f"spatial: {t}", target="seasonal change", method=m, **metrics(g.ddtw, g[m])))
+        rows.append(dict(test=f"spatial: {t}", target="anomaly", method="pred_anom",
+                         **metrics(g.obs_anom, g.pred_anom)))
+    for deep, g in sp.groupby("deep"):
+        lab2 = f"spatial: {'deep store wells' if deep else 'shallow store wells'}"
+        for m in ["pred", "vert"]:
+            rows.append(dict(test=lab2, target="seasonal change", method=m, **metrics(g.ddtw, g[m])))
+        rows.append(dict(test=lab2, target="anomaly", method="pred_anom", **metrics(g.obs_anom, g.pred_anom)))
+    for deep, g in tep.groupby("deep"):
+        lab2 = f"temporal: {'deep store wells' if deep else 'shallow store wells'}"
+        for m in ["pred", "clim", "hybrid"]:
+            rows.append(dict(test=lab2, target="seasonal change", method=m, **metrics(g.ddtw, g[m])))
+        rows.append(dict(test=lab2, target="anomaly", method="pred_anom", **metrics(g.obs_anom, g.pred_anom)))
+    val = pd.DataFrame(rows)
+    val.round(3).to_csv(P / "balance_validation.csv", index=False)
+    tep.round(3).to_csv(P / "balance_predictions_temporal.csv.gz", index=False)
+    sp.round(3).to_csv(P / "balance_predictions_spatial.csv.gz", index=False)
+
+    # final fit on all wells and full run
+    zf = fit(D, ob, z0=z)
+    p = params_per_mws(D, zf)
+    _, _, terms = simulate(D, p, keep=True)
+    sim = pd.concat(terms)
+    sim["tehsil"] = sim.uid.map(dict(zip(D.uids, D.tehsil)))
+    sim["region"] = sim.uid.map(dict(zip(D.uids, D.region)))
+    sim.round(3).to_csv(P / "balance_pilots_mws.csv.gz", index=False)
+    pr = []
+    for ri, r in enumerate(D.regions):
+        i = np.where(D.reg_idx == ri)[0][0]
+        pr.append(dict(region=r, n_changes=int(D.nobs.get(r, 0)), **{nm: p[nm][i] for nm in NAMES}))
+    pr = pd.DataFrame(pr)
+    pr["T_m2_per_day"] = np.exp(pr.logT)
+    pr.drop(columns="logT").round(4).to_csv(P / "balance_params.csv", index=False)
+    pd.set_option("display.width", 220)
+    print(pr.drop(columns="logT").round(3).to_string(index=False))
+    print(val[~val.test.str.startswith("spatial: ") | val.test.str.contains("leave|store")].round(2).to_string(index=False))
+    print(f"total {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,435 @@
+"""Joint model (script 52) plus a per-well amplification: how much a well's seasonal swing exceeds the average
+swing of its micro-watershed (MWS).
+
+Why (PROCESS_FLOW §5 item 14): in scripts 49 and 52 the rain-recharge factor sits at 1.4-5x the CGWB value, and the
+wells fall far more in the dry season than any pumping estimate explains. A likely reason is that observation wells
+are not average points of their MWS: dug wells sit in valleys and near drainage lines, where the water table is
+shallow, rises fast in the monsoon and drains fast after it, and village wells sit where pumping is dense. So the
+model is asked to predict the MWS-average change (what U1 needs), and a separate factor A_w maps it to the well:
+
+    observed change at well w  ~  A_w x (model change of its MWS store)
+    log A_w = b[class] . x_w + u_w
+      x_w : 1, dug well (0/1), log well depth (missing -> class median), position in the MWS
+            (distance to the MWS edge / sqrt(MWS area)), log(1 + number of MWS upstream)
+      u_w : the well's own deviation, shrunk towards b . x_w by n_w / (n_w + 6) (n_w = its observed changes)
+
+Fitting alternates (3 rounds): fit the balance and source weights with A fixed; then, from the fitted changes,
+take each well's least-squares scale s_w = sum(p o) / sum(p p) (clipped 0.2-5), regress log s_w on x_w per class
+(weighted by n_w), and set A_w from the shrunk deviation.
+Tests as in 52: temporal (fit 2017-21, test 2022-24; A_w from the training years) and leave one tehsil out
+(wells of the left-out tehsil get the covariate part b . x_w only, with b fitted without them).
+Point elevation and distance to drainage at each well would be better covariates; they are not served by the
+CoRE API at points, so they are left for later.
+
+Outputs: data/processed/jointw_validation.csv, jointw_weights.csv, jointw_params.csv, jointw_amplification.csv,
+         jointw_amp_coefs.csv, jointw_pilots_mws.csv.gz, jointw_predictions_spatial.csv.gz
+Anchor : with ANCHOR=recharge (default) the rain-recharge factor is fixed at 1 (CGWB block estimate) and A_w is
+         allowed 0.1-10; ANCHOR=none fits it (bounds 0.2-5) as in the first run.
+Usage  : [ANCHOR=recharge|none] python scripts/53_joint_wells.py [repo_root] [--quick]
+"""
+import ast
+import importlib.util
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import least_squares
+
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else \
+    Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("j52", ROOT / "scripts" / "52_joint_model.py")
+j52 = importlib.util.module_from_spec(spec)
+argv = list(sys.argv)
+spec.loader.exec_module(j52)
+sys.argv = argv
+b49 = j52.b49
+P, I = b49.P, b49.I
+ROUNDS = 2 if b49.QUICK else 3
+# ANCHOR=recharge (environment; agreed 2026-12-20): MWS rain recharge held at the CGWB block estimate (factor a = 1,
+# not fitted), so the wells' extra swing goes into the well amplification A_w. ANCHOR=none fits a as in 52.
+ANCHOR = __import__("os").environ.get("ANCHOR", "recharge")
+A_MIN, A_MAX = (0.1, 10.0) if ANCHOR == "recharge" else (0.2, 5.0)
+if ANCHOR == "recharge":
+    for _c in b49.USED:
+        if "a" in b49.USED[_c]:
+            b49.USED[_c].remove("a")
+K_SHRINK = 6.0
+COV = ["dug", "log_depth", "edge_pos", "log_upstream"]
+# 2026-12-20 (Karera left out failed at 13 m): AMP_REGION=1 gives log A a region intercept, shrunk to the class
+# intercept (ridge 2), so a tehsil left out inherits the typical amplitude of the other tehsils in its region;
+# AMP_EXTRA=thickness adds log Pelletier soil + sediment thickness (3 x 3 cells, ~3 km) at the well (09g).
+AMP_REGION = __import__("os").environ.get("AMP_REGION", "1") == "1"
+AMP_EXTRA = __import__("os").environ.get("AMP_EXTRA", "thickness")
+EXTRA = set(AMP_EXTRA.split(","))
+if "thickness" in EXTRA:
+    COV = COV + ["log_thick"]
+# AMP_EXTRA=...,landscape adds MWS covariates from 09i (log drainage density, valley, ridge + slope shares,
+# share draining to stream order >= 4, forest share, canal) to the well factor.
+LAND = ["log_drain", "valley", "ridge_slope", "hi_order", "forest", "canal"]
+if "landscape" in EXTRA:
+    COV = COV + LAND
+# K_COV=uztc (2026-12-21): same, with -log GloFAS v4 UZTC (mws_glofas_pilots.csv) as the covariate.
+# K_COV=drainage (2026-12-20): natural-discharge rate k varies within a region with drainage density,
+# k = k_region x exp(b[class] x z(log drainage density)), b fitted with prior N(0, 0.5), capped at k's bound.
+K_COV = __import__("os").environ.get("K_COV", "none")
+
+
+def upstream_counts(uids):
+    c = pd.read_csv(I / "mws_connectivity.csv.gz", dtype={"uid": str})
+    up = {}
+    for u, s in zip(c.uid, c.upstream):
+        try:
+            up[u] = [str(x) for x in ast.literal_eval(s)] if isinstance(s, str) else []
+        except (ValueError, SyntaxError):
+            up[u] = []
+    memo = {}
+
+    def anc(u, depth=0):
+        if u in memo:
+            return memo[u]
+        if depth > 2000:
+            return set()
+        out = set()
+        for v in up.get(u, []):
+            if v != u:
+                out.add(v)
+                out |= anc(v, depth + 1)
+        memo[u] = out
+        return out
+    sys.setrecursionlimit(10000)
+    return pd.Series({u: len(anc(u)) if u in up else np.nan for u in uids})
+
+
+def well_covariates(D):
+    w = pd.read_csv(I / "wells_mws_pilots.csv", dtype={"station_id": str, "uid": str})
+    w["well"] = w.source + ":" + w.station_id
+    w = w[w.well.isin(D.ob.well)].drop_duplicates("well").set_index("well")
+    w["dug"] = w.well_type.fillna("").str.lower().str.contains("dug").astype(float)
+    w["log_depth"] = np.log(w.well_depth_m.clip(lower=2))
+    area = pd.Series(D.area, index=D.uids)
+    w["edge_pos"] = w.dist_to_edge_m / np.sqrt(w.uid.map(area) * 1e4)
+    upc = upstream_counts(D.uids)
+    w["log_upstream"] = np.log1p(w.uid.map(upc))
+    w["cls"] = w.uid.map(pd.Series(D.cls, index=D.uids))
+    w["region"] = w.uid.map(pd.Series(D.region, index=D.uids))
+    if "landscape" in EXTRA:
+        mc = pd.read_csv(I / "mws_covariates_pilots.csv", dtype={"uid": str}).set_index("uid")
+        mm = mc.reindex(w.uid)
+        w["log_drain"] = np.log(mm.drain_density.clip(lower=0.1)).values
+        w["valley"] = mm.valley.values
+        w["ridge_slope"] = (mm.ridge.fillna(0) + mm.slope.fillna(0)).values
+        w["hi_order"] = mm.hi_order_share.values
+        w["forest"] = mm.forest_share.values
+        w["canal"] = mm.canal.values
+    if "thickness" in EXTRA:
+        pc = pd.read_csv(I / "wells_point_covariates.csv", dtype={"station_id": str})
+        pc["well"] = pc.source + ":" + pc.station_id
+        th = pd.Series(w.index.map(pc.drop_duplicates("well").set_index("well").thick_avg_m_3x3), index=w.index)
+        w["log_thick"] = np.log(th.astype(float).clip(lower=0.5))
+    for c in COV:
+        w[c] = w[c].fillna(w.groupby("cls")[c].transform("median")).fillna(w[c].median())
+    stats = {c: (w[c].mean(), w[c].std() or 1.0) for c in COV}
+    for c in COV:
+        w[c + "_z"] = (w[c] - stats[c][0]) / stats[c][1]
+    print("upstream counts known for %.0f%% of pilot MWS" % (100 * upc.notna().mean()))
+    return w
+
+
+def setup_kcov(D):
+    D.n_lam = len(D.lab)
+    D.zdd = np.zeros(D.n)
+    if K_COV == "drainage":
+        mc = pd.read_csv(I / "mws_covariates_pilots.csv", dtype={"uid": str}).set_index("uid")
+        v = np.log(mc.drain_density.reindex(D.uids).clip(lower=0.1)).values
+        D.zdd = np.nan_to_num((v - np.nanmean(v)) / np.nanstd(v))
+        D.z0_all = np.concatenate([D.z0_all, [0.0, 0.0]])
+    elif K_COV == "uztc":
+        # GloFAS v4 upper-zone time constant (days) at the MWS centroid: a shorter time constant, faster drainage
+        g = pd.read_csv(I / "mws_glofas_pilots.csv", dtype={"uid": str}).set_index("uid")
+        v = -np.log(g.UZTC.reindex(D.uids).clip(lower=0.5)).values
+        D.zdd = np.nan_to_num((v - np.nanmean(v)) / np.nanstd(v))
+        D.z0_all = np.concatenate([D.z0_all, [0.0, 0.0]])
+    return D
+
+
+def split(D, z):
+    return z[:D.n_phys], z[D.n_phys:D.n_phys + D.n_lam], z[D.n_phys + D.n_lam:]
+
+
+def params(D, zp, zk):
+    p = b49.params_per_mws(D, zp)
+    if len(zk):
+        hi = b49.BOUNDS["hard_rock"]["k"][1]
+        p["k"] = np.clip(p["k"] * np.exp(np.where(D.cls == "hard_rock", zk[1], zk[0]) * D.zdd), 0, hi)
+    return p
+
+
+def run(D, z):
+    zp, zl, zk = split(D, z)
+    j52.apply_withdrawal(D, zl)
+    return b49.simulate(D, params(D, zp, zk))
+
+
+# DEEP_TREND=1 (2026-12-21, BALANCE_PROCESS_FLOW open item 3): the deep wells' long-term trend constrains the model's
+# deep store. Per region, the model's mean yearly change in deep-store depth (median over MWS with deep wells) is held
+# to the median pre-monsoon trend of the deep wells (56, Theil-Sen, 2010-24), with a standard error of
+# 0.5 m/yr / sqrt(number of wells). Before this, leakage was free and the deep store gained 13 mm a year while the deep
+# wells declined.
+DEEP_TREND = __import__("os").environ.get("DEEP_TREND", "0") == "1"
+
+
+def deep_targets(D, exclude=None, quiet=False):
+    """exclude: a tehsil left out, whose deep wells must not inform its own test"""
+    t = pd.read_csv(P / "deep_well_trends.csv", dtype={"uid": str, "station_id": str})
+    t = t[t.trend_pre.notna() & t.uid.isin(D.ix) & (t.tehsil != exclude)]
+    t["r"] = t.uid.map(lambda u: D.region[D.ix[u]])
+    g = t.groupby("r").agg(obs=("trend_pre", "median"), n=("trend_pre", "size"),
+                           idx=("uid", lambda u: sorted(set(D.ix[x] for x in u))))
+    g = g[g.n >= 5]
+    D.deep_t = [(r, row.obs, np.sqrt(row.n) / 0.5, np.array(row.idx)) for r, row in g.iterrows()]
+    if not quiet:
+        print("deep-trend targets (m/yr, + = deepening):",
+              {r: (round(o, 2), int(g.loc[r, "n"])) for r, o, _, _ in D.deep_t})
+
+
+def resid(z, D, ob, A):
+    zp, zl, zk = split(D, z)
+    j52.apply_withdrawal(D, zl)
+    p = params(D, zp, zk)
+    dd1, dd2, _ = b49.simulate(D, p)
+    r = (b49.predict_obs(D, ob, dd1, dd2) * A - ob.ddtw.values) * np.where(ob.deep.values, np.sqrt(b49.DEEP_WEIGHT), 1.0)
+    pen = list((zp - D.zprior) / D.zsig)
+    lam = j52.LMAX / (1 + np.exp(-zl))
+    pen2 = [(l - j52.PRIOR_L[k]) / j52.sd_l(k) for (k, _), l in zip(D.lab, lam)]
+    pen3 = list(np.asarray(zk) / 0.5)
+    pen4 = []
+    if DEEP_TREND:
+        yr = dd2.sum(axis=2).mean(axis=1)
+        pen4 = [(np.median(yr[ix]) - obs) * w for _, obs, w, ix in D.deep_t]
+    return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4)])
+
+
+def fit_phys(D, ob, A, z0):
+    res = least_squares(resid, z0, args=(D, ob, A), method="trf", diff_step=1e-2,
+                        max_nfev=15 if b49.QUICK else 50)
+    return res.x
+
+
+def predict(D, z, ob):
+    dd1, dd2, _ = run(D, z)
+    return b49.predict_obs(D, ob, dd1, dd2)
+
+
+def fit_amp(W, ob, pred):
+    """per-well scale -> covariate model per class -> shrunk log A per well"""
+    d = pd.DataFrame({"well": ob.well.values, "o": ob.ddtw.values, "p": pred})
+    g = d.groupby("well").apply(lambda x: pd.Series({"po": (x.p * x.o).sum(), "pp": (x.p ** 2).sum(), "n": len(x)}),
+                                include_groups=False)
+    g["s"] = (g.po / g.pp.where(g.pp > 1e-6)).clip(A_MIN, A_MAX)
+    g = g.join(W[["cls", "region"] + [c + "_z" for c in COV]])
+    g = g[g.s.notna()]
+    g["ls"] = np.log(g.s)
+    coefs = {}
+    for cls, gg in g.groupby("cls"):
+        regs = sorted(gg.region.dropna().unique()) if AMP_REGION else []
+        X = np.column_stack([np.ones(len(gg))] + [gg[c + "_z"].values for c in COV] +
+                            [(gg.region == r).astype(float).values for r in regs])
+        wt = np.sqrt(gg.n.values)
+        # ridge on slopes (not intercept), lambda 2; region intercepts shrunk to the class intercept, lambda 2
+        R = np.diag([0.0] + [2.0] * len(COV) + [2.0] * len(regs))
+        b = np.linalg.solve((X * wt[:, None] ** 2).T @ X + R, (X * wt[:, None] ** 2).T @ gg.ls.values)
+        coefs[cls] = (b[:1 + len(COV)], dict(zip(regs, b[1 + len(COV):])))
+    return g, coefs
+
+
+def amp_values(W, g, coefs, wells, use_own=True):
+    out = {}
+    for w in wells:
+        if w not in W.index:
+            out[w] = 1.0
+            continue
+        x = np.r_[1.0, [W.at[w, c + "_z"] for c in COV]]
+        cb = coefs.get(W.at[w, "cls"])
+        base = float(x @ cb[0]) + cb[1].get(W.at[w, "region"], 0.0) if cb is not None else 0.0
+        if use_own and w in g.index:
+            n = g.at[w, "n"]
+            base = base + n / (n + K_SHRINK) * (g.at[w, "ls"] - base)
+        out[w] = float(np.exp(np.clip(base, np.log(A_MIN), np.log(A_MAX))))
+    return out
+
+
+def alternate(D, W, ob, z0):
+    A = np.ones(len(ob))
+    z = z0
+    for k in range(ROUNDS):
+        z = fit_phys(D, ob, A, z)
+        pr = predict(D, z, ob)
+        g, coefs = fit_amp(W, ob, pr)
+        am = amp_values(W, g, coefs, ob.well.unique())
+        A = ob.well.map(am).values
+        rm = np.sqrt(np.mean((pr * A - ob.ddtw.values) ** 2))
+        print(f"    round {k + 1}: rmse {rm:.2f} m, median A {np.median(A):.2f}", flush=True)
+    return z, g, coefs, A
+
+
+def intervals(D, z, ob, A, n_draw=40, seed=1):
+    """Intervals for each unknown per MWS x year x season (CLOSED=1, plan step 6): Gauss-Newton covariance of the
+    fitted parameters (Jacobian of the residuals, including the prior terms, at the final fit; error scale from the
+    well residuals), n_draw parameter sets drawn from it, each simulated; 10th/50th/90th percentiles kept.
+    What the intervals hold: uncertainty from the fitted parameters given the data, not from the fixed inputs
+    (rain, ET, CGWB recharge, the pumping sources)."""
+    f0 = resid(z, D, ob, A)
+    nobs = len(ob)
+    J = np.zeros((len(f0), len(z)))
+    for j in range(len(z)):
+        dz = np.zeros_like(z); dz[j] = 1e-2
+        J[:, j] = (resid(z + dz, D, ob, A) - f0) / 1e-2
+    s2 = float(np.sum(f0[:nobs] ** 2) / max(nobs - len(z), 1))
+    cov = np.linalg.pinv(J.T @ J) * s2
+    rng = np.random.default_rng(seed)
+    draws = rng.multivariate_normal(z, cov, size=n_draw, check_valid="ignore")
+    cols = ["recharge", "seepage", "discharge", "lateral", "leakage", "W1", "W2", "dS1", "dS2"]
+    stack = []
+    for zd in draws:
+        zp, zl, zk = split(D, zd)
+        j52.apply_withdrawal(D, zl)
+        _, _, t = b49.simulate(D, params(D, zp, zk), keep=True)
+        stack.append(pd.concat(t)[cols].values)
+    stack = np.stack(stack)
+    zp, zl, zk = split(D, z)
+    j52.apply_withdrawal(D, zl)
+    _, _, t = b49.simulate(D, params(D, zp, zk), keep=True)
+    base = pd.concat(t)[["uid", "year", "season"]].reset_index(drop=True)
+    for k, c in enumerate(cols):
+        q = np.percentile(stack[:, :, k], [10, 50, 90], axis=0)
+        base[c + "_p10"], base[c + "_p50"], base[c + "_p90"] = q[0], q[1], q[2]
+    base.round(3).to_csv(P / "closed_balance_intervals.csv.gz", index=False)
+    sd = np.sqrt(np.diag(cov))
+    pd.DataFrame([dict(kind=k, group=c, name=nm, z=v, sd_z=e) for (k, c, nm), v, e in
+                  zip(D.layout, z[:D.n_phys], sd[:D.n_phys])]).round(3).to_csv(P / "closed_param_sd.csv", index=False)
+    print(f"intervals: {n_draw} draws, residual scale {np.sqrt(s2):.2f} m; written closed_balance_intervals.csv.gz")
+
+
+def main():
+    t0 = time.time()
+    D = setup_kcov(j52.setup(b49.load()))
+    ob = D.ob
+    if DEEP_TREND:
+        deep_targets(D)
+    print(f"switches: CLOSED {b49.CLOSED}, PUMP_YEAR {b49.PUMP_YEAR}, HOMES {b49.HOMES}, DEEP_TREND {DEEP_TREND}")
+    W = well_covariates(D)
+    print(f"amplification: region intercepts {AMP_REGION}, extra covariates {AMP_EXTRA}; k covariate {K_COV}")
+    print(f"anchor: {ANCHOR}; triple share in rabi: {__import__('os').environ.get('TRIPLE_RABI', 'district')} (from 45)")
+    print(f"{D.n} MWS, {ob.well.nunique()} wells, {len(ob)} changes, {ob.tehsil.nunique()} tehsils with wells")
+    rows = []
+
+    # temporal
+    tr = ob[ob.year <= 2021].reset_index(drop=True)
+    z, g, coefs, _ = alternate(D, W, tr, D.z0_all)
+    am = amp_values(W, g, coefs, ob.well.unique())
+    allp = ob.copy()
+    allp["pred_mws"] = predict(D, z, ob)
+    allp["A"] = allp.well.map(am)
+    allp["pred"] = allp.pred_mws * allp.A
+    if "ddtw_raw" in allp:  # HARM_TARGET: fitted to smoothed levels, scored on the raw readings
+        allp["ddtw"] = allp.ddtw_raw
+    trp, tep = allp[allp.year <= 2021], allp[allp.year >= 2022].copy()
+    clim = trp.groupby(["well", "span"]).ddtw.mean()
+    tep["clim"] = pd.Series(list(zip(tep.well, tep.span))).map(clim).values
+    mo = trp.groupby(["well", "span"]).pred.mean()
+    tep["hybrid"] = tep.pred - pd.Series(list(zip(tep.well, tep.span))).map(mo).values + tep.clim
+    for deep, gg in [(None, tep)] + list(tep.groupby("deep")):
+        sub = "all wells" if deep is None else ("deep-store wells" if deep else "shallow-store wells")
+        for m in ["pred", "pred_mws", "clim", "hybrid"]:
+            rows.append(dict(test="temporal", subset=sub, target="seasonal change", method=m,
+                             **b49.metrics(gg.ddtw, gg[m])))
+        rows.append(dict(test="temporal", subset=sub, target="anomaly", method="pred",
+                         **b49.metrics(gg.ddtw - gg.clim, gg.hybrid - gg.clim)))
+    print(f"temporal done ({time.time() - t0:.0f}s)", flush=True)
+
+    # spatial, leave one tehsil out; A for the left-out wells from covariates only
+    preds = []
+    for t in sorted(ob.tehsil.unique()):
+        trn, tst = ob[ob.tehsil != t].reset_index(drop=True), ob[ob.tehsil == t].copy()
+        Atr = trn.well.map(am).values
+        if DEEP_TREND:
+            deep_targets(D, exclude=t, quiet=True)
+        zt = fit_phys(D, trn, Atr, z)
+        g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
+        a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
+        tst["pred_mws"] = predict(D, zt, tst)
+        tst["A"] = tst.well.map(a2).values
+        tst["pred"] = tst.pred_mws * tst.A
+        preds.append(tst)
+        print(f"  left out {t} ({time.time() - t0:.0f}s)", flush=True)
+    if DEEP_TREND:
+        deep_targets(D, quiet=True)
+    sp = pd.concat(preds)
+    if "ddtw_raw" in sp:
+        sp["ddtw"] = sp.ddtw_raw
+    sp["obs_anom"] = b49.anomalies(sp, "ddtw")
+    sp["pred_anom"] = b49.anomalies(sp, "pred")
+    for deep, gg in [(None, sp)] + list(sp.groupby("deep")):
+        sub = "all wells" if deep is None else ("deep-store wells" if deep else "shallow-store wells")
+        for m in ["pred", "pred_mws"]:
+            rows.append(dict(test="spatial", subset=sub, target="seasonal change", method=m,
+                             **b49.metrics(gg.ddtw, gg[m])))
+        rows.append(dict(test="spatial", subset=sub, target="anomaly", method="pred",
+                         **b49.metrics(gg.obs_anom, gg.pred_anom)))
+        for span, g3 in gg.groupby("span"):
+            tm = g3.groupby(["tehsil", "year"]).agg(o=("obs_anom", "mean"), p=("pred_anom", "mean"),
+                                                    n=("obs_anom", "size"))
+            tm = tm[tm.n >= 3]
+            rows.append(dict(test="spatial", subset=sub,
+                             target=f"anomaly, tehsil-year mean, {'May-Nov' if span == 0 else 'Nov-May'}",
+                             method="pred", **b49.metrics(tm.o, tm.p)))
+    val = pd.DataFrame(rows)
+    val.round(3).to_csv(P / "jointw_validation.csv", index=False)
+    sp.round(3).to_csv(P / "jointw_predictions_spatial.csv.gz", index=False)
+
+    # final fit on all years
+    zf, gf, cf, _ = alternate(D, W, ob.reset_index(drop=True), z)
+    np.save(P / "jointw_zfinal.npy", zf)
+    amf = amp_values(W, gf, cf, ob.well.unique())
+    zfp, zfl, zfk = split(D, zf)
+    lam = j52.lambdas(D, zfl)[0]
+    if len(zfk):
+        print("drainage-density effect on k (alluvium, hard rock):", np.round(zfk, 3).tolist())
+    pd.DataFrame([dict(source=k, group=c, weight=v) for (k, c), v in zip(D.lab, lam)]).round(3).to_csv(
+        P / "jointw_weights.csv", index=False)
+    pd.DataFrame([dict(cls=c, term=n, coef=v) for c, (b, rg) in cf.items()
+                  for n, v in list(zip(["intercept"] + COV, b)) + [("region:" + k, v) for k, v in rg.items()]]).round(
+        3).to_csv(P / "jointw_amp_coefs.csv", index=False)
+    amp = W[["uid", "cls", "well_type", "well_depth_m"] + COV].copy()
+    amp["A"] = amp.index.map(amf)
+    amp["s_raw"] = gf.s.reindex(amp.index)
+    amp["n_changes"] = gf.n.reindex(amp.index)
+    amp["tehsil"] = amp.uid.map(pd.Series(D.tehsil, index=D.uids))
+    amp.round(3).to_csv(P / "jointw_amplification.csv")
+    p = params(D, zfp, zfk)
+    pr = []
+    for ri, r in enumerate(D.regions):
+        i = np.where(D.reg_idx == ri)[0][0]
+        pr.append(dict(region=r, n_changes=int(D.nobs.get(r, 0)), **{nm: p[nm][i] for nm in b49.NAMES}))
+    pr = pd.DataFrame(pr)
+    pr["T_m2_per_day"] = np.exp(pr.logT)
+    pr.drop(columns="logT").round(4).to_csv(P / "jointw_params.csv", index=False)
+    _, _, terms = b49.simulate(D, p, keep=True)
+    pd.concat(terms).round(3).to_csv(P / "jointw_pilots_mws.csv.gz", index=False)
+    if b49.CLOSED:
+        intervals(D, zf, ob.reset_index(drop=True), ob.well.map(amf).values)
+    pd.set_option("display.width", 220)
+    print("final weights:", {f"{k}:{c}": round(v, 2) for (k, c), v in zip(D.lab, lam)})
+    print("amplification coefficients:", {c: np.round(b, 2).tolist() for c, (b, rg) in cf.items()}, "order",
+          ["int"] + COV)
+    print("region intercepts:", {c: {k: round(v, 2) for k, v in rg.items()} for c, (b, rg) in cf.items()})
+    print("A by class and well type:\n", amp.groupby(["cls", "well_type"]).A.describe()[["count", "25%", "50%", "75%"]].round(2))
+    print(pr.drop(columns="logT").round(3).to_string(index=False))
+    print(val.round(2).to_string(index=False))
+    print(f"total {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main()

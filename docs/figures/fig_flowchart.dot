@@ -1,0 +1,31 @@
+// Computation flow of the closed water balance. Render: dot -Tpng -Gdpi=300 fig_flowchart.dot -o fig_flowchart.png
+// Each box names its inputs; script numbers in brackets.
+digraph G {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, nodesep=0.22, ranksep=0.30, splines=ortho];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.10,0.05", penwidth=0.8];
+  edge  [color="#555555", arrowsize=0.6, penwidth=0.8];
+  s1 [label="1  Rural MWS and villages  [61]\nin: CoRE land use, Census villages\nrule: crop+tree+shrub ≥ 60%, built-up ≤ 15%;\nvillages by overlap; towns by density", fillcolor="#deebf7"];
+  s2 [label="2  ET by cover, soil bucket  [62]\nin: MOD16 ET by class, CoRE rain and runoff, soil AWC\nmonthly bucket per cover; capacity AWC × root depth × 2.5;\nspill below roots; open water E_w = (1.05 PET − ET_other) × spread", fillcolor="#deebf7"];
+  s3 [label="3  Irrigation pumping  [45, 48, 51]\nin: MOD16 ET, MI Census, CGWB extraction\nthree estimates: ET-based; CGWB shared by\narea × demand; MI pump energy ÷ lift;\nsplit shallow / deep by well type", fillcolor="#deebf7"];
+  s4 [label="4  Known withdrawals  [67, 49]\nin: Census, livestock census, CGWB, land use\nhomes, animals: norms × attribution rules;\nindustry: CGWB block × built-up share", fillcolor="#deebf7"];
+  s5 [label="5  Specific yield  [68]\nin: GEC-2015 norms, CoRE principal aquifers\nhard rock fixed per MWS;\nalluvium fitted in step 8 (4-20%)", fillcolor="#deebf7"];
+  s6 [label="6  Closure audit, identifiability  [63, 64]\nin: steps 1-3, wells\nresiduals of known terms per store;\nwhat each data source constrains", fillcolor="#fff2cc"];
+  s7 [label="7  Seasonal storage recurrence  [49]\nin: steps 2-5, CGWB recharge, DEM, thickness\nS(y, s+1) = S(y, s) + inflows − outflows;\ntwo stores, three seasons, 2017-24", fillcolor="#e5f5e0"];
+  s8 [label="8  Joint fit to wells  [52, 53]\nin: campaign wells (May, Nov), deep-well trends\nnonlinear least squares (trust region), Gaussian priors;\nregion values shrunk to class values;\nwell factor A: ridge regression alternated with the physics;\nvalidation: each tehsil left out; temporal hold-out", fillcolor="#e5f5e0"];
+  s9 [label="9  Intervals\nGauss-Newton covariance;\n40 parameter draws → p10 / p50 / p90", fillcolor="#e5f5e0"];
+  s10 [label="10  Reset and residual  [69]\nre-run reset to observed levels;\nresidual attributed by OLS,\ntehsil-bootstrap intervals", fillcolor="#e5f5e0"];
+  s11 [label="11  Hybrid U1 engine  [55, 58]\ngradient boosting on drivers\n+ process outputs; tehsil left out", fillcolor="#fde0dd"];
+  s12 [label="12  Deep-store decline flag  [56]\nin: deep wells, MI, CGWB, thickness\nTheil-Sen trends; classifier", fillcolor="#fde0dd"];
+  s13 [label="13  Village sheets  [57]\nMWS terms × village overlap;\nuses and their sources", fillcolor="#fde0dd"];
+  s14 [label="14  Use-case evaluation  [66]\nU1 well error; U1.1 closure;\nU2 rabi response; U3 dry season, deep trend", fillcolor="#fde0dd"];
+  {rank=same; s1; s2;}
+  {rank=same; s3; s4; s5;}
+  {rank=same; s9; s10; s11;}
+  {rank=same; s12; s13; s14;}
+  s1 -> s3 [style=invis]; s2 -> s5 [style=invis];
+  s1 -> s6; s2 -> s6; s3 -> s6;
+  s2 -> s7; s3 -> s7; s4 -> s7; s5 -> s7; s6 -> s7;
+  s7 -> s8;
+  s8 -> s9; s8 -> s10; s8 -> s11;
+  s9 -> s13; s10 -> s14; s11 -> s14; s12 -> s14;
+}

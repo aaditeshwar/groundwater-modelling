@@ -1,0 +1,7 @@
+pool,applies_to,aez,beta0,b_sin,b_cos,x,source,note
+crop,"LULC 5,8,9,10,11 (crop classes)",all,0.65,0,-0.47,"1 in seasons the class carries a crop, else 0 (season-aware; agreed 2026-12-19)","draft ET paper Algorithm 1, step 1","significant terms only"
+deciduous_broadleaf,"tree pixels in large tree patches (LTP)","9,10,11,12,13,18; lower 14",3.91,0,0,1,"Algorithm 1, step 2 (BFT tower, AEZ 10)","moist deciduous only; guard: monthly AET_cal <= PET"
+evergreen_broadleaf,"tree pixels in LTP","16 and 17 below ~1500 m, 19, 20, semi-evergreen parts of 15",0,0.81,-0.37,1,"Algorithm 1, step 3 (KNP tower, AEZ 15)",
+evergreen_needleleaf,"tree pixels in LTP","1, 14, 16 above ~1500 m",0.75,0.45,-0.84,1,"Algorithm 1, step 4 (KKM tower, AEZ 14)",
+fallback_agroforestry,"tree pixels in small tree patches (STP, trees outside forests); LTP in dry-deciduous/thorn AEZs 2-8; orchards (LULC 13)","all",0.65,0,-0.47,1,"Algorithm 1, step 5","agreed 2026-12-19: AEZs 2-8 use this, not the BFT rule"
+none,"other classes",all,0,0,0,0,"Algorithm 1, step 6",

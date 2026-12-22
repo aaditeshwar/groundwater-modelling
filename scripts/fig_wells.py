@@ -1,0 +1,160 @@
+"""Paper figures from a model run: (1) measured vs modelled depth to water at sample wells; (2) measured vs predicted
+summary ("static") quantities per well and per tehsil.
+
+Usage: python scripts/fig_wells.py <run_dir> [label]   (writes docs/figures/fig_well_timeseries.png, fig_scatter.png)
+
+Well series: measured = every campaign reading (Jan, May, Aug, Nov). Modelled = the final fit's MWS depth to water at
+the end of each season (Nov, Feb, May), carried to the well as  d_well(t) = d_well(t0) + A_w (d_MWS(t) - d_MWS(t0)),
+with t0 the well's first May reading in 2017-24 and A_w its fitted well factor; and, from the test with the well's tehsil
+left out, the predicted seasonal changes added up from the same start. Sample wells: in each aquifer group, the well
+with at least 12 seasonal changes whose tehsil-left-out error is closest to that group's median (not the best wells).
+"""
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+RUN = Path(sys.argv[1])
+P = RUN / "data" / "processed"
+FIG = ROOT / "docs" / "figures"
+try:
+    apply_figure_style(sizes=(9, 8, 7))  # noqa: F821
+except NameError:
+    plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False})
+
+SEASON_DATE = {"season1": (1, 15), "season2": (5, 15), "season3": (8, 25), "season4": (11, 10)}
+lv = pd.read_csv(ROOT / "data/interim/wells_levels_pilots.csv.gz", dtype={"station_id": str}, low_memory=False)
+lv = lv[lv.season.isin(list(SEASON_DATE)) & lv.year.notna() & lv.dtw_m.notna()].copy()
+lv["well"] = lv.source + ":" + lv.station_id
+lv["t"] = pd.to_datetime(dict(year=lv.year, month=lv.season.map(lambda s: SEASON_DATE[s][0]),
+                              day=lv.season.map(lambda s: SEASON_DATE[s][1])))
+lv = lv[(lv.t >= "2017-05-01") & (lv.t <= "2025-06-30")]
+sp = pd.read_csv(P / "jointw_predictions_spatial.csv.gz", dtype={"uid": str, "station_id": str})
+amp = pd.read_csv(P / "jointw_amplification.csv", index_col=0)
+J = pd.read_csv(P / "jointw_pilots_mws.csv.gz", dtype={"uid": str})
+reg = pd.read_csv(ROOT / "data/interim/mws_regions_pilots.csv", dtype={"uid": str}).set_index("uid").subtype
+END = {"K": (0, 11, 10), "R": (1, 2, 28), "Z": (1, 5, 15)}  # season end: (year offset, month, day)
+J["t"] = pd.to_datetime(dict(year=J.year + J.season.map(lambda s: END[s][0]), month=J.season.map(lambda s: END[s][1]),
+                             day=J.season.map(lambda s: END[s][2])))
+
+# pick sample wells
+e = sp.assign(e2=(sp.pred - sp.ddtw) ** 2).groupby(["well", "uid", "deep"]).agg(n=("e2", "size"), rmse=("e2", "mean"))
+e["rmse"] = np.sqrt(e.rmse)
+e = e.reset_index()
+e["group"] = np.where(e.deep, "deep store (bore, tube)", e.uid.map(reg).map(
+    {"alluvium": "alluvium", "basalt": "basalt", "granite_gneiss": "granite and gneiss", "schist_quartzite":
+     "granite and gneiss", "sedimentary": "sedimentary"}))
+e = e[e.n >= 12]
+picks = []
+for g, x in e.groupby("group"):
+    picks.append(x.iloc[(x.rmse - x.rmse.median()).abs().argsort().iloc[0]])
+picks = pd.DataFrame(picks).reset_index(drop=True)
+print(picks[["group", "well", "n", "rmse"]].round(2).to_string())
+
+fig, axs = plt.subplots(3, 2, figsize=(7.2, 7.4), sharex=True)
+for ax, (_, r) in zip(axs.flat, picks.iterrows()):
+    o = lv[lv.well == r.well].sort_values("t")
+    j = J[J.uid == r.uid].sort_values("t")
+    col = "dtw2" if r.deep else "dtw1"
+    A = amp.A.get(r.well, 1.0)
+    t0 = o[o.season == "season2"].t.min()
+    d0 = o[(o.t == t0)].dtw_m.median()
+    m0 = j[(j.season == "Z") & (j.t <= t0 + pd.Timedelta(days=5))]
+    m_start = m0[col].iloc[-1] if len(m0) else j[col].iloc[0]
+    jj = j[j.t >= t0]
+    ax.plot(jj.t, d0 + A * (jj[col] - m_start), color="#2171b5", lw=1.3, label="model, final fit")
+    s = sp[sp.well == r.well].sort_values(["year", "span"])
+    tt, dd, cur = [t0], [d0], d0
+    for _, q in s.iterrows():
+        t_end = pd.Timestamp(year=int(q.year), month=11, day=10) if q.span == 0 else \
+            pd.Timestamp(year=int(q.year) + 1, month=5, day=15)
+        if t_end <= t0:
+            continue
+        cur = cur + q.pred
+        tt.append(t_end)
+        dd.append(cur)
+    ax.plot(tt, dd, color="#e6550d", lw=1.0, ls="--", marker="s", ms=2.5, label="model, tehsil left out")
+    ax.plot(o.t, o.dtw_m, "o", color="black", ms=3, label="measured")
+    ax.invert_yaxis()
+    ax.set_title(f"{r.group[0].upper() + r.group[1:]}, {sp[sp.well == r.well].tehsil.iloc[0]}"
+                 f" (error {r.rmse:.1f} m)", loc="left", fontsize=8)
+    ax.margins(x=0.02, y=0.08)
+for ax in axs[:, 0]:
+    ax.set_ylabel("Depth to water (m)")
+for ax in axs.flat[len(picks):]:
+    ax.axis("off")
+h, l = axs.flat[0].get_legend_handles_labels()
+fig.tight_layout(rect=(0, 0.04, 1, 1))
+fig.legend(h, l, loc="lower center", ncol=3, fontsize=7, frameon=False)
+# Shows: Measured depth to water (dots, four campaigns a year) and modelled depth (final fit, solid; tehsil left out, dashed) at one typical well per aquifer group, 2017-24; depth axis inverted.
+# Methods:
+# 1. Measured: every campaign reading of the well (CGWB, India-WRIS, ABY), 2017-25.
+# 2. Final fit: the closed-balance model's MWS depth at each season end, carried to the well by its fitted factor A from its first May reading.
+# 3. Tehsil left out: the seasonal changes predicted with the well's tehsil excluded from the fit, added up from the same start.
+# 4. Wells: per aquifer group, the well with 12+ seasonal changes whose tehsil-left-out error is closest to the group median.
+fig.savefig(FIG / "fig_well_timeseries.png")
+FIG_TS = fig
+
+# ---- scatter of summary quantities
+sp["obs_m"], sp["pred_m"] = sp.ddtw, sp.pred
+w = sp.groupby(["well", "span", "deep"]).agg(o=("ddtw", "mean"), p=("pred", "mean"), n=("ddtw", "size")).reset_index()
+w = w[w.n >= 3]
+dt = pd.read_csv(ROOT / "data/processed/deep_well_trends.csv", dtype={"uid": str, "station_id": str})
+dt = dt[dt.trend_pre.notna()]
+z = J[J.season == "Z"].sort_values("year")
+sl = z.groupby("uid").apply(lambda g: np.polyfit(g.year, g.dtw2, 1)[0] if len(g) > 2 else np.nan, include_groups=False)
+dt["m"] = dt.uid.map(sl)
+tt_ = dt.groupby("tehsil").agg(o=("trend_pre", "median"), m=("m", "median"), n=("uid", "size")).dropna()
+tt_ = tt_[tt_.n >= 3]
+# net change over the record per well (sum of changes, only wells with every span 2017-24 present)
+full = sp.groupby("well").filter(lambda g: len(g) >= 12)
+net = full.groupby("well").agg(o=("ddtw", "sum"), p=("pred", "sum"), yrs=("year", "nunique"))
+net = net.assign(o=net.o / net.yrs, p=net.p / net.yrs)
+
+fig2, ax2 = plt.subplots(2, 2, figsize=(7.2, 6.6))
+
+
+def sc(ax, x, y, title, xl, yl, c="#2171b5"):
+    ax.scatter(x, y, s=6, alpha=0.45, color=c, lw=0)
+    lo, hi = np.nanpercentile(np.r_[x, y], [0.5, 99.5])
+    pad = 0.04 * (hi - lo)
+    lo, hi = lo - pad, hi + pad
+    out = int(np.sum((x < lo) | (x > hi) | (y < lo) | (y > hi)))
+    ax.plot([lo, hi], [lo, hi], color="#6B6B6B", lw=0.8)
+    r = np.corrcoef(x, y)[0, 1]
+    rm = np.sqrt(np.mean((np.asarray(y) - np.asarray(x)) ** 2))
+    ax.text(0.97, 0.03, f"r = {r:.2f}, RMSE = {rm:.2f}\nn = {len(x)}" + (f" ({out} off axes)" if out else ""),
+            transform=ax.transAxes, va="bottom", ha="right", fontsize=7,
+            bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
+    ax.set_title(title, loc="left")
+    ax.set_xlabel(xl)
+    ax.set_ylabel(yl)
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+
+
+k = w[(w.span == 0)]
+sc(ax2[0, 0], k.o.values, k.p.values, "Mean monsoon change per well", "measured (m)", "predicted, tehsil left out (m)")
+k = w[(w.span == 1)]
+sc(ax2[0, 1], k.o.values, k.p.values, "Mean dry-season change per well", "measured (m)", "predicted, tehsil left out (m)",
+   c="#b2182b")
+sc(ax2[1, 0], net.o.values, net.p.values, "Net yearly change per well", "measured (m/yr)",
+   "predicted, tehsil left out (m/yr)", c="#4d7f3a")
+sc(ax2[1, 1], tt_.o.values, tt_.m.values, "Deep-store trend per tehsil", "deep wells, 2010-24 (m/yr)",
+   "model, 2017-24 (m/yr)", c="#6a51a3")
+for a, l in zip(ax2.flat, "abcd"):
+    try:
+        panel_letter(a, l)  # noqa: F821
+    except NameError:
+        pass
+fig2.tight_layout()
+# Shows: Measured vs predicted summaries: (a) mean May-Nov change per well, (b) mean Nov-May change per well, (c) net yearly change per well, (d) deep-store trend per tehsil; 1:1 lines, r and RMSE in each panel.
+# Methods:
+# 1. Seasonal changes per well from the campaign wells (May, Nov), 2017-24; predictions from the joint fit with each well's tehsil left out.
+# 2. (a, b) means over each well's years (wells with 3+ changes in that span); (c) sum of changes / years, wells with 12+ changes.
+# 3. (d) Theil-Sen pre-monsoon trends of deep wells 2010-24 (56), median per tehsil (3+ wells), against the slope of the model's May deep-store depth 2017-24.
+fig2.savefig(FIG / "fig_scatter.png")
+FIG_SC = fig2

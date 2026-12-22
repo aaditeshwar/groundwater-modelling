@@ -1,0 +1,187 @@
+"""Download fortnightly ET, runoff and precipitation for every micro-watershed of the pilot tehsils.
+
+Run locally (not in the cloud workspace). Your CoRE Stack API key is read from a file you name and is sent
+only to the CoRE Stack API host in the X-API-Key header. It is never printed or saved.
+
+    python scripts/07_fetch_mws_fortnight.py --key-file C:/path/to/core_key.txt
+    python scripts/07_fetch_mws_fortnight.py --key-file ... --only Baramati,Pehowa     # a subset
+    python scripts/07_fetch_mws_fortnight.py --combine-only                          # just rebuild the table
+
+Steps, per row of config/pilot_tehsils.csv:
+  1. resolve the exact SOI state/district/tehsil names with list_tehsils (case and spelling tolerant);
+  2. list the tehsil's micro-watersheds with get_tehsil_data(data=terrain, compact) -- every MWS that
+     overlaps the tehsil, so counts can exceed the SEFT cache, which assigns each MWS to one tehsil;
+  3. call get_mws_data once per MWS and save the raw reply.
+Output:
+  data/raw/core_stack/mws_fortnight/<State>/<District>__<Tehsil>/_mws.json     MWS list (uid, area ha)
+  data/raw/core_stack/mws_fortnight/<State>/<District>__<Tehsil>/<uid>.json    one reply per MWS
+  data/interim/mws_fortnight_pilots.csv.gz   long table: state, district, tehsil, uid, area_ha, date,
+                                             et_mm, runoff_mm, precip_mm  (mm per 14-day fortnight)
+  data/raw/core_stack/mws_fortnight/_log.csv one line per failed call
+Existing files are skipped, so the script can be re-run after an interruption.
+"""
+import settings  # .env: paths to the NFS mount, key files, SEFT
+import argparse
+import csv
+import gzip
+import json
+import re
+import time
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+
+import requests
+
+HOST = "geoserver.core-stack.org"
+BASE = f"https://{HOST}/api/v2"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "data" / "raw" / "core_stack" / "mws_fortnight"
+PILOTS = ROOT / "config" / "pilot_tehsils.csv"
+
+
+def get(route, params, key_file, tries=4):
+    url = f"{BASE}/{route}/?{urlencode(params)}"
+    assert urlsplit(url).hostname == HOST
+    for i in range(tries):
+        key = Path(key_file).read_text().strip()
+        try:
+            r = requests.get(url, headers={"X-API-Key": key}, timeout=120, allow_redirects=False)
+        except requests.RequestException as e:
+            err = type(e).__name__
+        else:
+            if r.status_code == 200:
+                return r.json(), None
+            err = f"HTTP {r.status_code}"
+            if r.status_code not in (429, 500, 502, 503, 504):
+                return None, err
+        finally:
+            del key
+        time.sleep(5 * (i + 1))
+    return None, err
+
+
+def norm(s):
+    return re.sub(r"[^a-z]", "", str(s).lower())
+
+
+def resolve(state, district, tehsil, key_file):
+    body, err = get("list_tehsils", {"state": state, "district": district}, key_file)
+    if err or not body.get("data", {}).get("tehsils"):  # district spelling may differ: list the whole state
+        body, err = get("list_tehsils", {"state": state}, key_file)
+    if err:
+        return None, err
+    rows = body["data"]["tehsils"]
+    # exact name first (case-insensitive), so that names differing only in digits (Jalandhar-1, -2) resolve
+    exact = [t for t in rows if str(t["tehsil"]).strip().lower() == str(tehsil).strip().lower() and
+             norm(t["district"])[:4] == norm(district)[:4]]
+    if len(exact) == 1:
+        return (body["data"]["state"], exact[0]["district"], exact[0]["tehsil"]), None
+    hit = [t for t in rows if norm(t["tehsil"]) == norm(tehsil) and
+           (norm(t["district"]) == norm(district) or norm(district)[:4] == norm(t["district"])[:4])]
+    if not hit:  # district spelt differently (Balangir/Bolangir): accept a tehsil name unique in the list
+        hit = [t for t in rows if norm(t["tehsil"]) == norm(tehsil)]
+    if len(hit) != 1:
+        cand = sorted({f'{t["district"]}/{t["tehsil"]}' for t in rows if norm(t["tehsil"])[:4] == norm(tehsil)[:4]})
+        return None, f"no unique match; candidates: {cand[:10]}"
+    return (body["data"]["state"], hit[0]["district"], hit[0]["tehsil"]), None
+
+
+def list_mws(st, di, te, key_file):
+    rows, off = [], 0
+    while True:
+        body, err = get("get_tehsil_data", {"state": st, "district": di, "tehsil": te, "data": "terrain",
+                                            "fields": "uid,area", "compact": "true", "limit": 1000,
+                                            "offset": off}, key_file)
+        if err:
+            return None, err
+        d = body["data"]
+        rows += [{"uid": r["uid"], "area_ha": r.get("area")} for r in d["tehsil_data"]["terrain"]]
+        pg = d.get("pagination", {})
+        if not pg.get("has_more"):
+            return rows, None
+        off = pg["next_offset"]
+
+
+def combine():
+    out = ROOT / "data" / "interim" / "mws_fortnight_pilots.csv.gz"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with gzip.open(out, "wt", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["state", "district", "tehsil", "uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"])
+        for d in sorted(OUT.glob("*/*__*")):
+            meta = json.loads((d / "_mws.json").read_text()) if (d / "_mws.json").exists() else {}
+            area = {m["uid"]: m["area_ha"] for m in meta.get("mws", [])}
+            st, di, te = meta.get("state"), meta.get("district"), meta.get("tehsil")
+            for f in sorted(d.glob("*.json")):
+                if f.name.startswith("_"):
+                    continue
+                fn = json.loads(f.read_text())["data"]["fortnight"]
+                for i, t in enumerate(fn["time"]):
+                    w.writerow([st, di, te, f.stem, area.get(f.stem), t, fn["et"][i], fn["runoff"][i],
+                                fn["precipitation"][i]])
+                    n += 1
+    print(f"{out.relative_to(ROOT)}: {n} rows")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--key-file", default=settings.CORE_API_KEY_FILE)
+    ap.add_argument("--only", default="", help="comma-separated tehsil names from the pilot list")
+    ap.add_argument("--sleep", type=float, default=0.3)
+    ap.add_argument("--combine-only", action="store_true")
+    a = ap.parse_args()
+    if a.combine_only:
+        return combine()
+    if not a.key_file:
+        ap.error("--key-file is required unless --combine-only")
+    only = {norm(x) for x in a.only.split(",") if x.strip()}
+    OUT.mkdir(parents=True, exist_ok=True)
+    log = open(OUT / "_log.csv", "a", newline="")
+    lw = csv.writer(log)
+    with open(PILOTS, newline="") as fh:
+        pilots = list(csv.DictReader(fh))
+    for p in pilots:
+        if only and norm(p["tehsil"]) not in only:
+            continue
+        names, err = resolve(p["state"], p["district"], p["tehsil"], a.key_file)
+        if err:
+            print(p["tehsil"], "resolve:", err)
+            lw.writerow([p["state"], p["district"], p["tehsil"], "", "resolve", err])
+            continue
+        st, di, te = names
+        d = OUT / st.replace(" ", "_") / f"{di}__{te}".replace("/", "-").replace(" ", "_")
+        d.mkdir(parents=True, exist_ok=True)
+        mf = d / "_mws.json"
+        if mf.exists():
+            mws = json.loads(mf.read_text())["mws"]
+        else:
+            mws, err = list_mws(st, di, te, a.key_file)
+            if err:
+                print(te, "list_mws:", err)
+                lw.writerow([st, di, te, "", "list_mws", err])
+                continue
+            mf.write_text(json.dumps({"state": st, "district": di, "tehsil": te, "mws": mws}))
+        done = fail = 0
+        for m in mws:
+            f = d / f"{m['uid']}.json"
+            if f.exists():
+                done += 1
+                continue
+            body, err = get("get_mws_data", {"state": st, "district": di, "tehsil": te, "mws_id": m["uid"],
+                                             "fields": "et,runoff,precipitation"}, a.key_file)
+            if err or body.get("status") != "success":
+                fail += 1
+                lw.writerow([st, di, te, m["uid"], "get_mws_data", err or body.get("error_message")])
+                log.flush()
+                continue
+            f.write_text(json.dumps(body))
+            done += 1
+            time.sleep(a.sleep)
+        print(f"{st}/{di}/{te}: {done} of {len(mws)} MWS saved, {fail} failed")
+    log.close()
+    combine()
+
+
+if __name__ == "__main__":
+    main()

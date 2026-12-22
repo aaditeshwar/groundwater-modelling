@@ -1,0 +1,13 @@
+# secrets
+.env
+*key*.txt
+data.gov.in.txt
+# data (copied between machines, not committed; see RUNNING.md)
+data/
+# runs and scratch
+gw-var/
+*.log
+*.vrt
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

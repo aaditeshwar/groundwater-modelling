@@ -1,0 +1,24 @@
+key,value,meaning,basis
+lpcd_rural,55,litres per person per day in villages,Jal Jeevan Mission service level; NITI Aayog Water Budgeting 2025
+lpcd_urban,150,litres per person per day in towns,CPHEEO via NITI Aayog Water Budgeting 2025
+conveyance_loss,0.20,extra share lost between source and use (homes),NITI Aayog Water Budgeting 2025
+urban_density_per_ha,50,people per hectare above which a census unit is treated as a town,assumption
+urban_population,100000,population above which a census unit is treated as a town,assumption
+l_cattle,67,litres per animal per day (cattle),ICAR norms via NITI Aayog Water Budgeting 2025
+l_buffalo,67,litres per animal per day (buffalo),ICAR norms via NITI Aayog Water Budgeting 2025
+l_pig,22,litres per animal per day (pigs),ICAR norms via NITI Aayog Water Budgeting 2025
+l_sheep,7,litres per animal per day (sheep),ICAR norms via NITI Aayog Water Budgeting 2025
+l_goat,7,litres per animal per day (goats),ICAR norms via NITI Aayog Water Budgeting 2025
+livestock_summer_factor,1.3,multiplier on animal water in Mar-May,Punjab dairy study: summer drinking 20-40% above winter
+piped_share,0.80,share of village household water from the piped scheme,JJM: over 81% of rural households with tap connections (Oct 2025)
+piped_from_deep_gw,1.0,share of piped scheme water pumped from borewells (rest from surface sources),JJM: about 74% of connections use groundwater; single-village schemes are borewell based
+nonpiped_borewell,0.75,share of non-piped household water from hand pumps and borewells (deep store),NSS 76th round: hand pumps the main rural source (42.9%)
+nonpiped_dugwell,0.20,share of non-piped household water from open (dug) wells (shallow store),NSS 76th round; assumption
+nonpiped_surface,0.05,share of non-piped household water from ponds and streams,NSS 76th round (tank/pond about 4%)
+dugwell_summer_shift,0.5,share of dug-well household water that moves to borewells in Mar-May as dug wells fall,assumption
+livestock_surface_kharif,0.8,share of animal water from ponds/tanks/streams in Jun-Oct where water bodies exist,assumption; village ponds are the usual source
+livestock_surface_rabi,0.6,same in Nov-Feb before scaling by the water area still present,assumption
+livestock_surface_zaid,0.4,same in Mar-May before scaling by the water area still present,assumption
+livestock_pond_area_full,0.002,water-body share of MWS area (kharif) at which ponds are taken to meet the full surface share,assumption
+livestock_gw_shallow,0.5,share of animals' groundwater from open wells (rest from borewells),assumption
+surface_irrigation_efficiency,0.6,share of surface irrigation water applied that crops consume,assumption (field + conveyance)
