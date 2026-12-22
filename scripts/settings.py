@@ -1,6 +1,6 @@
 """Machine-specific settings, read from a .env file at the repository root (see .env.example).
 
-Every value has a default that reproduces the original single-machine setup, and every script's own command-line
+Relative paths in .env are taken from the repository folder. Every value has a default that reproduces the original single-machine setup, and every script's own command-line
 flag still overrides it. Keys are never stored here: only the paths of the files that hold them. Scripts read a key
 file at the moment of each request and send it only to that service's host.
 """
@@ -39,6 +39,6 @@ ACT4D_ROOT = _path("ACT4D_ROOT", "/mnt/act4d/core_stack_data")
 CORE_API_KEY_FILE = _path("CORE_API_KEY_FILE", str(REPO / "core-stack-key.txt"))
 DATA_GOV_KEY_FILE = _path("DATA_GOV_KEY_FILE", str(REPO / "data.gov.in.txt"))
 # SEFT v2-reconciled folder (only a fallback in 45)
-SEFT_DIR = _path("SEFT_DIR", str(REPO.parent / "social-ecological-functional-types" / "v2-reconciled"))
+SEFT_DIR = _path("SEFT_DIR", str(REPO.parents[1] / "social-ecological-functional-types" / "v2-reconciled"))
 # folder holding one sub-folder per model variant (scripts/run_variant.sh, 59, 66, 69)
 VARIANTS_DIR = _path("VARIANTS_DIR", str(REPO.parent / "gw-var"))
