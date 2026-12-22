@@ -369,6 +369,18 @@ dry-season anomaly r; (f) U3 deep-trend bias (m/yr) / rank r.
 | *TP* | *CLOSED4 + transmissivity priors from CGWB reports (§12)* | 5.08 / 3.57 | 4.45 | 4.04 | 63 | 0.09 | +0.22 / 0.34 |
 | *CR* | *CLOSED4 + other-source recharge weighted to canal MWS (×4)* | 5.08 / 3.58 | 4.46 | 4.02 | 64 | 0.09 | +0.20 / 0.36 |
 | CLOSED5 | CLOSED4 + DS + TP + CR (`DUAL_S2=1 T_PRIORS=pdf CANAL_RO=3`): new default | **5.01** / 3.63 | 4.43 | 4.03 | 65 | 0.11 | **+0.17** / 0.27 |
+| *JD* | *CLOSED5 + Jaldoot May–Oct 2024 changes as extra targets, weight 0.25 (`JALDOOT=0.25`; not adopted)* | 5.04 / 3.62 | 4.41 | 4.06 | 64 | 0.11 | +0.09 / 0.27 |
+
+**Jaldoot (JD).** The Jaldoot portal (MoRD, from 2022) lists May and October depths of 2-3 dug wells per village.
+In the pilot districts, after the checks of `74_jaldoot_qa.py` (shared or missing coordinates, levels outside 0-60 m,
+wells that moved, May-Oct falls > 1 m or swings > 20 m), 57,858 of 109,801 May-Oct pairs (2024-26) are usable.
+A fall over the monsoon is reported for 27 % of pairs, against 7 % in the CGWB / India-WRIS / ABY wells; only states
+with < 20 % such pairs were used (Bihar, Odisha, Punjab, Rajasthan, Uttar Pradesh, West Bengal): 3,138 changes in
+2024 (the model years end in 2024), 2,329 of them in Bankura. Fitted to, never scored, each counting a quarter of a
+well change: validation is unchanged (all wells 5.04 vs 5.01 m; in the 12 tehsils with Jaldoot wells 5.21 vs 5.22 m)
+and the modelled May-Nov swing there stays at 0.43 of the observed one. The fit moves the drainage of the wet
+alluvium region (alluvium, P > 1000 mm: threshold depth d0 12.98 -> 2.81 m, Sy1 0.074 -> 0.040), driven by Bankura.
+Jaldoot is therefore kept as a switch and as an independent check, not as a calibration target.
 
 Temporal test (fit 2017-21, test 2022-24), all wells: 4.78 m (CLOSED3) → 4.62 m (CLOSED4); KD and KU 4.62, H1 5.28.
 The rows in italics are single changes tested on CLOSED4 and not adopted (§8, §12). The harmonic targets do remove
