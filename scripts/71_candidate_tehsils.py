@@ -195,7 +195,8 @@ def main():
 
     rows = []
     for k, r in enumerate(c.itertuples(index=False)):
-        rain = district_rain(r.state, r.district, a.key_file).get(r.tehsil)
+        # the well lookup returns upper-case names, the district summary title case: match on normalised names
+        rain = {f07.norm(k): v for k, v in district_rain(r.state, r.district, a.key_file).items()}.get(f07.norm(r.tehsil))
         aq = tehsil_aquifer(r.state, r.district, r.tehsil, a.key_file)
         if aq is None or rain is None:
             continue
@@ -227,6 +228,7 @@ def main():
     print(f"wrote config/pilot_tehsils_batch4.csv ({len(out)} tehsils)")
     (ROOT / "config" / "batch4_only.txt").write_text(",".join(out.tehsil))
     print("--only list in config/batch4_only.txt:", ",".join(out.tehsil))
+    print(f"{len(C)} of {len(c)} candidates classified; by region:\n{C.region.value_counts().to_string()}")
     if a.apply:
         pd.concat([pil, out]).to_csv(ROOT / "config" / "pilot_tehsils.csv", index=False)
         print("appended to config/pilot_tehsils.csv")
