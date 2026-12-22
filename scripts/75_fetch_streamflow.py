@@ -1,7 +1,7 @@
 """Streamflow for the baseflow / streamflow checks of the balance model (methodology §12, sub-basin plan).
 
 Sources (all public; run on a machine with internet, e.g. the NFS machine):
-  1. CWC gauges through India-WRIS, daily discharge, with the HydroSwift package (pip install hydroswift):
+  1. (only with --hydroswift; use 77_fetch_wris_discharge.py instead) CWC gauges through India-WRIS with HydroSwift:
      data/raw/streamflow/wris/<basin>/...  (observed; the calibration target)
   2. Chuphal & Mishra 2023 (Sci. Data 10:717), H08 + mizuRoute reconstruction, daily and monthly, 1951-2021,
      9,579 reaches (Zenodo record 15637826, v2):  data/raw/streamflow/chuphal_mishra/  (model; check only)
@@ -68,10 +68,12 @@ def main():
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2024-12-31")
     ap.add_argument("--skip-zenodo", action="store_true")
+    ap.add_argument("--hydroswift", action="store_true", help="also fetch India-WRIS with HydroSwift (if installed)")
     a = ap.parse_args()
     if not a.skip_zenodo:
         zenodo()
-    wris(a.basins.split(","), a.start, a.end)
+    if a.hydroswift:  # HydroSwift is not on PyPI; 77_fetch_wris_discharge.py does the same without it
+        wris(a.basins.split(","), a.start, a.end)
     for p in sorted(OUT.rglob("*")):
         if p.is_file():
             print(p.relative_to(ROOT), round(p.stat().st_size / 1e6, 1), "MB")
