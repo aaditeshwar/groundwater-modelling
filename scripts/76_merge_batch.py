@@ -4,7 +4,7 @@
 
 For every data/raw/core_stack/{static,district_lulc}/<name><suffix>.csv, appends its rows to <name>.csv and drops exact
 duplicate rows, so running it twice changes nothing. The main file's previous version is kept once as
-<name>.pre<suffix>.csv. The batch file itself is left in place.
+<name>.csv.before<suffix>. The batch file itself is left in place.
 """
 import argparse
 import shutil
@@ -26,7 +26,7 @@ def main():
             new = pd.read_csv(b, dtype=str, keep_default_na=False)
             if main_f.exists():
                 old = pd.read_csv(main_f, dtype=str, keep_default_na=False)
-                bak = d / (main_f.stem + f".pre{a.suffix}.csv")
+                bak = d / (main_f.name + f".before{a.suffix}")
                 if not bak.exists():
                     shutil.copy2(main_f, bak)
             else:
