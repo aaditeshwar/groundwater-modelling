@@ -18,11 +18,11 @@ Existing outputs are skipped, so the script can be re-run after an interruption.
 Only resources that data.gov.in has enabled for the API can be fetched (checked 18 Dec 2026): village
 schedules of Bihar, Uttar Pradesh, Assam and Telangana; all 22 surface-lift files listed here; the
 Arunachal Pradesh surface-flow file. The rest are logged as "not API-enabled" and must be downloaded
-import settings  # .env: paths to the NFS mount, key files, SEFT
 from their data.gov.in resource pages; save them in data/raw/mi6/data_gov_in/ as they come.
 Resource ids were read from the data.gov.in catalog "6th Minor Irrigation Census - Village Schedule,
 Ground Water Schemes, Surface Water Schemes" (catalog 35a18274-b04c-4db6-b732-b23ff68a359b) on 18 Dec 2026.
 """
+import settings  # .env: paths to the NFS mount, key files, SEFT
 import argparse
 import csv
 import gzip

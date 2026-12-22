@@ -1,5 +1,4 @@
 """Sugarcane share of each pilot micro-watershed (MWS), overall and within the LULC triple / perennial class,
-import settings  # .env: paths to the NFS mount, key files, SEFT
 from the 10 m global sugarcane map of Di Tommaso et al. 2024 (ESSD 16, 4931; India file india_GEDIS2_v1.zip,
 21 GeoTIFF tiles exported from Earth Engine, 2019-2022).
 
@@ -19,6 +18,7 @@ Output: data/interim/sugarcane_mws_pilots.csv
   uid, band, n_px, f_cane (share of the MWS that is sugarcane), n_triple, f_cane_triple (share of LULC triple
   pixels that are sugarcane), n_double, f_cane_double
 """
+import settings  # .env: paths to the NFS mount, key files, SEFT
 import argparse
 import time
 import zipfile
