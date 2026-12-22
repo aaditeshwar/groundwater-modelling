@@ -27,6 +27,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyogrio
+
+import gisutil
 import rasterio
 from rasterio.features import geometry_mask
 from rasterio.warp import Resampling, reproject
@@ -62,8 +64,7 @@ def main():
         crs, nb, nod = r.crs, r.count, r.nodata
 
     uids = sorted(pd.read_csv(INTERIM / "mws_fortnight_pilots.csv.gz", usecols=["uid"]).uid.astype(str).unique())
-    where = "uid IN (" + ",".join("'" + u + "'" for u in uids) + ")"
-    mws = pyogrio.read_dataframe(src / "base_layers" / "Microwatershed_v2_with_details.fgb", where=where)
+    mws = gisutil.read_in(src / "base_layers" / "Microwatershed_v2_with_details.fgb", uids)
     g4 = mws.to_crs(crs)
     lp = src / "base_layers" / "lulc" / f"lulc_v4_{LULC_YEAR}_{LULC_YEAR + 1}.tif"
     lr = rasterio.open(lp)

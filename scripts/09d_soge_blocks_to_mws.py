@@ -27,6 +27,8 @@ import geopandas as gpd
 import pandas as pd
 import pyogrio
 
+import gisutil
+
 REPO = Path(__file__).resolve().parents[1]
 EA = "EPSG:6933"  # equal-area, for hectares
 
@@ -45,12 +47,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     log("reading MWS polygons")
-    where = None
-    if not a.all:
+    fgb = root / "base_layers" / "Microwatershed_v2_with_details.fgb"
+    if a.all:
+        mws = pyogrio.read_dataframe(fgb, columns=["uid"])
+    else:
         uids = pd.read_csv(out / "mws_fortnight_pilots.csv.gz", usecols=["uid"], dtype=str).uid.unique()
-        where = "uid IN (%s)" % ",".join("'%s'" % u for u in uids)
-    mws = pyogrio.read_dataframe(root / "base_layers" / "Microwatershed_v2_with_details.fgb",
-                                 columns=["uid"], where=where)
+        mws = gisutil.read_in(fgb, uids, columns=["uid"])
     mws["uid"] = mws.uid.astype(str)
     mws = mws.to_crs(EA)
     mws["geometry"] = mws.geometry.make_valid()

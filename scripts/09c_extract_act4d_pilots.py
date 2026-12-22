@@ -31,6 +31,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyogrio
+
+import gisutil
 import rasterio
 from rasterio.features import geometry_mask
 from rasterio.warp import Resampling, reproject
@@ -55,6 +57,7 @@ def where_in(uids):
     return "uid IN (" + ",".join("'" + u.replace("'", "") + "'" for u in uids) + ")"
 
 
+
 def hydrology(src, uids, append=False):
     out = INTERIM / "act4d_hydrology_pilots.csv.gz"
     old = None
@@ -72,7 +75,7 @@ def hydrology(src, uids, append=False):
     for v in ["hydrology"]:
         for f in sorted((src / "base_layers" / v / "fortnightly").glob("hydrology_fortnightly_*.gpkg")):
             log(f"{v}/{f.name}")
-            d = pyogrio.read_dataframe(f, where=where_in(uids), read_geometry=False)
+            d = gisutil.read_in(f, uids, read_geometry=False)
             dates = [c for c in d.columns if c[:2] == "20" and c[4] == "-"]
             m = d.melt(id_vars=["uid"], value_vars=dates, var_name="date", value_name="value")
             m.insert(0, "version", v)
@@ -105,7 +108,7 @@ def et(src, uids, append=False):
         log("appending: existing rows copied to the partial file; previous table kept as "
             "act4d_et_pilots.before_append.csv.gz")
     log("reading pilot MWS polygons")
-    mws = pyogrio.read_dataframe(src / "base_layers" / "Microwatershed_v2_with_details.fgb", where=where_in(uids))
+    mws = gisutil.read_in(src / "base_layers" / "Microwatershed_v2_with_details.fgb", uids)
     done = set()
     if part.exists():
         done = set(pd.read_csv(part, usecols=["uid", "var", "wyear"]).astype(str).agg("|".join, axis=1))

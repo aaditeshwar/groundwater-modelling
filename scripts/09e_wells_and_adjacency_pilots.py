@@ -31,6 +31,8 @@ import geopandas as gpd
 import pandas as pd
 import pyogrio
 
+import gisutil
+
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "data" / "interim"
 METRIC = "EPSG:7755"  # India LCC, metres
@@ -55,8 +57,7 @@ def main():
     gw = gpd.GeoDataFrame(wells, geometry=gpd.points_from_xy(wells.lon, wells.lat), crs="EPSG:4326")
 
     log("reading MWS polygons around the pilots")
-    where = "uid IN (%s)" % ",".join("'%s'" % u for u in uids)
-    pil = pyogrio.read_dataframe(fgb, columns=["uid"], where=where)
+    pil = gisutil.read_in(fgb, uids, columns=["uid"])
     x0, y0, x1, y1 = pil.total_bounds
     pad = 0.1
     mws = pyogrio.read_dataframe(fgb, columns=["uid"], bbox=(x0 - pad, y0 - pad, x1 + pad, y1 + pad))
