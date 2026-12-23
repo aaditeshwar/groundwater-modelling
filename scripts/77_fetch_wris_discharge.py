@@ -9,7 +9,7 @@ so each request asks for few enough days to fit in one reply (the window is halv
 are removed. (Endpoint and its quirks as documented by the HydroSwift package, github.com/carbform/HydroSwift.)
 
 Districts come from the basin table on the NFS mount (base_layers/basins/pan_india_basins.gpkg, read with sqlite3:
-table tehsil_basin_summary, by basin code, e.g. 04 = Krishna, 02 = Ganga). India-WRIS spells some districts
+table tehsil_basin_summary, by basin code, e.g. 04 = Krishna, 2A = Ganga). India-WRIS spells some districts
 differently; districts with no rows are listed at the end.
 
     python scripts/77_fetch_wris_discharge.py --basin 04 [--start 2015-01-01] [--end 2024-12-31]
@@ -157,7 +157,7 @@ def district_rows(state, district, start, end):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--basin", required=True, help="basin code in pan_india_basins.gpkg, e.g. 04 (Krishna)")
+    ap.add_argument("--basin", required=True, help="basin code in pan_india_basins.gpkg, e.g. 04 (Krishna), 2A (Ganga)")
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2024-12-31")
     ap.add_argument("--insecure", action="store_true", help="turn certificate verification off (not recommended)")
@@ -183,11 +183,13 @@ def main():
             failed.append((state, district, str(e)))
             print(f"{state}/{district}: failed ({e})", flush=True)
             continue
+        if df.empty:  # not saved, so a re-run (e.g. after a spelling fix) tries the district again
+            empty.append((state, district))
+            print(f"{state}/{district}: 0 rows", flush=True)
+            continue
         df.to_csv(f, index=False)
         n_st = df.stationCode.nunique() if "stationCode" in df else 0
         print(f"{state}/{district}: {len(df)} rows, {n_st} stations", flush=True)
-        if df.empty:
-            empty.append((state, district))
     parts = [pd.read_csv(p, dtype=str) for p in sorted(out.glob("*__*.csv")) if p.stat().st_size > 5]
     if parts:
         allr = pd.concat(parts, ignore_index=True).drop_duplicates()
