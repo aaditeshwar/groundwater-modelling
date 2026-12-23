@@ -173,3 +173,24 @@ Four stores, the equations, every term classed known / bounded / unknown.
 5. CGWB command / non-command sub-units; recharge by source outside Punjab and Madhya Pradesh; in-storage resources.
 6. CGWA NOC register for locating large industrial users, from a browser in India.
 7. U2 and U3 year-to-year skill remains low; the dry-season fall follows the monsoon rise, not the rain.
+
+## H. Basin scale (from December 2026; methodology §14 and Appendix A)
+
+Run on the NFS machine (mount `/mnt/act4d/core_stack_data`), in this order; `<code>` is the basin (`04` Krishna).
+
+| Step | Script | Does | Output (`data/interim/`) |
+|---|---|---|---|
+| H1 | `79_basin_inventory.py --basin <code>` | sub-basins, MWS, pilot tehsils, CWC stations | `basin_<code>_inventory.csv` |
+| H2 | `80_check_layers_vs_api.py` | mount layers against the CoRE API for sample tehsils | `layer_check_vs_api.*` |
+| H3 | `77_fetch_wris_discharge.py --basin <code> --districts-from-stations <Name>` | CWC discharge from India-WRIS | `raw/streamflow/wris/basin_<code>/` |
+| H4 | `81_match_points_to_mws.py` (first run) | basin MWS list and areas (graph from the connectivity layer) | `basin_<code>_mws_drainage.csv` |
+| H5 | `83_raster_outlets.py` | MWS outlets and raster drainage from the single-flow catchment raster | `basin_<code>_mws_outlets.csv` |
+| H6 | `86_route_by_raster.py` | the drainage graph (raster walk) | `basin_<code>_mws_links_rw.csv`, `_rw_summary.txt` |
+| H7 | `81_match_points_to_mws.py --links ..._mws_links_rw.csv --links-mode replace` | gauges and dams on the graph, regulation | `basin_<code>_gauges_mws.csv`, `_dams_mws.csv` |
+| H8 | `87_baseflow_cwc.py` | baseflow separation per gauge and water year | `basin_<code>_baseflow_*` |
+| H9 | `88_match_grrr.py` | GRRR outlets on the graph; GRRR against CWC | `basin_<code>_grrr_*` |
+
+`82_diagnose_sinks.py`, `84_inspect_drainage_lines.py` and `85_connectivity_from_drainage_lines.py` are diagnostics
+and the alternative graph compared in Appendix A. Through the chat's bridge, H4-H9 are started with
+`sh scripts/run_bg.sh <name> '<step> && <step>'` (`RUNNING.md` §5.1). Next: the sub-basin balance (BHU first) with the
+baseflow block in the joint fit.

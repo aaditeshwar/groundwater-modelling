@@ -1,6 +1,7 @@
 # A closed seasonal water balance for rural micro-watersheds: methodology
 
-Version 3, 2026-12-21. Full description of the method, with notation, equations, estimation at each step and the
+Version 4, 2026-12-23 (adds §14, basin scale and streamflow; Appendix A, the MWS drainage graph and
+gauge matching; Appendix B, all datasets). Full description of the method, with notation, equations, estimation at each step and the
 reasons for each choice. How to run it: `BALANCE_PROCESS_FLOW.md`. Term tables, audits and run-by-run results:
 `WATER_BALANCE.md`. Equations are written in LaTeX (`$…$`, `$$…$$`); the figures are embedded from `docs/figures/`.
 A typeset copy is `BALANCE_METHODOLOGY.pdf` (pandoc + XeLaTeX).
@@ -26,6 +27,11 @@ constrain them, by fitting a process model to well levels; what the data cannot 
 interval. Machine learning is used only on top, to correct well-level predictions; it never estimates a balance term.
 
 The method was arrived at in steps; each step and its measured gain is in §10 and `WATER_BALANCE.md`.
+
+**From pilot tehsils to river basins.** Up to batch 4 the model was fitted on scattered pilot tehsils, with wells as
+the only targets. From December 2026 it is set up one river sub-basin at a time, starting in the Krishna (upper
+Bhima), so that every MWS has all its neighbours, flow can be routed down a complete drainage graph, and measured
+river flow becomes a second calibration target beside the wells (§14, Appendix A).
 
 ## 2. Units of analysis
 
@@ -525,6 +531,8 @@ swings; (iii) granite-gneiss 750–1000 mm needs its own look (7 tehsils with ne
 - Alluvium specific yield is not identified on its own (it moved from 0.04 to 0.12 in dry alluvium between runs).
 - Year-to-year skill (U2, U3) is low; the dry-season fall follows the preceding monsoon rise (−0.43), not that year's
   rain (0.06).
+- Transmissivity and the drainage coefficients are poorly identified by wells alone (§10, batch 4); river baseflow
+  at gauges, which sums drainage over whole catchments, is the second target meant to constrain them (§14).
 - CGWB data not yet used: command / non-command sub-units; recharge by source outside Punjab and Madhya Pradesh;
   in-storage resources (IN-GRES, NAQUIM).
 
@@ -605,3 +613,261 @@ granite-gneiss neighbouring tehsils behave differently. So:
   crossed by a canal (`CANAL_RO=3`, run CR), changed U1 little (5.08 m) and lowered the deep-trend bias to +0.20.
 
 Adding tehsils needs CoRE fetches on the user's computer with their key (scripts `08`–`09`).
+
+## 14. Basin scale and calibration to streamflow
+
+### 14.1 Why the change
+
+Batch 4 (§10) showed the limits of fitting scattered tehsils to wells alone. Adding seven well-predicted tehsils made
+the old tehsils in their regions worse, because the regions' shared drainage and transmissivity parameters moved
+(basalt < 750 mm: drainage coefficient 0.45 → 0.06); transmissivity moved between 1 and 120 m²/day from run to run;
+and lateral flow stayed small partly because neighbours outside the pilot set carried no flow (§12). Three things
+follow from working on a whole river basin instead:
+
+1. **Complete neighbours and closed boundaries.** Every MWS has all its neighbours in the model; flow leaves only
+   through the basin outlet (and a few MWS that drain across the basin divide, Appendix A).
+2. **A drainage graph.** Water drained from the aquifers ($D$, §3) reaches a stream and is carried downstream, MWS by
+   MWS. The graph says which MWS lie upstream of any point.
+3. **Streamflow as a second target.** River gauges measure the sum of what all upstream MWS release. In the dry
+   season (January–May) that is almost all baseflow, the term the wells constrain least. Baseflow at a gauge sums
+   drainage over hundreds to thousands of MWS, so it constrains the regional drainage coefficients ($k, d_0, \beta$)
+   and, through the heads, transmissivity, where single wells cannot.
+
+The well fit and its checkpoint (batch 4, commit `a0aea9f`) are kept; the basin set-up reuses every term of §3–§5.
+
+### 14.2 Set-up
+
+**Unit.** One sub-basin of the CoRE basin table at a time. The Krishna (basin `04`, 21,007 MWS, 259,112 km²) has seven
+sub-basins; upper Bhima (`BHU`, 3,697 MWS, holding five pilot tehsils) comes first.
+
+| Sub-basin | MWS | Pilot tehsils (pilot MWS) |
+|---|---|---|
+| BHL lower Bhima | 1,969 | Aland (192) |
+| BHU upper Bhima | 3,697 | Baramati, Daund, Mohol, Sangamner, Saswad-Purandhar (583) |
+| KRL lower Krishna | 3,236 | Chandur, Medikonduru, Sangam (72) |
+| KRM middle Krishna | 1,823 | – |
+| KRU upper Krishna | 4,515 | Patan (139) |
+| TUL lower Tungabhadra | 3,472 | Challakere (235) |
+| TUU upper Tungabhadra | 2,295 | – |
+
+**Data.** Layers are read from the CoRE base layers on the NFS mount, not from the API, cut to the sub-basin and kept
+as partitioned files. Every layer read from the mount was checked against the API for sample tehsils (`80`): MWS
+identifiers, areas, basin codes and the groundwater assessment classes agree for 100% of MWS; the API's own
+connectivity agrees with the mount's upstream lists for 100% and downstream for 98.4% (the rest are MWS clipped to
+tehsil edges).
+
+**Boundaries.** An MWS whose downstream lies outside the sub-basin is an *outlet edge*: its outflow leaves the model
+and, for a sub-basin, enters the next one. An MWS in the sub-basin that receives flow from outside it is an *inlet
+edge*: the upstream sub-basin's outflow is a known inflow there, taken from that sub-basin's model once it is run, or
+from the gauge at the boundary before that. Lateral groundwater flow ($F$, §3) across the sub-basin edge is set from
+the neighbours' heads in the same way. Running sub-basins in drainage order (upper before lower) keeps every inflow
+known.
+
+**Graph.** Each MWS drains to exactly one downstream MWS, found by walking the 30 m single-flow catchment raster from
+its outlet (Appendix A). The CoRE connectivity layer could not be used: its chains stop at 658 MWS inside the
+Krishna, and the largest area accumulated along it is 3,900 km².
+
+### 14.3 The streamflow term
+
+For a gauge $g$ with upstream MWS set $\mathcal{U}(g)$ (from the graph), the modelled baseflow in season $s$ of year
+$y$ is the drainage of all upstream MWS, as a depth over the gauge's catchment area $A_g$:
+
+$$\hat B_{g,y,s} = \frac{1}{A_g}\sum_{i\in\mathcal{U}(g)} a_i\,\big(D_{1,i,y,s} + D_{2,i,y,s}\big)\;-\;\hat E_{g,y,s},$$
+
+with $a_i$ the MWS area and $\hat E_{g,y,s}$ the abstraction from the channel upstream (lift irrigation and town
+supply from the MI Census and CGWB tables; zero in the first version). At a seasonal step travel time is negligible.
+The observed baseflow $B_{g,y,s}$ comes from separating the gauge's daily discharge (§14.4). The joint fit (§6.2) gets
+one more block of residuals,
+
+$$r^{Q}_{g,y,s} = w_Q\,\big(\log(\hat B_{g,y,s}+\epsilon) - \log(B_{g,y,s}+\epsilon)\big),$$
+
+on the log scale because baseflow ranges over three orders of magnitude between the Western Ghats and the dry
+interior; $\epsilon = 0.01$ mm per season and the weight $w_Q$ are set so that the gauges and the wells carry similar
+weight in total. Only gauges with less than 30% of their catchment above dams, and only water years with at least
+80% daily coverage, enter the fit; at regulated gauges dry-season flow is mostly reservoir release. The other gauges
+serve as checks on the flood season and on the annual water balance.
+
+### 14.4 Streamflow and dam data, first results (Krishna)
+
+**Gauges.** India-WRIS serves Central Water Commission (CWC) daily discharge for 59 Krishna gauges, 2015–2024
+(199,804 rows; 59 gauges, 525 gauge-years, 408 with at least 80% daily coverage; `77`). Each gauge is placed on the
+graph by its catchment area read off the raster (Appendix A): 56 of 59 match an MWS within 2% of that area.
+Ganga, Brahmaputra and Indus discharge is not published on India-WRIS (101 Ganga districts tried, none with data).
+
+**Regulation.** Global Dam Watch (GDW v1.0) lists 1,634 dams in the Krishna with 52,167 Mm³ of storage; 1,428 match
+an MWS within 30% of their reported catchment. For each gauge the share of its catchment above any dam and the
+storage upstream follow from the graph. 27 of the 59 gauges have more than 85% of their catchment above dams (all
+the lower main stems, e.g. Vijayawada 97%, 51,664 Mm³); 10 have under 30%. The undammed ones are three Tunga gauges in
+the Western Ghats (Mahishi, Hariharapura, Kalmane), Talikot on the Doni and Navalgund on the Bennehala.
+
+**Baseflow.** Daily discharge separated with the Lyne–Hollick filter (three passes, α = 0.925), the Eckhardt filter as
+a check (`87`). Median over years with good coverage:
+
+| Gauge (river) | Catchment (km²) | Above dams | Flow (mm/yr) | Baseflow index | Dry-season baseflow (mm/day) |
+|---|---|---|---|---|---|
+| Hariharapura (Tunga) | 660 | 0% | 3,871 | 0.53 | 1.61 |
+| Mahishi (Tunga) | 1,384 | 0% | 4,392 | 0.41 | 0.74 |
+| Kalmane (Tunga) | 207 | 0% | 4,536 | 0.39 | 1.24 |
+| Talikot (Doni) | 2,391 | 0% | 79 | 0.16 | 0.018 |
+| Vijayawada (Krishna) | 251,602 | 97% | 74 | 0.07 | 0.000 |
+
+The contrast is the point of the target: the wet basalt and granite of the Ghats keep rivers flowing through the dry
+season, the semi-arid interior almost not at all. The median baseflow index is 0.22 at gauges with under 30% of their
+catchment above dams and 0.20 at gauges above 85%; the filter does not separate release from baseflow, so the
+regulated gauges are not used as baseflow targets.
+
+**Google flood-forecasting reanalysis (GRRR).** Modelled daily flow (2015–2026) at 1,918 outlets in the Krishna; 1,854
+match an MWS on the graph within 30% of their raster catchment (`88`). At 38 CWC gauges a GRRR outlet sits within 5 km
+with a raster catchment within 25%: median ratio GRRR/CWC 0.88 for mean flow and 0.92 for the dry season, median
+correlation of log daily flows 0.67. But at several gauges the paired outlet carries far less water than the river
+(Melaganur 0.001, Arjunwad 0.002, Yadgir 0.004 of CWC): those outlets are small HydroBASINS sub-basins beside the main
+river, and the raster check cannot tell them from the river itself. GRRR's own upstream area (HydroBASINS `UP_AREA`)
+is needed to pair outlets reliably; until then GRRR is a check only. GRRR knows no reservoirs, so it is closest to CWC
+at undammed gauges (Mahishi 0.97, Kalmane 0.82 for mean flow). Chuphal & Mishra's reconstruction (Zenodo 15637826, to
+2021) is the second independent check.
+
+**Data quality.** Daredu (Munneru) reports a mean of 1,263 m³/s from a 2,637 km² catchment, about 15 m of runoff a year;
+its record is set aside until checked. Nandre (Yerala) matches no MWS: the raster gives 3,024 km² at the gauge, the
+Yerala's area just above its mouth, while the lowest Yerala MWS has its outlet on the Krishna.
+
+### 14.5 Next steps
+
+1. Build the upper-Bhima (BHU) model: extract its layers from the mount, run the balance on all 3,697 MWS, route $D$
+   down the graph, and add the baseflow block to the joint fit; compare leave-one-tehsil-out well errors with B4.
+2. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
+3. Abstraction from rivers ($\hat E$) from the MI Census lift schemes.
+4. Then the other Krishna sub-basins, in drainage order.
+
+## Appendix A. The MWS drainage graph and gauge matching
+
+![MWS drainage graph](figures/fig_connectivity.png)
+
+*Figure A1. (a) The raster walk: from the outlet of MWS U (its cell with the largest catchment value) the path steps
+to the neighbouring cell carrying more water, across any gap between polygons, until it enters MWS V; V is U's
+downstream MWS if V's own outlet carries more water than U's. (b) The 21,007 Krishna MWS, each drawn at its outlet and
+coloured by its drainage area accumulated over the resulting graph. (c) Drainage area accumulated over three graphs
+against the raster's catchment value at the MWS outlet, for the 2,564 MWS with more than 1,000 km² upstream: the CoRE
+connectivity layer, crossings of the drainage-line layer, and the raster walk; share within ±25% printed above each.*
+
+**A.1 Sources tried.** Three ways to say which MWS drains into which were compared on the Krishna:
+
+1. *CoRE connectivity layer* (`mws_connectivity_vector.geojson`, pan-India, `downstream` and `upstream` fields).
+   Following `downstream`, chains end at 658 MWS inside the basin (440 with no downstream, 218 pointing outside it),
+   often in the middle of a river; 2,479 small loops hold 4,982 MWS pan-India. Its downstream agrees with the raster
+   walk for 81.8% of MWS. Largest accumulated area 3,900 km².
+2. *Drainage-line layer* (`drainage_lines_pan_india.gpkg`, 17.1 million lines with Strahler order; each line runs
+   from `start_node` to `end_node`, lines are split at confluences and no node starts two lines, so it is a directed
+   tree; it agrees in direction with the catchment raster for 85% of sampled lines). An MWS's downstream is the MWS
+   entered by its highest-order line crossing (`85`; 3.1 million lines in the Krishna box, median 263 m). Large rivers
+   often form the boundary between two MWS, so a line can cross back and forth (178 loops dropped), and 0.8% of nodes
+   fall in gaps between polygons, which break chains. Largest accumulated area 8,492 km².
+3. *Catchment-area raster walk* (`83`, `86`; adopted). The pan-India single-flow (D8) catchment-area raster
+   (30 m, values in hectares) gives, at each MWS's largest cell, its outlet and the area draining to it, independent
+   of any graph. From that cell the walk steps to the neighbouring cell with the largest value above the current one
+   (looking 2 and 3 cells away at flats, and up to 30 cells, about 800 m, at a pit), cell by cell, across gaps, until
+   it stands in a cell of another MWS whose own outlet value exceeds the start MWS's. Because each step downstream
+   goes to an MWS carrying strictly more water, the graph has no loops. The multiple-flow version of the raster could
+   not be used: 5 of its 16 tiles on the mount are truncated.
+
+**A.2 Result.** All 21,007 Krishna MWS are routed: 20,677 to another Krishna MWS, 229 out of the basin (across the
+divide), 101 to a pit (the delta outlet among them); 146 walks jumped a pit, 1.4% crossed a gap. Accumulated over the
+graph, the delta MWS has 249,906 km² upstream, against 252,509 km² from the raster and 259,112 km² for the basin. Of the
+2,564 MWS with more than 1,000 km² upstream, 94% are within ±25% of the raster value (median ratio 1.00). Most of
+the other 5% are MWS that merely clip a large river: their largest cell is on the river, so the raster gives them the
+river's area, but only their own land drains through them. They are routed correctly but are kept out of gauge
+matching.
+
+![Gauge matching](figures/fig_gauge_matching.png)
+
+*Figure A2. (a) Snapping a gauge: the gauge's catchment is the largest raster value within 300 m, widened to 1 km and
+then 2.5 km while it is below 100 km² (a gauge placed off its river); the gauge is then matched to the MWS on the
+routing chain whose drainage area is closest. (b) Catchment read at the gauge against the matched MWS's area over the
+graph, 59 Krishna CWC gauges: 56 within 2%; Nandre (open) matches no MWS. (c) Share of each gauge's catchment above
+dams against its median baseflow index (54 gauges with baseflow; point size grows with catchment area).*
+
+**A.3 Gauges and dams** (`81`). A gauge or dam is placed on the graph in three steps:
+
+1. *Catchment at the point.* The largest raster value within 300 m of the gauge (500 m for GRRR outlets) is the
+   river cell beside it. Six of the 59 Krishna gauges lie more than 300 m from their river in the station list; for
+   gauges the search widens to 1 km and then 2.5 km while the value is below 100 km². Dams use GDW's catchment area
+   (`CATCH_SKM`) and their river-snapped coordinates (`LAT_RIV`, `LONG_RIV`; the dam coordinates are blank in GDW
+   v1.0); the raster value is kept beside it as a check.
+2. *Candidate MWS.* MWS within 5 km whose drainage over the graph is at least half their raster value, i.e. MWS on
+   the routing chain, not ones that clip a river.
+3. *Match.* The candidate whose outlet catchment is closest to the point's catchment in log terms; flagged *ok*
+   within a factor 1.43, *check* within 2, else *poor*. A gauge just above a tributary's mouth may have no fitting
+   candidate (the lowest tributary MWS has its outlet on the main river); it is then put in the MWS that holds its
+   river cell and flagged.
+
+**Regulation.** For each gauge, the dams whose matched MWS are in its upstream set give the number of dams, their
+storage, and the share of the gauge's catchment that lies above any dam (the union of the dams' upstream sets).
+
+**Pan-India.** The method needs only the catchment raster and the MWS polygons, both pan-India on the mount, and
+runs per basin. The resulting graph is a
+candidate replacement for the CoRE connectivity layer.
+
+## Appendix B. Datasets
+
+Every dataset used by the model, with its source, coverage and use. Paths are relative to `data/` (not in git;
+`RUNNING.md`) or to the CoRE base layers on the NFS mount (`/mnt/act4d/core_stack_data`). Column-level detail is in
+`DATA_DICTIONARY.md`.
+
+**Units, geometry and routing**
+
+| Dataset | Source | Coverage, resolution | Used for | Where |
+|---|---|---|---|---|
+| MWS boundaries and attributes | CoRE Stack MWS layer, version 2 | pan-India, 260,149 MWS (1,000–3,000 ha) | unit of the model; areas | mount base_layers; API mws |
+| Basin, sub-basin and tehsil tables | CoRE Stack basin tables (GeoPackage) | pan-India; MWS × tehsil × sub-basin | selecting a basin; tehsil links | mount base_layers/basins |
+| MWS connectivity | CoRE Stack connectivity layer | pan-India, 259,435 MWS | superseded by the raster walk (Appendix A) | mount original/pan_india/… |
+| Catchment area, single flow | CoRE Stack (D8, from the DEM) | pan-India, 30 m, hectares, 16 tiles | MWS outlets and drainage; gauge and dam catchments | mount original/pan_india/… |
+| Catchment area, multiple flow | CoRE Stack | pan-India, 30 m | not used (5 of 16 tiles truncated) | same |
+| Drainage lines | CoRE Stack drainage-line layer | pan-India, 17.1 M lines, Strahler order | compared for routing (Appendix A); drainage density | mount base_layers |
+| Stream order | CoRE Stack | pan-India raster | check of gauge placement (planned) | mount base_layers/stream_order |
+| MWS adjacency | built here (09e; 25 m buffer in batch 4) | pilot tehsils | lateral flow $F$ | data/interim |
+| DEM | Copernicus GLO-30 | 30 m tiles over the pilots | heads ($z_{DEM}$), well covariates | raw/external/… |
+| Villages and MWS overlaps | CoRE Stack (Census 2011 village codes as identifiers) | pilot tehsils | village sheets, population, livestock | raw/core_stack/… |
+
+**Climate, land and soil**
+
+| Dataset | Source | Coverage, resolution | Used for | Where |
+|---|---|---|---|---|
+| Fortnightly precipitation, runoff, ET | CoRE Stack (get mws data; IMD rain, SCS runoff, FLDAS ET) | per MWS, 2017–2026 | rain and runoff terms | raw/core_stack/… |
+| ET by land cover | MOD16 via CoRE, 30 m by class | per MWS, monthly | evapotranspiration (§4.1) | data/interim/… |
+| Land use | CoRE LULC (30 m, yearly) | pan-India | covers, rural mask (§2) | API / mount base_layers/lulc |
+| Soil water capacity | CoRE soil layer | per MWS | soil bucket (§4.2) | API soil_type |
+| Paddy extent | South and Southeast Asia paddy rice (Zenodo 21349862) | 2015, 2024 | crop water, irrigation | raw/external/… |
+| Sugarcane | GEDI-based sugarcane map (Zenodo 10871164) | India | crop water, irrigation | raw/external/… |
+| Crop statistics | DES district area, production, yield | 2010-11 to 2022-23 | dominant crops; irrigation checks | raw/des |
+
+**Aquifers and groundwater**
+
+| Dataset | Source | Coverage, resolution | Used for | Where |
+|---|---|---|---|---|
+| Principal aquifers | CoRE aquifer layer (CGWB) | pan-India polygons | aquifer class, Sy norms, regions | API aquifer_vector; mount base_layers/aquifer |
+| Groundwater resource assessments | CGWB GWRA 2017, 2020, 2022–2025 (national and state reports) and CoRE soge vector | per assessment unit | irrigation and industrial extraction, recharge checks, T ranges | raw/cgwb; mount base_layers/SOGE |
+| Specific-yield norms | GEC-2015 (in the state reports) | by aquifer | Sy (§4.5) | config |
+| Soil and regolith thickness | Pelletier et al. (ORNL DAAC 1304) | 1 km | well covariate, finer regions | raw/external/… |
+| GloFAS v4 groundwater parameters | JRC (LISFLOOD) | 0.05° | tested as priors, not adopted (§12) | raw/external/… |
+| Dug-well levels | CGWB network (GEE asset) | 19,006 wells, 1994–2023, 4 a year | calibration and validation targets | raw/wells |
+| Atal Bhujal wells | Atal Bhujal Yojana (GEE asset) | 5,490 points, 7 states, 2015–2022 | targets | raw/wells |
+| India-WRIS wells | India-WRIS | 56,780 stations | targets (telemetric and manual) | raw/wells/… |
+| Jaldoot wells | MoRD Jaldoot portal | 2-3 dug wells per village, May and Oct, 2022– | tested as targets, not adopted (§10) | raw/jaldoot |
+
+**Use of water**
+
+| Dataset | Source | Coverage, resolution | Used for | Where |
+|---|---|---|---|---|
+| 6th Minor Irrigation Census | Ministry of Jal Shakti (2017-18): scheme files and village schedules | every scheme and village | irrigation sources, pump energy, MI-based pumping | raw/mi6 |
+| Population | Census 2011 by village (through CoRE) | village | domestic demand (§4.4) | raw/core_stack/… |
+| Livestock | Livestock Census (through CoRE) | village / MWS | animal demand (§4.4) | API livestock |
+| Canals | CoRE canal layer | pan-India lines | canal seepage, command (§13) | mount base_layers/canal |
+
+**Streamflow and dams (basin scale, §14)**
+
+| Dataset | Source | Coverage, resolution | Used for | Where |
+|---|---|---|---|---|
+| CWC river discharge | India-WRIS API (Central Water Commission) | 59 Krishna gauges, daily, 2015–2024; none for Ganga, Brahmaputra, Indus | baseflow target, flow checks | raw/streamflow/… |
+| CWC station list | HydroSwift cwc_meta.csv (MIT) | all CWC stations, with basin and river | WRIS district spellings, basin filter | config/cwc_stations.csv |
+| GRRR reanalysis | Google flood forecasting, global reanalysis (Nov 2026, CC-BY-4.0) | 50,342 Indian outlets, daily, 1980–2026 (2015–2026 kept) | check of CWC; flow where no gauge | raw/streamflow/… |
+| Indian river flow reconstruction | Chuphal & Mishra 2023 (Zenodo 15637826) | Indian gauges, daily and monthly, to 2021 | independent check | raw/streamflow/… |
+| Dams and barriers | Global Dam Watch v1.0 (Lehner et al. 2024, CC BY 4.0) | 41,145 barriers, 7,097 in India; capacity, catchment | regulation of each gauge | raw/external/… |

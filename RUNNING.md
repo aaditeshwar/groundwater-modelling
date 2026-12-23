@@ -89,3 +89,27 @@ waits; the NFS jobs carry on regardless.
 
 **Variants on the NFS machine** live in `<repo>/gw-var/<NAME>` (`.env`: `VARIANTS_DIR=<absolute path to repo>/gw-var`),
 so the chat can read them through `Z:\gw-var\`.
+
+### 5.1 The bridge: the chat calls the NFS agent directly
+
+Since 2026-12-23 the chat can also send a task to Claude Code on the NFS machine itself, through an MCP server on the
+laptop (`C:\Users\aadit\mcp-remote-claude\bridge.py`, tool `run_remote_claude`). The bridge runs
+`ssh -n aseth@<NFS> "cd /home/aseth/core-stack && claude -p '<prompt>' --output-format json --append-system-prompt '<standing rules>'"`
+and returns the agent's reply and session id. Every call and reply is visible in the chat.
+
+- **Permissions** come only from `~/.claude/settings.json` on the NFS machine (the bridge passes no tool list): read
+  and edit files; `git pull/status/log/diff/show/fetch/branch/stash`; `python3`, `.venv/bin/python`; read-only shell
+  tools; `ps`, `kill`. Denied: reading or editing the key files and `.env`; writing on the mount or in this repo's
+  `scripts/`; `git push/reset/clean/checkout/rebase`; `rm`, `sudo`, `curl`, `wget`, `scp`, `ssh`. A `claude -p`
+  session cannot ask, so anything not allowed is refused.
+- **Proxy.** `ssh host "cmd"` starts a non-interactive shell that skips `.bashrc`, so the proxy variables are set in
+  `~/.claude/settings.json` (`"env": {"HTTPS_PROXY": ..., "HTTP_PROXY": ..., "NO_PROXY": ...}`); without them
+  `claude -p` stalls.
+- **Long jobs** go through `scripts/run_bg.sh NAME 'STEP && STEP ...'` (allowed as `Bash(sh scripts/run_bg.sh *)`).
+  Each step must be `.venv/bin/python scripts/<name>.py [args]` (or `.venv-grrr`), with plain arguments only; the
+  launcher refuses anything else, writes `data/interim/_NAME.log` (ending `EXIT <status>`) and adds the job to
+  `handoff/jobs.txt`, where the 5-minute loop picks it up.
+- **Checking.** The chat schedules a check-in for when a job should be done, then asks the agent for the log's
+  `EXIT` line and the job's summary files.
+
+The `to_nfs.md` route above stays as the fallback when the laptop's bridge is down.

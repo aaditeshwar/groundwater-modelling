@@ -28,6 +28,16 @@ Conventions used throughout:
 | Census vs wells, SEFT, CoRE | `mi6_gwl_vs_wells_*.csv`, `seft_vs_mi6_*.csv`, `mi6_core_village_xwalk.csv`, `mi6_mws_pilots.csv` | district, tehsil, village, MWS | `42`, `50`, `43` |
 | CoRE SOGE sample | `data/raw/core_stack/sample/soge_vector_distinct_block_values.csv` | tehsil × distinct block value | by hand from the CoRE API |
 | QA flags | `data/processed/qa/*_flags.csv*` | flagged record | each script |
+| Basin MWS drainage (graph) | `data/interim/basin_<code>_mws_drainage.csv` | MWS of the basin | `81` |
+| MWS outlets (raster) | `data/interim/basin_<code>_mws_outlets.csv` | MWS | `83` |
+| MWS links, raster walk (adopted) | `data/interim/basin_<code>_mws_links_rw.csv` | MWS | `86` |
+| MWS links, drainage lines (compared) | `data/interim/basin_<code>_mws_links_dl.csv` | MWS | `85` |
+| Gauges on the graph | `data/interim/basin_<code>_gauges_mws.csv` | CWC gauge | `81` |
+| Dams on the graph | `data/interim/basin_<code>_dams_mws.csv` | GDW barrier in the basin | `81` |
+| Daily discharge and baseflow | `data/interim/basin_<code>_baseflow_daily.csv.gz` | gauge × day | `87` |
+| Baseflow by water year | `data/interim/basin_<code>_baseflow_years.csv` | gauge × water year | `87` |
+| GRRR outlets on the graph | `data/interim/basin_<code>_grrr_mws.csv` | GRRR outlet | `88` |
+| GRRR against CWC | `data/interim/basin_<code>_grrr_vs_cwc.csv` | CWC gauge paired with an outlet | `88` |
 
 ## Raw sources
 
@@ -44,6 +54,12 @@ Conventions used throughout:
 | `raw/core_stack/` | CoRE Stack public API | sample now; `05_fetch_core_stack.py` pulls full state rollups on your computer |
 | `raw/core_stack/mws_fortnight/` | CoRE Stack `get_mws_data`, one JSON per MWS of the 17 pilot tehsils | fortnightly precipitation, runoff, FLDAS ET (mm per 14 days), July 2017 – June 2026; `07_fetch_mws_fortnight.py`; combined in `data/interim/mws_fortnight_pilots.csv.gz` |
 | `raw/core_stack/villages/<State>/<District>__<Tehsil>/` | CoRE Stack `get_village_geometries` and `get_tehsil_data(data=mws_intersect_villages)` | `villages.csv` (vill_id = Population Census 2011 village code, used only as an identifier; 0 where missing), `mws_villages.csv` (village × MWS overlap areas), raw JSON; `08_fetch_core_villages.py` |
+| `raw/streamflow/wris/basin_<code>/` | India-WRIS API, `River Water Discharge`, agency CWC (`77`) | one CSV per district (`<state>__<district>.csv`, rows: station, datatype `QOB`/`QCO`/`HQ0`, value in m3/sec, time) and `stations.csv`; districts with no data are not saved. Krishna: 59 gauges, 2015-2024 |
+| `raw/streamflow/grrr/` | Google flood forecasting reanalysis (gs://flood-forecasting/hydrologic_predictions/distributed_model_2026_11/, CC-BY-4.0; `78`) | `outlets_box.csv` (gauge_id, lat, lon: HydroBASINS level-12 outlets in India's box) and `reanalysis_2015_2026_partNNN.parquet` (time, gauge_id, streamflow m3/s) |
+| `raw/streamflow/chuphal_mishra/` | Chuphal & Mishra 2023, Zenodo 15637826 (`75`) | `Data_daily.zip`, `Data_monthly.zip`, to 2021 |
+| `raw/external/gdw/GDW_v1_0_shp.zip` | Global Dam Watch v1.0 (Lehner et al. 2024, figshare 25988293, CC BY 4.0) | barriers table `GDW_barriers_v1_0.txt`: `GDW_ID`, `DAM_NAME`, `RIVER`, `YEAR_DAM`, `CAP_MCM`, `CATCH_SKM`, `LAT_RIV`, `LONG_RIV` (dam coordinates are blank in v1.0) |
+| `config/cwc_stations.csv` | HydroSwift `cwc_meta.csv` (MIT) | every CWC station with code, name, river, basin, district as India-WRIS spells it |
+| mount `/mnt/act4d/core_stack_data` | CoRE Stack base layers (read only) | MWS polygons `base_layers/Microwatershed_v2_with_details.fgb`; basin tables `base_layers/basins/pan_india_basins.gpkg`; connectivity `original/pan_india/hydrological_boundaries/mws_connectivity_vector.geojson`; single-flow catchment area `original/pan_india/drainage_layers/catchment_area_single_flow_maps_raster_catchment_area_singleflow/*.tif` (30 m, hectares); drainage lines `base_layers/drainage_lines_pan_india.gpkg` (layer `drainage_density`: `ORDER`, `start_node`, `end_node`, `network`). Checked against the API by `80` |
 
 ## cgwb_block_resources.csv
 
@@ -261,3 +277,32 @@ CoRE village ↔ census village crosswalk for the pilot tehsils (`score`, `name_
 ## CoRE SOGE sample
 
 `raw/core_stack/sample/soge_vector_distinct_block_values.csv`: the distinct (soge_dev, total_extraction) pairs found across the micro-watersheds of three tehsils (Mandalgarh 2023, Godda 2024, Haveli 2024). Each pair is one CGWB block, since `soge_vector` assigns each micro-watershed the values of the block it lies in. All 23 pairs match a parsed block row exactly (see QA report).
+
+## Basin tables (scripts 81-88)
+
+All in `data/interim/`, one set per basin code (`04` = Krishna). Areas in km2; `uid` is the CoRE MWS id.
+
+- **`basin_<code>_mws_outlets.csv`** (`83`): `outlet_value` (largest single-flow catchment value in the MWS, raster
+  units = hectares), `outlet_lon`, `outlet_lat`, `n_cells`; `next_value`, `next_lon`, `next_lat`, `raster_down` (the
+  MWS two cells downstream of the outlet, or `pit` / `outside basin`); `area_ha`; `downstream` (connectivity layer);
+  `raster_drainage_km2` (= outlet value / 100); `agree`.
+- **`basin_<code>_mws_links_rw.csv`** (`86`, adopted graph): `downstream` (empty at a chain end), `end` (`mws`, `pit`,
+  `outside:<uid>`, `max_steps`), `steps`, `gap_cells` (cells in no MWS crossed), `conn_downstream`, `dl_downstream`,
+  `raster_drainage_km2`, `drainage_km2` (area accumulated over this graph).
+- **`basin_<code>_mws_links_dl.csv`** (`85`): `downstream`, `source` (`drainage_lines`, fallbacks, `loop dropped`),
+  `order` (Strahler order of the main exit), `n_cross`, `minor_exits` (`uid:order;...`), `drainage_km2`.
+- **`basin_<code>_mws_drainage.csv`** (`81`): `uid`, `sbcode`, `area_ha`, `drainage_km2`, `downstream` over the graph 81
+  was given (`--links`).
+- **`basin_<code>_gauges_mws.csv`** (`81`): station list columns; `raster_catch_km2` (catchment read at the gauge),
+  `catch_search_m` (300, 1000 or 2500), `river_lon`, `river_lat` (the river cell); `uid`, `dist_km`, `drainage_km2`,
+  `ratio`, `flag`, `method` (`drainage match` / `river cell`); `dams_upstream`, `share_above_dams`,
+  `storage_upstream_mcm`, `largest_dams`.
+- **`basin_<code>_dams_mws.csv`** (`81`): GDW columns above, `raster_catch_km2`, matched `uid`, `dist_km`,
+  `drainage_km2`, `ratio`, `flag`.
+- **`basin_<code>_baseflow_daily.csv.gz`** (`87`): `gauge`, `date`, `q_m3s` (daily mean of the day's readings, gaps up
+  to 5 days interpolated), `filled`, `bf_lh` (Lyne-Hollick baseflow, m3/s), `bf_eck` (Eckhardt).
+- **`basin_<code>_baseflow_years.csv`** (`87`): per gauge and water year (June-May): `days_measured`, `coverage`,
+  `coverage_dry`, `q_mm`, `bf_mm`, `bfi`, `bf_eck_mm`, `dry_bf_mm_day` (Jan-May), `postmonsoon_bf_mm` (Oct-Dec),
+  `q7min_mm_day`, `recession_k`; depths over `A` (the gauge's raster catchment).
+- **`basin_<code>_grrr_mws.csv`** and **`basin_<code>_grrr_vs_cwc.csv`** (`88`): GRRR outlets with raster catchment,
+  matched MWS, mean and Jan-May mean flow; pairs with CWC gauges with mean, dry-season and log-correlation comparisons.
