@@ -142,7 +142,8 @@ def et(src, uids, append=False):
         _et_shard(rows, part, ctx, 0, 1)
     else:
         import multiprocessing as mp
-        shards = [(rows[k::nw], INTERIM / f"act4d_et_pilots.partial.{k}.csv", k, nw) for k in range(nw)]
+        ctx["rows"] = rows  # workers are forked and read their rows from _CTX (itertuples rows do not pickle)
+        shards = [(INTERIM / f"act4d_et_pilots.partial.{k}.csv", k, nw) for k in range(nw)]
         global _CTX
         _CTX = ctx
         with mp.get_context("fork").Pool(nw) as pool:
@@ -160,8 +161,8 @@ def et(src, uids, append=False):
 _CTX = None
 
 
-def _et_worker(rows, pf, k, nw):
-    _et_shard(rows, pf, _CTX, k, nw)
+def _et_worker(pf, k, nw):
+    _et_shard(_CTX["rows"][k::nw], pf, _CTX, k, nw)
 
 
 def _et_shard(rows, pf, ctx, k, nw):
