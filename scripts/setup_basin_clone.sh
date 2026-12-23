@@ -35,5 +35,9 @@ done
 cp -a "$MAIN/data/processed/." "$DEST/data/processed/"
 # the basin's drainage graph, gauges, dams and baseflow (scripts 81-88)
 cp -a "$MAIN"/data/interim/basin_* "$DEST/data/interim/" 2>/dev/null || true
+# national well lists that the per-basin steps read (09e, 49)
+for f in wells_active_all.csv wells_near_pilots_active.csv; do
+    [ -e "$MAIN/data/interim/$f" ] && cp -a "$MAIN/data/interim/$f" "$DEST/data/interim/"
+done
 echo "basin clone ready: $DEST"
 echo "add to ~/.claude/settings.json deny: \"Edit(~/core-stack/hydrological-toolkit/groundwater-modelling/$(basename "$DEST")/scripts/**)\", \"Write(~/core-stack/hydrological-toolkit/groundwater-modelling/$(basename "$DEST")/scripts/**)\""
