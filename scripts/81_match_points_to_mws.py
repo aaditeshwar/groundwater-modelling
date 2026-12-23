@@ -59,33 +59,88 @@ def main():
     m_all = pyogrio.read_dataframe(fgb, columns=["uid", "area_in_ha"], read_geometry=False)
     m_all["uid"] = m_all.uid.astype(str)
     area = m_all.groupby("uid").area_in_ha.sum()
-    # accumulate drainage area downstream over the whole pan-India graph (so inflow from other basins counts)
+    # drainage graph: edges v -> u from both the downstream field and the upstream lists (the two can disagree)
+    import ast
     down = dict(zip(cv.uid, cv.downstream.astype(str)))
-    acc = area.reindex(cv.uid).fillna(0).to_dict()
-    indeg = defaultdict(int)
+    nodes = set(cv.uid)
+    succ = defaultdict(set)
+    n_down = n_up = 0
     for u, d in down.items():
-        if d in acc:
-            indeg[d] += 1
-    stack = [u for u in acc if indeg[u] == 0]
-    seen = 0
-    while stack:
-        u = stack.pop()
-        seen += 1
-        d = down.get(u)
-        if d in acc:
-            acc[d] += acc[u]
-            indeg[d] -= 1
-            if indeg[d] == 0:
-                stack.append(d)
-    if seen < len(acc):
-        print(f"warning: {len(acc) - seen} MWS in loops of the connectivity graph were not accumulated", flush=True)
+        if d in nodes and d != u:
+            succ[u].add(d)
+            n_down += 1
+    for u, s_up in zip(cv.uid, cv.upstream):
+        try:
+            vs = ast.literal_eval(s_up) if isinstance(s_up, str) and s_up.startswith("[") else []
+        except (ValueError, SyntaxError):
+            vs = []
+        for v in vs:
+            v = str(v)
+            if v in nodes and v != u:
+                n_up += (u not in succ[v])
+                succ[v].add(u)
+    multi = sum(len(x) > 1 for x in succ.values())
+    print(f"graph: {n_down} downstream links, {n_up} more from upstream lists; {multi} MWS with more than one downstream", flush=True)
+    # strongly connected components (iterative Tarjan), so loops are merged instead of dropped
+    index, low, onst, comp, st, cnt = {}, {}, set(), {}, [], [0]
+    for root in nodes:
+        if root in index:
+            continue
+        work = [(root, iter(succ.get(root, ())))]
+        index[root] = low[root] = cnt[0]; cnt[0] += 1; st.append(root); onst.add(root)
+        while work:
+            v, it = work[-1]
+            for w in it:
+                if w not in index:
+                    index[w] = low[w] = cnt[0]; cnt[0] += 1; st.append(w); onst.add(w)
+                    work.append((w, iter(succ.get(w, ()))))
+                    break
+                if w in onst:
+                    low[v] = min(low[v], index[w])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[v])
+                if low[v] == index[v]:
+                    while True:
+                        w = st.pop(); onst.discard(w); comp[w] = v
+                        if w == v:
+                            break
+    csize = pd.Series(comp).value_counts()
+    print(f"components: {len(csize)}; loops (components of >1 MWS): {(csize > 1).sum()}, holding {csize[csize > 1].sum()} MWS; largest {csize.max()}", flush=True)
+    carea = defaultdict(float)
+    for u in nodes:
+        carea[comp[u]] += area.get(u, 0)
+    csucc = defaultdict(set)
+    for v, ws in succ.items():
+        for w in ws:
+            if comp[v] != comp[w]:
+                csucc[comp[v]].add(comp[w])
+    # a component draining to several: split its area equally among them (rare; reported above)
+    indeg = defaultdict(int)
+    for c, ws in csucc.items():
+        for w in ws:
+            indeg[w] += 1
+    cacc = dict(carea)
+    q = [c for c in carea if indeg[c] == 0]
+    while q:
+        c = q.pop()
+        ws = csucc.get(c, ())
+        for w in ws:
+            cacc[w] += cacc[c] / len(ws)
+            indeg[w] -= 1
+            if indeg[w] == 0:
+                q.append(w)
+    acc = {u: cacc[comp[u]] for u in nodes}
     drain = pd.DataFrame({"uid": sorted(uids)})
     drain["sbcode"] = drain.uid.map(sb)
     drain["area_ha"] = drain.uid.map(area)
     drain["drainage_km2"] = drain.uid.map(acc) / 100
     drain["downstream"] = drain.uid.map(down)
     drain.to_csv(I / f"basin_{a.basin}_mws_drainage.csv", index=False)
-    print("drainage area of the basin's largest MWS (km2):", round(drain.drainage_km2.max()), flush=True)
+    print("drainage area of the basin's largest MWS (km2):", round(drain.drainage_km2.max()),
+          "| basin area from the table (km2):", round(b.area_in_ha.sum() / 100), flush=True)
+    print(drain.sort_values("drainage_km2").tail(5).to_string(index=False), flush=True)
 
     # polygons of the basin (the whole layer is read once without attributes, then cut to the basin)
     gb = pyogrio.read_dataframe(fgb, columns=["uid"])
@@ -142,8 +197,9 @@ def main():
     gauges = st.drop(columns="geometry", errors="ignore").join(mg)
     # upstream sets and regulation
     ups = defaultdict(list)
-    for u, d in down.items():
-        ups[d].append(u)
+    for v, ws in succ.items():
+        for w in ws:
+            ups[w].append(v)
 
     def upstream(u):
         out, stack = set(), [u]
@@ -166,7 +222,7 @@ def main():
         for du in dd.uid:
             above |= upstream(du)
         share = sum(area.get(v, 0) for v in above) / max(sum(area.get(v, 0) for v in U), 1)
-        reg.append((len(dd), round(share, 3), round(dd.CAP_MCM.sum(), 1), ", ".join(dd.sort_values("CAP_MCM", ascending=False).DAM_NAME.astype(str).head(5))))
+        reg.append((len(dd), round(share, 3), round(dd.CAP_MCM.sum(), 1), ", ".join(str(x) for x in dd.sort_values("CAP_MCM", ascending=False).DAM_NAME.fillna("unnamed").head(5))))
     gauges[["dams_upstream", "share_above_dams", "storage_upstream_mcm", "largest_dams"]] = pd.DataFrame(reg, index=gauges.index)
     gauges.to_csv(I / f"basin_{a.basin}_gauges_mws.csv", index=False)
     print(f"gauges: {len(gauges)}; match flags {gauges.flag.value_counts().to_dict()}", flush=True)
