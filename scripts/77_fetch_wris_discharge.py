@@ -160,20 +160,35 @@ def main():
     ap.add_argument("--basin", required=True, help="basin code in pan_india_basins.gpkg, e.g. 04 (Krishna), 2A (Ganga)")
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2024-12-31")
+    ap.add_argument("--districts-from-stations", metavar="BASIN_NAME",
+                    help="take the districts from config/cwc_stations.csv for this basin name (e.g. Krishna), as WRIS spells them")
+    ap.add_argument("--ca-bundle", help="verify against this CA bundle (e.g. one repaired earlier)")
     ap.add_argument("--insecure", action="store_true", help="turn certificate verification off (not recommended)")
     ap.add_argument("--gpkg", default=str(Path(settings.ACT4D_ROOT) / "base_layers/basins/pan_india_basins.gpkg"))
     a = ap.parse_args()
+    if a.ca_bundle:
+        S.verify = a.ca_bundle
     check_tls(a.insecure)
-    con = sqlite3.connect(f"file:{a.gpkg}?mode=ro", uri=True)
-    dist = pd.read_sql("select distinct state_slug, district_slug from tehsil_basin_summary where bacode = ?", con,
-                       params=(a.basin,))
-    con.close()
+    if a.districts_from_stations:  # India-WRIS's own spellings, from the CWC station list (config/cwc_stations.csv)
+        st = pd.read_csv(ROOT / "config" / "cwc_stations.csv")
+        st = st[st.basin.str.lower() == a.districts_from_stations.lower()]
+        dist = st[["state", "district"]].drop_duplicates()
+        dist = pd.DataFrame({"state_slug": dist.state.str.lower().str.replace(" ", "_"),
+                             "district_slug": dist.district.str.lower().str.replace(" ", "_"),
+                             "state_name": dist.state.values, "district_name": dist.district.values})
+    else:
+        con = sqlite3.connect(f"file:{a.gpkg}?mode=ro", uri=True)
+        dist = pd.read_sql("select distinct state_slug, district_slug from tehsil_basin_summary where bacode = ?",
+                           con, params=(a.basin,))
+        con.close()
     out = ROOT / "data" / "raw" / "streamflow" / "wris" / f"basin_{a.basin}"
     out.mkdir(parents=True, exist_ok=True)
     start, end = date.fromisoformat(a.start), date.fromisoformat(a.end)
     empty, failed = [], []
-    for st, di in dist.itertuples(index=False):
-        state, district = st.replace("_", " ").title(), di.replace("_", " ").title()
+    for r in dist.itertuples(index=False):
+        st, di = r.state_slug, r.district_slug
+        state = getattr(r, "state_name", st.replace("_", " ").title())
+        district = getattr(r, "district_name", di.replace("_", " ").title())
         f = out / f"{st}__{di}.csv"
         if f.exists():
             continue
