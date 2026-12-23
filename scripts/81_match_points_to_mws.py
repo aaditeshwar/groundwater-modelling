@@ -184,18 +184,22 @@ def main():
             """Largest catchment area (km2) near each point: the river cell beside a gauge or dam. The search widens
             through `radii` (m) while the value stays below min_km2 (a gauge placed off its river). Returns values and
             the radius used."""
-            vals, used = [], []
+            vals, used, cell = [], [], []
             for x, y in zip(lon, lat):
                 r, c = M.rc(x, y)
-                v, rad = np.nan, radii[0]
+                v, rad, xy = np.nan, radii[0], (np.nan, np.nan)
                 for rad in radii:
                     k = max(1, int(round(rad / 30)))
                     arr, _ = M.read_rc(r - k, r + k + 1, c - k, c + k + 1)
-                    v = np.nanmax(arr) / scale if np.isfinite(arr).any() else np.nan
+                    if np.isfinite(arr).any():
+                        i, j = np.unravel_index(np.nanargmax(arr), arr.shape)
+                        v, xy = arr[i, j] / scale, M.xy(r - k + i, c - k + j)
                     if np.isfinite(v) and v >= min_km2:
                         break
                 vals.append(v)
                 used.append(rad)
+                cell.append(xy)
+            sample.last_cells = cell
             return np.array(vals), np.array(used)
     import geopandas as gpd
 
@@ -253,9 +257,29 @@ def main():
         # CWC gauges sit on rivers of 100 km2 or more: widen the search if the point is off its river
         st["raster_catch_km2"], st["catch_search_m"] = sample(st.longitude.values, st.latitude.values,
                                                               radii=(300, 1000, 2500), min_km2=100)
+        st["river_lon"], st["river_lat"] = zip(*sample.last_cells)
         area_col = area_col or "raster_catch_km2"
     mg = match(sp, (st[area_col] if area_col else pd.Series(np.nan, index=st.index)).to_dict(), "row")
     gauges = st.drop(columns="geometry", errors="ignore").join(mg)
+    gauges["method"] = "drainage match"
+    if sample is not None:
+        # a gauge on a tributary just above its mouth: no MWS outlet carries the tributary's area (the lowest MWS's
+        # outlet lies on the main river), so take the MWS that holds the gauge's river cell
+        bad = gauges.flag.isin(["poor", "check"]) & gauges.river_lon.notna()
+        if bad.any():
+            pts = gpd.GeoDataFrame(gauges[bad], geometry=gpd.points_from_xy(gauges.river_lon[bad], gauges.river_lat[bad]),
+                                   crs="EPSG:4326").to_crs(gb.crs)
+            hit = gpd.sjoin(pts, gb[["uid", "geometry", "drainage_km2", "graph_drainage_km2"]].rename(
+                columns={"uid": "cell_uid", "drainage_km2": "cell_raster_km2", "graph_drainage_km2": "cell_graph_km2"}),
+                predicate="within", how="left")
+            hit = hit[~hit.index.duplicated()]
+            ok = hit.cell_uid.notna()
+            for i in hit.index[ok]:
+                gauges.loc[i, ["uid", "drainage_km2"]] = [hit.at[i, "cell_uid"], round(hit.at[i, "cell_graph_km2"])]
+                gauges.loc[i, "ratio"] = hit.at[i, "cell_graph_km2"] / gauges.at[i, "raster_catch_km2"]
+                gauges.loc[i, "flag"] = "MWS holding the river cell"
+                gauges.loc[i, "method"] = "river cell"
+            print(f"gauges moved to the MWS holding their river cell: {int(ok.sum())}", flush=True)
     # upstream sets and regulation
     ups = defaultdict(list)
     for v, ws in succ.items():
