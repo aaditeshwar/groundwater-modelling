@@ -36,7 +36,11 @@ HOST = "geoserver.core-stack.org"
 BASE = f"https://{HOST}/api/v2"
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "raw" / "core_stack" / "mws_fortnight"
-PILOTS = ROOT / "config" / "pilot_tehsils.csv"
+# PILOTS_FILE (.env) points a basin clone at its own tehsil list (scripts/90_subbasin_config.py)
+PILOTS = Path(settings._path("PILOTS_FILE", str(ROOT / "config" / "pilot_tehsils.csv")))
+# SUBBASIN_UIDS (.env): a file with one MWS uid per line; only these MWS are fetched (a tehsil's other MWS skipped)
+_UF = settings._path("SUBBASIN_UIDS", "")
+KEEP_UIDS = set(Path(_UF).read_text().split()) if _UF and Path(_UF).exists() else set()
 
 
 def get(route, params, key_file, tries=4):
@@ -164,6 +168,8 @@ def main():
             mf.write_text(json.dumps({"state": st, "district": di, "tehsil": te, "mws": mws}))
         done = fail = 0
         for m in mws:
+            if KEEP_UIDS and str(m["uid"]) not in KEEP_UIDS:
+                continue
             f = d / f"{m['uid']}.json"
             if f.exists():
                 done += 1

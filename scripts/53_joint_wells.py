@@ -188,7 +188,8 @@ DEEP_TREND = __import__("os").environ.get("DEEP_TREND", "0") == "1"
 def deep_targets(D, exclude=None, quiet=False):
     """exclude: a tehsil left out, whose deep wells must not inform its own test"""
     t = pd.read_csv(P / "deep_well_trends.csv", dtype={"uid": str, "station_id": str})
-    t = t[t.trend_pre.notna() & t.uid.isin(D.ix) & (t.tehsil != exclude)]
+    ex = set([exclude] if isinstance(exclude, str) else (exclude or []))
+    t = t[t.trend_pre.notna() & t.uid.isin(D.ix) & ~t.tehsil.isin(ex)]
     t["r"] = t.uid.map(lambda u: D.region[D.ix[u]])
     g = t.groupby("r").agg(obs=("trend_pre", "median"), n=("trend_pre", "size"),
                            idx=("uid", lambda u: sorted(set(D.ix[x] for x in u))))
@@ -197,6 +198,92 @@ def deep_targets(D, exclude=None, quiet=False):
     if not quiet:
         print("deep-trend targets (m/yr, + = deepening):",
               {r: (round(o, 2), int(g.loc[r, "n"])) for r, o, _, _ in D.deep_t})
+
+
+# STREAMFLOW=<w> (2026-12-24, methodology §12.3): river baseflow at CWC gauges as a second target. For each gauge with
+# at most GAUGE_MAX_DAMS of its catchment above dams (81), the modelled baseflow in a season is the area-weighted mean
+# drainage D of the model MWS upstream of it (86 graph, gauge MWS included); the observed one is the Lyne-Hollick
+# baseflow (87) summed over the season, as mm over the gauge's catchment, where at least 90% of the season's days are
+# measured. Residual w x (log(model + 1 mm) - log(obs + 1 mm)), seasons SF_SEASONS (default R,Z: dry season, little
+# runoff, little reservoir release). With STREAMFLOW unset or 0 the gauges are still scored, not fitted.
+_os = __import__("os")
+SF_W = float(_os.environ.get("STREAMFLOW", "0") or 0)
+SF_SEASONS = [ "KRZ".index(x) for x in _os.environ.get("SF_SEASONS", "R,Z").split(",")]
+GAUGE_MAX_DAMS = float(_os.environ.get("GAUGE_MAX_DAMS", "0.31"))
+BASIN = _os.environ.get("BASIN", "04")
+SF_EPS = 1.0
+
+
+def setup_streamflow(D):
+    """D.sf: list of (gauge, upstream MWS index array, catchment km2); D.sf_obs: DataFrame gauge, gi, yi, s, obs_mm"""
+    D.sf, D.dis_store = [], None
+    fg, fl, fb = (I / f"basin_{BASIN}_gauges_mws.csv", I / f"basin_{BASIN}_mws_links_rw.csv",
+                  I / f"basin_{BASIN}_baseflow_daily.csv.gz")
+    if not (fg.exists() and fl.exists() and fb.exists()):
+        return D
+    g = pd.read_csv(fg, dtype={"uid": str})
+    g = g[(g.share_above_dams <= GAUGE_MAX_DAMS) & (g.flag == "ok")].reset_index(drop=True)
+    lk = pd.read_csv(fl, dtype=str).fillna("")
+    ups = lk[lk.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
+
+    def upset(u):
+        out, st = {u}, [u]
+        while st:
+            for v in ups.get(st.pop(), []):
+                if v not in out:
+                    out.add(v)
+                    st.append(v)
+        return out
+    b = pd.read_csv(fb, parse_dates=["date"])
+    b["wy"] = np.where(b.date.dt.month >= 6, b.date.dt.year, b.date.dt.year - 1)
+    m = b.date.dt.month
+    b["s"] = np.where(m.between(6, 10), 0, np.where((m >= 11) | (m <= 2), 1, 2))
+    rows = []
+    for r in g.itertuples():
+        U = upset(r.uid)
+        idx = np.array(sorted(D.ix[u] for u in U if u in D.ix))
+        A = r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2
+        cov = D.area[idx].sum() / 100 / A if len(idx) else 0.0
+        if cov < 0.5:  # gauge mostly outside the model's MWS (another sub-basin, or mostly built-up)
+            continue
+        gi = len(D.sf)
+        D.sf.append((r.stationCode, idx, A, cov))
+        bb = b[b.gauge == r.stationCode]
+        for (wy, s), x in bb.groupby(["wy", "s"]):
+            if wy not in b49.YEARS or s not in SF_SEASONS:
+                continue
+            ok = x.bf_lh.notna()
+            if ok.sum() < 0.9 * b49.DAYS[s]:
+                continue
+            rows.append(dict(gauge=r.stationCode, gi=gi, yi=b49.YEARS.index(wy), s=s,
+                             obs_mm=x.bf_lh[ok].mean() * b49.DAYS[s] * 86.4 / A))
+    D.sf_obs = pd.DataFrame(rows)
+    D.dis_store = np.zeros((D.n, len(b49.YEARS), 3))
+    print(f"streamflow: {len(D.sf)} gauges (<= {GAUGE_MAX_DAMS:.0%} above dams), {len(D.sf_obs)} gauge-seasons; "
+          f"weight {SF_W}; model MWS cover of each catchment: " +
+          ", ".join(f"{gname} {cov:.0%}" for gname, _, _, cov in D.sf), flush=True)
+    return D
+
+
+def sf_model(D):
+    """modelled baseflow (mm over the gauge catchment) for each row of D.sf_obs, from D.dis_store"""
+    if not len(getattr(D, "sf_obs", [])):
+        return np.array([])
+    out = np.empty(len(D.sf_obs))
+    for gi, (_, idx, _, _) in enumerate(D.sf):
+        sel = (D.sf_obs.gi == gi).values
+        if not sel.any():
+            continue
+        a = D.area[idx]
+        v = (D.dis_store[idx] * a[:, None, None]).sum(axis=0) / a.sum()  # years x seasons, mm
+        out[sel] = v[D.sf_obs.yi.values[sel], D.sf_obs.s.values[sel]]
+    return out
+
+
+def sf_resid(D):
+    if SF_W <= 0 or not len(getattr(D, "sf_obs", [])):
+        return np.array([])
+    return SF_W * (np.log(np.maximum(sf_model(D), 0) + SF_EPS) - np.log(D.sf_obs.obs_mm.values + SF_EPS))
 
 
 def resid(z, D, ob, A):
@@ -213,7 +300,7 @@ def resid(z, D, ob, A):
     if DEEP_TREND:
         yr = dd2.sum(axis=2).mean(axis=1)
         pen4 = [(np.median(yr[ix]) - obs) * w for _, obs, w, ix in D.deep_t]
-    return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4)])
+    return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4), sf_resid(D)])
 
 
 def fit_phys(D, ob, A, z0):
@@ -318,9 +405,60 @@ def intervals(D, z, ob, A, n_draw=40, seed=1):
     print(f"intervals: {n_draw} draws, residual scale {np.sqrt(s2):.2f} m; written closed_balance_intervals.csv.gz")
 
 
+def transfer(D, W, ob, src):
+    """TRANSFER_FROM=<processed folder of a finished run> (2026-12-24): no fitting; the parameters, pumping weights and
+    well-factor coefficients of that run (e.g. B4, fitted on the pilot tehsils) are applied to this run's MWS and wells,
+    and every well and gauge here is scored. Regions absent from the source run take their class value; wells get the
+    covariate part of the well factor only (no own deviation), as a left-out tehsil does. The covariates are
+    standardised on this run's wells, not the source run's (not saved), so the well factor is approximate."""
+    src = Path(src)
+    ps = pd.read_csv(src / "closed_param_sd.csv")
+    zmap = {(k, g, n): v for k, g, n, v in zip(ps.kind, ps.group, ps.name, ps.z)}
+    zp = np.array([zmap.get((k, c, nm), z0) for (k, c, nm), z0 in zip(D.layout, D.zprior)])
+    wt = pd.read_csv(src / "jointw_weights.csv")
+    wmap = {(a, b): v for a, b, v in zip(wt.source, wt.group, wt.weight)}
+    q = np.clip(np.array([wmap.get(lab, j52.PRIOR_L[lab[0]]) for lab in D.lab]) / j52.LMAX, 1e-3, 1 - 1e-3)
+    zl = np.log(q / (1 - q))
+    z = np.concatenate([zp, zl, np.zeros(len(D.z0_all) - len(zp) - len(zl))])
+    cf = pd.read_csv(src / "jointw_amp_coefs.csv")
+    coefs = {}
+    for cls, cc in cf.groupby("cls"):
+        b = np.array([cc.set_index("term").coef.get(t, 0.0) for t in ["intercept"] + COV])
+        rg = {t[7:]: v for t, v in zip(cc.term, cc.coef) if t.startswith("region:")}
+        coefs[cls] = (b, rg)
+    am = amp_values(W, pd.DataFrame(columns=["n", "ls"]), coefs, ob.well.unique(), use_own=False)
+    x = ob[ob.source != "jaldoot"].copy()
+    x["pred_mws"] = predict(D, z, x)
+    x["A"] = x.well.map(am).values
+    x["pred"] = x.pred_mws * x.A
+    x["obs_anom"] = b49.anomalies(x, "ddtw")
+    x["pred_anom"] = b49.anomalies(x, "pred")
+    rows = []
+    for deep, gg in [(None, x)] + list(x.groupby("deep")):
+        sub = "all wells" if deep is None else ("deep-store wells" if deep else "shallow-store wells")
+        for m in ["pred", "pred_mws"]:
+            rows.append(dict(test=f"transfer from {src.parent.parent.name}", subset=sub, target="seasonal change",
+                             method=m, **b49.metrics(gg.ddtw, gg[m])))
+        rows.append(dict(test=f"transfer from {src.parent.parent.name}", subset=sub, target="anomaly", method="pred",
+                         **b49.metrics(gg.obs_anom, gg.pred_anom)))
+    if len(getattr(D, "sf_obs", [])):
+        run(D, z)
+        sf = D.sf_obs.copy()
+        sf["model_mm"] = sf_model(D)
+        sf["fit"] = "transfer"
+        sf.round(4).to_csv(P / "jointw_streamflow.csv", index=False)
+        rows.append(dict(test=f"transfer from {src.parent.parent.name}", subset="gauges",
+                         target="baseflow, log(mm+1) per season", method="pred",
+                         **b49.metrics(np.log(sf.obs_mm + SF_EPS), np.log(np.maximum(sf.model_mm, 0) + SF_EPS))))
+    val = pd.DataFrame(rows)
+    val.round(3).to_csv(P / "jointw_validation.csv", index=False)
+    x.round(3).to_csv(P / "jointw_predictions_spatial.csv.gz", index=False)
+    print(val.round(2).to_string(index=False))
+
+
 def main():
     t0 = time.time()
-    D = setup_kcov(j52.setup(b49.load()))
+    D = setup_streamflow(setup_kcov(j52.setup(b49.load())))
     ob = D.ob
     if DEEP_TREND:
         deep_targets(D)
@@ -329,6 +467,8 @@ def main():
     print(f"amplification: region intercepts {AMP_REGION}, extra covariates {AMP_EXTRA}; k covariate {K_COV}")
     print(f"anchor: {ANCHOR}; triple share in rabi: {__import__('os').environ.get('TRIPLE_RABI', 'district')} (from 45)")
     print(f"{D.n} MWS, {ob.well.nunique()} wells, {len(ob)} changes, {ob.tehsil.nunique()} tehsils with wells")
+    if _os.environ.get("TRANSFER_FROM"):
+        return transfer(D, W, ob, _os.environ["TRANSFER_FROM"])
     rows = []
 
     # temporal
@@ -356,13 +496,37 @@ def main():
                          **b49.metrics(gg.ddtw - gg.clim, gg.hybrid - gg.clim)))
     print(f"temporal done ({time.time() - t0:.0f}s)", flush=True)
 
-    # spatial, leave one tehsil out; A for the left-out wells from covariates only
+    sf_rows = []
+
+    def sf_score(label, zz):
+        if not len(getattr(D, "sf_obs", [])):
+            return
+        run(D, zz)
+        x = D.sf_obs.copy()
+        x["model_mm"] = sf_model(D)
+        x["fit"] = label
+        sf_rows.append(x)
+        for test, xx in [(label, x)]:
+            lo, lm = np.log(xx.obs_mm + SF_EPS), np.log(np.maximum(xx.model_mm, 0) + SF_EPS)
+            rows.append(dict(test=test, subset="gauges", target="baseflow, log(mm+1) per season", method="pred",
+                             **b49.metrics(lo, lm)))
+    sf_score("streamflow: temporal fit (2017-21)", z)
+
+    # spatial, leave one tehsil out (or LOO_FOLDS groups of tehsils); A for the left-out wells from covariates only
     preds = []
-    for t in sorted(ob[ob.source != "jaldoot"].tehsil.unique()):
-        trn, tst = ob[ob.tehsil != t].reset_index(drop=True), ob[ob.tehsil == t].copy()
+    tehs = ob[ob.source != "jaldoot"].groupby("tehsil").size().sort_values(ascending=False)
+    k_f = int(_os.environ.get("LOO_FOLDS", "0") or 0)
+    if k_f > 0:
+        fold = {t: i % k_f for i, t in enumerate(tehs.index)}
+        groups = [sorted(t for t in tehs.index if fold[t] == f) for f in range(k_f)]
+    else:
+        groups = [[t] for t in sorted(tehs.index)]
+    for grp in groups:
+        t = grp[0] if len(grp) == 1 else grp
+        trn, tst = ob[~ob.tehsil.isin(grp)].reset_index(drop=True), ob[ob.tehsil.isin(grp)].copy()
         Atr = trn.well.map(am).values
         if DEEP_TREND:
-            deep_targets(D, exclude=t, quiet=True)
+            deep_targets(D, exclude=grp, quiet=True)
         zt = fit_phys(D, trn, Atr, z)
         g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
         a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
@@ -371,7 +535,7 @@ def main():
         tst["A"] = tst.well.map(a2).values
         tst["pred"] = tst.pred_mws * tst.A
         preds.append(tst)
-        print(f"  left out {t} ({time.time() - t0:.0f}s)", flush=True)
+        print(f"  left out {t if isinstance(t, str) else f'fold of {len(t)} tehsils'} ({time.time() - t0:.0f}s)", flush=True)
     if DEEP_TREND:
         deep_targets(D, quiet=True)
     sp = pd.concat(preds)
@@ -400,6 +564,10 @@ def main():
     # final fit on all years
     zf, gf, cf, _ = alternate(D, W, ob.reset_index(drop=True), z)
     np.save(P / "jointw_zfinal.npy", zf)
+    sf_score("streamflow: final fit (all years)", zf)
+    if sf_rows:
+        pd.concat(sf_rows).round(4).to_csv(P / "jointw_streamflow.csv", index=False)
+        pd.DataFrame(rows).round(3).to_csv(P / "jointw_validation.csv", index=False)
     amf = amp_values(W, gf, cf, ob.well.unique())
     zfp, zfl, zfk = split(D, zf)
     lam = j52.lambdas(D, zfl)[0]

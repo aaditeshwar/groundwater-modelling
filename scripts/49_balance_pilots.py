@@ -674,6 +674,8 @@ def simulate(D, p, keep=False):
                 if s == 2:
                     d2y, cum2 = nd2.copy(), np.zeros(n)
             dd1[:, yi, s], dd2[:, yi, s] = nd1 - d1, nd2 - d2
+            if getattr(D, "dis_store", None) is not None:  # drainage kept for the streamflow targets (53, STREAMFLOW)
+                D.dis_store[:, yi, s] = Dis
             if keep:
                 terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "other_recharge": D.ro[:, s],
                                            "channel": B_CHANNEL * D.qin[:, yi, s], "return": RET[s] * W,
