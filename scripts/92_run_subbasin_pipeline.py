@@ -33,7 +33,8 @@ def steps(a):
               "soil_type", "stream_order", "terrain"]:
         S.append((f"08b_{d}", [py, "scripts/08b_fetch_static_layers.py", "--data", d]))
     S += [("08c", [py, "scripts/08c_fetch_district_lulc.py"]),
-          ("09c", [py, "scripts/09c_extract_act4d_pilots.py", "--src", src, "--only", "hydrology,et"]),
+          ("09c", [py, "scripts/09c_extract_act4d_pilots.py", "--src", src, "--only", "hydrology,et"],
+           {"ET_WORKERS": os.environ.get("ET_WORKERS", "10")}),
           ("91", [py, "scripts/91_links_to_connectivity.py", ".", "--basin", a.basin]),
           ("09d", [py, "scripts/09d_soge_blocks_to_mws.py", "--root", src]),
           ("09h", [py, "scripts/09h_paddy_to_mws.py", "--src", src]),

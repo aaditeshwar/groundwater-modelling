@@ -24,6 +24,7 @@ Each step skips outputs that exist; progress is printed.
 """
 import settings  # .env: paths to the NFS mount, key files, SEFT
 import argparse
+import os
 import gzip
 import time
 from pathlib import Path
@@ -109,12 +110,14 @@ def et(src, uids, append=False):
             "act4d_et_pilots.before_append.csv.gz")
     log("reading pilot MWS polygons")
     mws = gisutil.read_in(src / "base_layers" / "Microwatershed_v2_with_details.fgb", uids)
+    # ET_WORKERS (2026-12-24, basin builds): MWS are split over that many processes, each writing its own partial
+    # file (act4d_et_pilots.partial.<k>.csv); the step resumes from all partial files and merges them at the end
+    nw = max(int(os.environ.get("ET_WORKERS", "1") or 1), 1)
+    parts = [part] + sorted(INTERIM.glob("act4d_et_pilots.partial.*.csv"))
     done = set()
-    if part.exists():
-        done = set(pd.read_csv(part, usecols=["uid", "var", "wyear"]).astype(str).agg("|".join, axis=1))
-    fh = open(part, "a")
-    if not done:
-        fh.write("uid,var,wyear,month,lulc,mm_day,n_px\n")
+    for pf in parts:
+        if pf.exists() and pf.stat().st_size > 0:
+            done |= set(pd.read_csv(pf, usecols=["uid", "var", "wyear"], dtype=str).agg("|".join, axis=1))
     rasters = {}
     for var, folder, pat in [("AET", "AET_Rasters", "AET_AEZ_*/AET_*_{y}_cog.tif"),
                              ("PET", "PET_Rasters", "PET_AEZ_*/merge_PET_*_{y}_cog.tif")]:
@@ -133,7 +136,41 @@ def et(src, uids, append=False):
             if len(hit):
                 home[u] = f"_AEZ_{int(hit.ae_regcode.iloc[0])}/"
     lulc = {y: src / "base_layers" / "lulc" / f"lulc_v4_{y}_{y + 1}.tif" for y in range(2017, 2026)}
-    for i, r in enumerate(mws.itertuples()):
+    ctx = dict(rasters=rasters, bounds=bounds, home=home, lulc=lulc, done=done)
+    rows = list(mws.itertuples())
+    if nw == 1:
+        _et_shard(rows, part, ctx, 0, 1)
+    else:
+        import multiprocessing as mp
+        shards = [(rows[k::nw], INTERIM / f"act4d_et_pilots.partial.{k}.csv", k, nw) for k in range(nw)]
+        global _CTX
+        _CTX = ctx
+        with mp.get_context("fork").Pool(nw) as pool:
+            pool.starmap(_et_worker, shards)
+    frames = [pd.read_csv(pf, dtype={"uid": str}) for pf in [part] + sorted(INTERIM.glob("act4d_et_pilots.partial.*.csv"))
+              if pf.exists() and pf.stat().st_size > 0]
+    pd.concat(frames).drop_duplicates(["uid", "var", "wyear", "month", "lulc"]).to_csv(out, index=False,
+                                                                                      compression="gzip")
+    for pf in [part] + sorted(INTERIM.glob("act4d_et_pilots.partial.*.csv")):
+        if pf.exists():
+            pf.unlink()
+    log(f"{out.name} written")
+
+
+_CTX = None
+
+
+def _et_worker(rows, pf, k, nw):
+    _et_shard(rows, pf, _CTX, k, nw)
+
+
+def _et_shard(rows, pf, ctx, k, nw):
+    rasters, bounds, home, lulc, done = ctx["rasters"], ctx["bounds"], ctx["home"], ctx["lulc"], ctx["done"]
+    new = not (pf.exists() and pf.stat().st_size > 0)
+    fh = open(pf, "a")
+    if new:
+        fh.write("uid,var,wyear,month,lulc,mm_day,n_px\n")
+    for i, r in enumerate(rows):
         g = r.geometry
         minx, miny, maxx, maxy = g.bounds
         for (var, y), paths in rasters.items():
@@ -185,11 +222,8 @@ def et(src, uids, append=False):
             fh.writelines(lines)
             fh.flush()
         if i % 20 == 0:
-            log(f"ET: {i + 1} of {len(mws)} MWS")
+            log(f"ET{'' if nw == 1 else f' worker {k}'}: {i + 1} of {len(rows)} MWS")
     fh.close()
-    pd.read_csv(part).to_csv(out, index=False, compression="gzip")
-    part.unlink()
-    log(f"{out.name} written")
 
 
 def main():
