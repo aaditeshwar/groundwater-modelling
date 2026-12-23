@@ -93,6 +93,30 @@ a SEFT pipeline issue. Items meant for the CoRE Stack team are marked **[CoRE]**
 - The catchment rasters carry no unit; from MWS headwaters the single-flow values are **hectares** (median outlet
   value ÷ own area = 99.7 per km²). **Ask:** state the unit in the layer description.
 
+## 6a. **[CoRE]** The single-flow catchment raster stops accumulating at big Ganga-plain confluences (checked 2026-12-24)
+
+**What.** In the all-India MWS graph (useful-water-datasets, `derived/mws_connectivity`), the Ganga basin's flow
+paths end in pits at the big confluences on the plain. Below each of them, the main stem carries less drainage area
+on the raster than the tributary just above it, so there is no "cell carrying more water" to continue to, even 9 km
+away:
+
+| Place | lon, lat | Raster drainage at the pit |
+|---|---|---|
+| Chambal before the Yamuna | 78.99, 26.68 | 134,400 km² |
+| Yamuna | 79.24, 26.48 | 97,000 km² |
+| Ganga at Prayagraj | 81.85, 25.43 | 95,700 km² |
+| Near Patna (Ghaghra / Gandak confluence) | 84.92, 25.69 | 83,600 km² |
+| Near Farakka | 88.03, 24.65 | 89,500 km² |
+
+The largest drainage anywhere on the Ganga raster is 134,400 km², against about 790,000 km² of MWS in the basin.
+CoRE's connectivity layer links only 55 of the 3,125 pits across India, and none of these five.
+
+**Effect.** For any MWS below these points, drainage area and upstream sums from the raster are far too small. The
+rest of India is not affected (93% of large MWS within ±25% of the raster; Godavari and Krishna whole).
+
+**Suggested fix.** Recompute flow accumulation over the Ganga plain with conditioned elevation: burn in the river
+network and fill sinks. The breaks look like flats or sinks where the DEM does not resolve the river course.
+
 ## 7. **[CoRE]** Drainage lines fall in gaps between MWS polygons
 
 - `base_layers/drainage_lines_pan_india.gpkg` (layer `drainage_density`, 17.1 M lines) is a clean directed tree
