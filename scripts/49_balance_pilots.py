@@ -130,6 +130,8 @@ CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
 # where < 20 % of both-level pairs fall over the monsoon by > 1 m; never scored in validation
 JALDOOT = float(os.environ.get("JALDOOT", "0"))
+# DROP_TEHSILS=a,b,...: leave these tehsils out of the run entirely (e.g. to fit the old pilot set on new inputs)
+DROP_TEHSILS = [t.strip() for t in os.environ.get("DROP_TEHSILS", "").split(",") if t.strip()]
 # T_PRIORS=pdf (2026-12-22, methodology §12): prior transmissivity per aquifer sub-type from the hydrogeology chapters
 #   of the CGWB state GWRA reports (exploratory drilling ranges, typical middle values, m2/day): alluvium 500
 #   (80-6,700), basalt 30 (1-369, mostly <250), granite-gneiss 20 (<1-630, mostly 5-80), schist-quartzite 15
@@ -324,6 +326,9 @@ def deep_rule(lv):
 def load():
     D = Data()
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
+    if DROP_TEHSILS:
+        f = f[~f.tehsil.isin(DROP_TEHSILS)]
+        print(f"DROP_TEHSILS: {len(DROP_TEHSILS)} tehsils left out")
     f["d"] = pd.to_datetime(f.date)
     f["s"], f["y"] = season_of(f.d)
     f = f[f.y.isin(YEARS)]
@@ -540,6 +545,7 @@ def load():
         ob = pd.concat([ob, jo], ignore_index=True)
         print(f"JALDOOT: {len(jo)} May-Oct changes from {jo.station_id.nunique()} Jaldoot wells "
               f"({', '.join(ws[ws < 0.2].index)}), weight {JALDOOT}")
+    ob = ob[ob.uid.isin(D.ix)].reset_index(drop=True)
     ob["i"], ob["yi"] = ob.uid.map(D.ix), ob.year.map(yi)
     ob["tehsil"] = D.tehsil[ob.i]
     ob["well"] = ob.source + ":" + ob.station_id
