@@ -65,3 +65,67 @@ a SEFT pipeline issue. Items meant for the CoRE Stack team are marked **[CoRE]**
 - `base_layers/hydrology/fortnightly/hydrology_v3` runoff is 37% higher in sum than the API and the
   newer `.gpkg` layer (which match the API exactly), and stops at June 2025. Suggest marking v3 as
   superseded. (`scripts/44_act4d_checks.py`, PROCESS_FLOW §5 item 7.)
+
+## 5. **[CoRE]** `mws_connectivity` chains break and miss links (checked 2026-12-23)
+
+- **Symptom.** Following `downstream` in `original/pan_india/hydrological_boundaries/mws_connectivity_vector.geojson`,
+  chains inside the Krishna (basin `04`, 21,007 MWS, 259,112 km²) stop at 658 MWS: 440 with a blank `downstream`,
+  218 pointing outside the basin; many lie mid-river (`data/interim/basin_04_sinks.csv`, `scripts/82`). The largest
+  area accumulated along the layer is 3,900 km², against about 252,000 km² at the delta. Pan-India, 2,479 small loops
+  (A → B → A) hold 4,982 MWS.
+- **Wrong links too.** Where the layer has a downstream inside the basin, it agrees with the downstream found by
+  walking the single-flow catchment raster for 81.8% of MWS (`scripts/86`).
+- **Replacement built here** (methodology Appendix A): each MWS's outlet is its cell of largest single-flow catchment
+  value; its downstream is the first MWS met along the D8 path whose own outlet carries more water. No loops by
+  construction; 94% of Krishna MWS with more than 1,000 km² upstream are within ±25% of the raster's own value.
+  Output per basin: `data/interim/basin_<code>_mws_links_rw.csv`.
+- **Ask:** adopt the raster-walk graph (or rebuild the layer from the catchment raster) and serve, per MWS,
+  `downstream`, outlet point and drainage area; an upstream-set query would serve any routing use. The API's
+  `mws_connectivity` should be checked for the same breaks.
+
+## 6. **[CoRE]** Five multiple-flow catchment-area tiles are truncated on the mount
+
+- `original/pan_india/drainage_layers/catchment_area_mutiflow_maps_raster_catchment_area_multiflow/`: tiles
+  `-0000032768-0000000000`, `-0000032768-0000032768`, `-0000032768-0000065536`, `-0000065536-0000000000`,
+  `-0000065536-0000032768` are shorter than their TIFF headers require (between 7,455 and 12,614 tiles' data lie past
+  the end of each file); reading them fails with `TIFFReadEncodedTile() failed`. They cover much of peninsular India.
+  The single-flow version (16 tiles) is complete. **Ask:** copy the five files again from their source.
+- The catchment rasters carry no unit; from MWS headwaters the single-flow values are **hectares** (median outlet
+  value ÷ own area = 99.7 per km²). **Ask:** state the unit in the layer description.
+
+## 7. **[CoRE]** Drainage lines fall in gaps between MWS polygons
+
+- `base_layers/drainage_lines_pan_india.gpkg` (layer `drainage_density`, 17.1 M lines) is a clean directed tree
+  (`start_node` → `end_node`, split at confluences, no node starting two lines). But 0.8% of its nodes in the Krishna
+  lie in no MWS polygon (slivers and gaps between MWS, often along large rivers), and large rivers often form the
+  boundary between two MWS, so a river line crosses back and forth. MWS connectivity cannot be read off the lines
+  alone (178 loops in the Krishna; `scripts/85`). **Ask:** check the MWS tiling for gaps along major rivers.
+
+## 8. **[CoRE]** Smaller items found in the basin work
+
+- `base_layers/basins/pan_india_basins.gpkg`, table `tehsil_subbasin_mws`: an MWS that touches several tehsils is
+  repeated with its whole `area_in_ha` on every row (Krishna: 32,393 rows for 21,007 MWS; 419,503 km² summed over rows
+  against 259,112 km² once per MWS). Worth a note in the table description, or a `tehsil_share` column.
+- The API returns 404 for every dataset of the tehsil "Balangir" (Odisha); probably expects the spelling "Bolangir".
+  A spelling-tolerant lookup, or the list of accepted names, would help.
+- The mount holds parquet test outputs alongside the base layers; they could be moved out so that the layers are not
+  mistaken for them.
+
+## 9. Datasets suggested for CoRE Stack (from the groundwater and streamflow work)
+
+For each: the **raw dataset**, processed to a standard format and uploaded as a GEE asset; and its form in the
+**CoRE data structure**, summarised per MWS (or tehsil / gauge) and served through the API.
+
+| # | Dataset | Raw (GEE asset) | In the CoRE data structure |
+|---|---|---|---|
+| 1 | MWS drainage graph (built from CoRE's own single-flow catchment raster) | nothing new; fix and document the catchment rasters (§6) | replacement for `mws_connectivity`: per MWS `downstream` (always one), outlet point, drainage area (raster and over the graph), end flag (`mws` / `outside basin` / `pit`); an upstream-set query |
+| 2 | CWC river discharge (India-WRIS; peninsular basins only, none for Ganga, Brahmaputra, Indus) | gauges as points (code, river, basin, coordinates snapped to the river); daily discharge as a table (gauge × day, m³/s, CWC datatype), refreshed periodically | per gauge: MWS, catchment area, upstream MWS list, regulation; daily flow and baseflow, yearly baseflow index and dry-season baseflow. Per MWS: nearest gauge downstream and the share of that gauge's catchment it makes up |
+| 3 | Dams (Global Dam Watch v1.0, CC BY 4.0; 7,097 in India) | barriers as points at river-snapped coordinates, with capacity, catchment, year, use | per MWS: dams in it, whether any lie upstream. Per gauge or MWS: dams and storage upstream, share of catchment above dams, storage over mean flow (the regulation flag streamflow users need) |
+| 4 | GRRR reanalysis (Google flood forecasting, CC-BY-4.0) | outlets as points with HydroBASINS ids and upstream area; daily flow 1980–2026 as a table or zarr (India only, about 50,000 outlets) | per MWS: matched outlet with mean, monthly and dry-season modelled flow; flow for ungauged rivers, flagged where reservoirs make it unreliable |
+| 5 | Chuphal & Mishra 2023 river flow (Zenodo 15637826) | daily and monthly flow at Indian gauges to 2021, as a table | as item 2, a long-record check |
+| 6 | Jaldoot wells (MoRD) | May and October well depths per village as points, with witness and owner names, phone numbers and images removed | per MWS and village: median depth and seasonal change, with a quality flag |
+| 7 | Well networks: CGWB dug wells (19,006), Atal Bhujal, India-WRIS telemetric (56,780 stations) | the first two exist as GEE assets; add the India-WRIS stations and series | per MWS: wells in it and a depth series per season, with a shallow / deep class |
+| 8 | Soil and regolith thickness (Pelletier et al., ORNL DAAC 1304); GloFAS v4 groundwater parameters | 1 km and 0.05° rasters | per MWS means (thickness helped as a well covariate; GloFAS tested, not adopted) |
+| 9 | Paddy extent 2015 and 2024 (Zenodo 21349862); sugarcane (Zenodo 10871164) | the published rasters | paddy and sugarcane area per MWS and year, for irrigation demand |
+| 10 | 6th Minor Irrigation Census (2017-18) | scheme files and village schedules as tables (names only, no LGD codes) | per village and MWS: wells and surface schemes by type, irrigated area, pump energy (crosswalk of `scripts/41`-`43`) |
+| 11 | CGWB assessment-unit tables 2017–2025; aquifer properties from the state reports | parsed unit tables per year; a small table of transmissivity and specific-yield ranges by aquifer | extend `soge_vector` beyond stage and class: recharge by source, extraction by use, command / non-command; aquifer-property priors per MWS |
