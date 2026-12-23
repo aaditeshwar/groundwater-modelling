@@ -39,6 +39,9 @@ def main():
     ap.add_argument("--stations", default=str(ROOT / "data/raw/streamflow/wris/basin_04/stations.csv"))
     ap.add_argument("--gdw", default=str(ROOT / "data/raw/external/gdw/GDW_v1_0_shp.zip"))
     ap.add_argument("--radius-km", type=float, default=5.0)
+    ap.add_argument("--links", default=None, help="links csv (uid, downstream, source); default: basin_<code>_mws_links.csv from 83 if present")
+    ap.add_argument("--links-mode", choices=["add", "replace"], default="add",
+                    help="add: add the file's raster links to the connectivity layer; replace: use only the file's links")
     a = ap.parse_args()
     R, I = Path(a.root), ROOT / "data" / "interim"
 
@@ -79,13 +82,19 @@ def main():
             if v in nodes and v != u:
                 n_up += (u not in succ[v])
                 succ[v].add(u)
-    lf = ROOT / "data" / "interim" / f"basin_{a.basin}_mws_links.csv"
-    if lf.exists():  # links mended from the catchment-area raster (script 83) where the connectivity layer stops
+    lf = Path(a.links) if a.links else ROOT / "data" / "interim" / f"basin_{a.basin}_mws_links.csv"
+    if lf.exists():  # mended links: script 83 (raster, mode add) or 85 (drainage lines, mode replace)
         lk = pd.read_csv(lf, dtype=str).fillna("")
-        lk = lk[(lk.source == "raster") & (lk.downstream != "")]
+        lk = lk[lk.downstream != ""]
+        if a.links_mode == "replace":
+            succ = defaultdict(set)
+            nodes |= set(lk.uid) | set(lk.downstream)
+        else:
+            lk = lk[lk.source == "raster"]
         for u, d in zip(lk.uid, lk.downstream):
-            succ[u].add(d)
-        print(f"added {len(lk)} raster links from {lf.name}", flush=True)
+            if d != u:
+                succ[u].add(d)
+        print(f"links from {lf.name} ({a.links_mode}): {len(lk)}", flush=True)
     multi = sum(len(x) > 1 for x in succ.values())
     print(f"graph: {n_down} downstream links, {n_up} more from upstream lists; {multi} MWS with more than one downstream", flush=True)
     # strongly connected components (iterative Tarjan), so loops are merged instead of dropped
@@ -146,7 +155,7 @@ def main():
     drain["downstream"] = drain.uid.map(down)
     drain.to_csv(I / f"basin_{a.basin}_mws_drainage.csv", index=False)
     print("drainage area of the basin's largest MWS (km2):", round(drain.drainage_km2.max()),
-          "| basin area from the table (km2):", round(b.area_in_ha.sum() / 100), flush=True)
+          "| basin area, each MWS once (km2):", round(b.drop_duplicates("uid").area_in_ha.sum() / 100), flush=True)
     print(drain.sort_values("drainage_km2").tail(5).to_string(index=False), flush=True)
 
     # polygons of the basin (the whole layer is read once without attributes, then cut to the basin)

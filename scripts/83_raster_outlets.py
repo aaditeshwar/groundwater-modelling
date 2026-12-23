@@ -1,7 +1,7 @@
 """Find each MWS's outlet and its downstream MWS from the pan-India catchment-area raster, and mend the drainage graph.
 
 Script 82 showed that the connectivity layer's chains stop at 658 MWS inside the Krishna (often mid-river), so areas
-accumulated over it are too small. The mount has a flow-accumulation raster (multiple-flow catchment area, pan-India
+accumulated over it are too small. The mount has a flow-accumulation raster (single-flow (D8) catchment area, pan-India
 tiles). For each basin MWS this script:
   * takes the cell of largest catchment area inside the polygon: the MWS outlet, and its value = drainage area at the
     outlet, independent of the connectivity layer;
@@ -36,7 +36,8 @@ from rasterio.windows import Window
 import settings
 
 ROOT = Path(__file__).resolve().parents[1]
-CA_DIR = "original/pan_india/drainage_layers/catchment_area_mutiflow_maps_raster_catchment_area_multiflow"
+# single-flow (D8) catchment area: complete on the mount (5 of the 16 multiple-flow tiles are truncated, T13)
+CA_DIR = "original/pan_india/drainage_layers/catchment_area_single_flow_maps_raster_catchment_area_singleflow"
 
 
 class Mosaic:
@@ -48,7 +49,7 @@ class Mosaic:
         self.crs, (self.rx, self.ry) = d0.crs, d0.res
         self.X0 = min(d.bounds.left for d in self.ds)
         self.Y0 = max(d.bounds.top for d in self.ds)
-        self.tiles = []
+        self.tiles, self.failed = [], 0
         for d in self.ds:
             assert d.crs == self.crs and np.allclose(d.res, d0.res), "tiles differ in CRS or resolution"
             c = round((d.bounds.left - self.X0) / self.rx)
@@ -66,7 +67,11 @@ class Mosaic:
             b0, b1 = max(c0, tc), min(c1, tc + w)
             if a0 >= a1 or b0 >= b1:
                 continue
-            v = d.read(1, window=Window(b0 - tc, a0 - tr, b1 - b0, a1 - a0)).astype("float64")
+            try:
+                v = d.read(1, window=Window(b0 - tc, a0 - tr, b1 - b0, a1 - a0)).astype("float64")
+            except rasterio.errors.RasterioIOError:  # a damaged block: leave it as missing, count it
+                self.failed += 1
+                continue
             if d.nodata is not None:
                 v[v == d.nodata] = np.nan
             out[a0 - r0:a1 - r0, b0 - c0:b1 - c0] = v
@@ -188,7 +193,7 @@ def main():
          f"  headwater ratio spread (10th-90th pct): {np.percentile(hw.outlet_value / (hw.area_ha / 100) / scale, [10, 90]).round(2).tolist()}",
          f"raster downstream: {o.raster_down.isin(inb).sum()} in basin, {(o.raster_down == 'outside basin').sum()} outside, "
          f"{(o.raster_down == 'pit').sum()} pits, {(o.raster_down == 'same MWS').sum()} same MWS, "
-         f"{o.outlet_value.isna().sum()} no raster data",
+         f"{o.outlet_value.isna().sum()} no raster data; damaged raster blocks skipped: {M.failed}",
          f"agreement with the connectivity layer where it has an in-basin downstream: "
          f"{np.nanmean(o.agree.astype(float)):.3f} of {o.agree.notna().sum()}",
          f"links: {(links.source == 'connectivity').sum()} connectivity, {(links.source == 'raster').sum()} raster, "
