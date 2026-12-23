@@ -516,7 +516,16 @@ def main():
     preds = []
     tehs = ob[ob.source != "jaldoot"].groupby("tehsil").size().sort_values(ascending=False)
     k_f = int(_os.environ.get("LOO_FOLDS", "0") or 0)
-    if k_f > 0:
+    # LOO_GROUP=district (2026-12-24, basin runs): leave out a whole district at a time. In a contiguous basin a
+    # tehsil left out still has its neighbours in the fit, which the scattered pilots did not; a district block is
+    # the fairer test of an unmonitored area (and needs fewer refits).
+    if _os.environ.get("LOO_GROUP", "tehsil") == "district":
+        fd = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str}, usecols=["district", "tehsil"])
+        dist = fd.drop_duplicates("tehsil").set_index("tehsil").district
+        by = pd.Series({t: dist.get(t, t) for t in tehs.index})
+        groups = [sorted(g.index) for _, g in by.groupby(by)]
+        print(f"spatial test: {len(groups)} districts left out in turn", flush=True)
+    elif k_f > 0:
         fold = {t: i % k_f for i, t in enumerate(tehs.index)}
         groups = [sorted(t for t in tehs.index if fold[t] == f) for f in range(k_f)]
     else:

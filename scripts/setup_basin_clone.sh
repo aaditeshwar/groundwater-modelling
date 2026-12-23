@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# One-time set-up of a basin clone of this repo, next to it (run by hand, from this repo's folder):
-#     bash scripts/setup_basin_clone.sh KRU            -> ../gw-kru
+# One-time set-up of a basin clone of this repo, inside it (run by hand, from this repo's folder):
+#     bash scripts/setup_basin_clone.sh KRU            -> ./gw-kru (ignored by this repo's git)
 # The clone has its own config/local, data/interim, data/processed and gw-var, so a basin run never touches the pilot
 # data here. It shares, by symbolic link, this repo's raw data that does not depend on the tehsil list, the Python
 # environments, the key files (linked, never read here) and handoff/ (so the NFS loop sees its jobs).
 set -euo pipefail
 NAME=${1:?usage: bash scripts/setup_basin_clone.sh <SUB-BASIN CODE, e.g. KRU>}
 MAIN=$(cd "$(dirname "$0")/.." && pwd)
-DEST="$(dirname "$MAIN")/gw-$(echo "$NAME" | tr 'A-Z' 'a-z')"
+DEST="$MAIN/gw-$(echo "$NAME" | tr 'A-Z' 'a-z')"
 [ -e "$DEST" ] && { echo "$DEST exists already"; exit 2; }
 git clone "$(git -C "$MAIN" remote get-url origin)" "$DEST"
 cp "$MAIN/.env" "$DEST/.env"
@@ -31,4 +31,4 @@ cp -a "$MAIN/data/processed/." "$DEST/data/processed/"
 # the basin's drainage graph, gauges, dams and baseflow (scripts 81-88)
 cp -a "$MAIN"/data/interim/basin_* "$DEST/data/interim/" 2>/dev/null || true
 echo "basin clone ready: $DEST"
-echo "add to ~/.claude/settings.json deny: \"Edit(~/core-stack/hydrological-toolkit/$(basename "$DEST")/scripts/**)\", \"Write(~/core-stack/hydrological-toolkit/$(basename "$DEST")/scripts/**)\""
+echo "add to ~/.claude/settings.json deny: \"Edit(~/core-stack/hydrological-toolkit/groundwater-modelling/$(basename "$DEST")/scripts/**)\", \"Write(~/core-stack/hydrological-toolkit/groundwater-modelling/$(basename "$DEST")/scripts/**)\""

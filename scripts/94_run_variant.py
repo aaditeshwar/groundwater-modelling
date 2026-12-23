@@ -26,7 +26,7 @@ DEFAULTS = dict(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", CLOSED="1", ROOT_
 
 def resolve(v, vd):
     if v.startswith("main:"):
-        main = Path(os.environ.get("MAIN_REPO", ROOT.parent / "groundwater-modelling"))
+        main = Path(os.environ.get("MAIN_REPO", ROOT.parent))  # a basin clone sits inside the main repo
         return str(main / "gw-var" / v[5:])
     if v.startswith("var:"):
         return str(vd / v[4:])
