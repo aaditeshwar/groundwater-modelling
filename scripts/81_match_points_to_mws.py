@@ -79,6 +79,13 @@ def main():
             if v in nodes and v != u:
                 n_up += (u not in succ[v])
                 succ[v].add(u)
+    lf = ROOT / "data" / "interim" / f"basin_{a.basin}_mws_links.csv"
+    if lf.exists():  # links mended from the catchment-area raster (script 83) where the connectivity layer stops
+        lk = pd.read_csv(lf, dtype=str).fillna("")
+        lk = lk[(lk.source == "raster") & (lk.downstream != "")]
+        for u, d in zip(lk.uid, lk.downstream):
+            succ[u].add(d)
+        print(f"added {len(lk)} raster links from {lf.name}", flush=True)
     multi = sum(len(x) > 1 for x in succ.values())
     print(f"graph: {n_down} downstream links, {n_up} more from upstream lists; {multi} MWS with more than one downstream", flush=True)
     # strongly connected components (iterative Tarjan), so loops are merged instead of dropped
