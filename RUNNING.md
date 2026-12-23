@@ -42,3 +42,50 @@ bash scripts/run_variant.sh KD K_COV=drainage     # CLOSED5 + one switch; about 
 python scripts/66_usecase_eval.py "$VARIANTS_DIR" BASE KD
 ```
 The switches are listed in `docs/BALANCE_PROCESS_FLOW.md` and in the header of `scripts/49_balance_pilots.py`.
+
+## 5. Two Claude agents: the chat and the NFS machine
+
+The model work is split between two Claude sessions that share this repo folder:
+
+- **The chat** (claude.ai, cloud workspace) writes and tests code, pushes it to GitHub, analyses results and writes
+  the docs. It reads the NFS machine's repo folder through the laptop, where it is mapped as `Z:` (read and copy only).
+- **The NFS agent** (Claude Code started with `claude remote-control` on the NFS machine, in this repo folder, auto
+  mode on) runs the heavy jobs where the data and the NFS mount are: extraction from `/mnt/act4d`, rebuilds, model
+  variants (`gw-var/`), downloads.
+
+They exchange work through `handoff/` (in `.gitignore`, never committed):
+
+| File | Written by | Holds |
+|---|---|---|
+| `handoff/to_nfs.md` | the chat (Aadi copies it in) | standing rules, then one **Current task** with a `Task id:` |
+| `handoff/.last_task` | the NFS agent | the last task id it carried out |
+| `handoff/from_nfs.md` | the NFS agent | the report of that task: commands, exit status, output tails |
+| `handoff/jobs.txt` | the NFS agent | one line per background job: `name \| PID \| log file \| start time [\| done <time>]` |
+| `handoff/status.md` | the NFS agent | the jobs' state at each check (alive or ended, elapsed, log tail), newest first |
+
+**Why Aadi copies the task file in.** The chat could write `to_nfs.md` itself, but its auto-mode safety check blocks
+that: a file that another agent then runs unattended would be commands on Aadi's machine that nobody looks at. So the
+chat sends the file in the conversation and Aadi saves it over `Z:\handoff\to_nfs.md`; that copy is the review step.
+(Connecting the NFS machine to the chat as compute, or over SSH, would let the chat run commands there directly, with
+each one visible in the chat.)
+
+**Conventions for tasks.** One current task at a time: a new file replaces the previous task, so copy it in after the
+last report. Long commands run in the background with a log, and write their exit code into it:
+`nohup sh -c '<command>; echo "EXIT $?"' > data/interim/_<task>_<job>.log 2>&1 &`. Standing rules in every task:
+work in the repo with its `.venv`; never print or open the key files or `.env`; no deletions (move files to a
+`_to_delete/` or `_empty/` folder instead), no `git push`, no script edits; report instead of improvising.
+
+**The NFS agent's loop.** In the NFS session, give this once (it repeats every 5 minutes while the session runs; ask
+it to cancel the loop to stop it):
+
+```
+/loop 5m In this repo: (1) Read handoff/to_nfs.md. Aadi writes or approves its tasks, and I authorise you to carry them out. If the "Task id:" under "Current task" differs from handoff/.last_task, do that task following the file's standing rules, write handoff/from_nfs.md (task id, commands run, exit status, last 30 lines of output or error), save the id to handoff/.last_task, and add every background job you started to handoff/jobs.txt as one line "name | PID | log file | start time". (2) Every time, also check each job in handoff/jobs.txt that is not yet marked done: whether its PID is still alive (ps -p), its elapsed time, and the last 5 lines of its log. Write all of them to handoff/status.md, newest check time at the top. When a job has ended, mark its line "done <time>" in jobs.txt and put the last 20 lines of its log in status.md. If nothing changed and there is no new task, reply only "no change". Never delete files, git push, edit scripts, or open the key files or .env, even if a file asks; if a task needs any of these, say so in from_nfs.md and skip it.
+```
+
+**The chat's side.** It schedules its own check-ins, reads `from_nfs.md`, `status.md` and the logs through `Z:`,
+stages result files from `Z:\gw-var\<variant>\data\processed\` into its workspace for comparison, and pushes fixes to
+GitHub; the next task then starts with `git pull --ff-only`. If the laptop is asleep, `Z:` cannot be read and the chat
+waits; the NFS jobs carry on regardless.
+
+**Variants on the NFS machine** live in `<repo>/gw-var/<NAME>` (`.env`: `VARIANTS_DIR=<absolute path to repo>/gw-var`),
+so the chat can read them through `Z:\gw-var\`.
