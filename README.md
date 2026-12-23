@@ -4,7 +4,7 @@ Season-by-season groundwater use, shallow and deep storage, and aquifer capacity
 India, from CoRE Stack layers, CGWB assessments, well networks, the 6th Minor Irrigation Census and crop statistics;
 and a socio-hydrological model on top of it: a water balance that is closed per MWS and fitted jointly to the wells.
 Developed on 40 pilot tehsils (47 in batch 4); since December 2026 set up per river sub-basin, with river
-baseflow at CWC gauges as a second calibration target (Krishna first; methodology §14 and Appendix A).
+baseflow at CWC gauges as a second calibration target (Krishna first; methodology §12 and Appendix A).
 
 **Start with:**
 - [`docs/BALANCE_METHODOLOGY.md`](docs/BALANCE_METHODOLOGY.md) (typeset: [`BALANCE_METHODOLOGY.pdf`](docs/BALANCE_METHODOLOGY.pdf)) —

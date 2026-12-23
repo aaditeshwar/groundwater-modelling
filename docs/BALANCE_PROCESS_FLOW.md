@@ -164,17 +164,16 @@ Four stores, the equations, every term classed known / bounded / unknown.
 
 1. ~~Harmonic targets~~: tested 2026-12-21 (H1, H2), not adopted (methodology §8). Anchoring to observed levels
    (resets, `69`) stays the way to use well levels for monitored MWS.
-2. Rebuild the MWS adjacency with a 25 m buffer (`09e` uses `touches`, which finds a median of 2 neighbours and 36% of
-   the perimeter), and let neighbours outside the pilot set exchange water at a head from their DEM elevation and the
-   regional depth (methodology §12). Needs the MWS polygons on the user's computer.
+2. ~~Adjacency with a 25 m buffer~~: rebuilt in batch 4 (methodology §3.3); at basin scale every neighbour is in the
+   model (§12).
 3. NAQUIM transmissivity ranges by aquifer as priors on T.
 4. Finer regions or within-region covariates where tehsils of one region differ (granite-gneiss, dry alluvium;
-   methodology §13); more tehsils where a region has 1-3.
+   methodology §6.2); more tehsils where a region has 1-3.
 5. CGWB command / non-command sub-units; recharge by source outside Punjab and Madhya Pradesh; in-storage resources.
 6. CGWA NOC register for locating large industrial users, from a browser in India.
 7. U2 and U3 year-to-year skill remains low; the dry-season fall follows the monsoon rise, not the rain.
 
-## H. Basin scale (from December 2026; methodology §14 and Appendix A)
+## H. Basin scale (from December 2026; methodology §12 and Appendix A)
 
 Run on the NFS machine (mount `/mnt/act4d/core_stack_data`), in this order; `<code>` is the basin (`04` Krishna).
 

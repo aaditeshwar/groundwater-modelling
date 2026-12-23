@@ -1,6 +1,6 @@
 # A closed seasonal water balance for rural micro-watersheds: methodology
 
-Version 4, 2026-12-23 (adds §14, basin scale and streamflow; Appendix A, the MWS drainage graph and
+Version 4, 2026-12-23 (adds §12, basin scale and streamflow; Appendix A, the MWS drainage graph and
 gauge matching; Appendix B, all datasets). Full description of the method, with notation, equations, estimation at each step and the
 reasons for each choice. How to run it: `BALANCE_PROCESS_FLOW.md`. Term tables, audits and run-by-run results:
 `WATER_BALANCE.md`. Equations are written in LaTeX (`$…$`, `$$…$$`); the figures are embedded from `docs/figures/`.
@@ -31,7 +31,7 @@ The method was arrived at in steps; each step and its measured gain is in §10 a
 **From pilot tehsils to river basins.** Up to batch 4 the model was fitted on scattered pilot tehsils, with wells as
 the only targets. From December 2026 it is set up one river sub-basin at a time, starting in the Krishna (upper
 Bhima), so that every MWS has all its neighbours, flow can be routed down a complete drainage graph, and measured
-river flow becomes a second calibration target beside the wells (§14, Appendix A).
+river flow becomes a second calibration target beside the wells (§12, Appendix A).
 
 ## 2. Units of analysis
 
@@ -153,10 +153,24 @@ Here $k$ (per season), $d_0$ (m), $\beta$, $c$, $T$, $a$, $s$, $e$, $\lambda$, $
 parameters (§6); $v_{rec}$ is the median dry-season recession rate of the telemetric wells in the aquifer type
 (m/month; 0.16–0.48) and $\gamma = 1$ or 2 (§6).
 
-**Which terms are constant and which are not.** No flow is a fitted constant. $D$, $L$ and $F$ are functions of the
-state (depths, heads), so they change every season and every year with the water table; what is fixed per region is
-only the coefficient that turns a head into a flow ($k, d_0, \beta$ for $D$; $c$ for $L$; $T$ for $F$). Within a region
-$k$ can also vary with a covariate (drainage density, or GloFAS's upper-zone time constant; `K_COV`, §7).
+**Which terms are constant and which are not.** No flow is a fitted constant. $D$, $L$ and $F$ are recomputed every
+season from the simulated depths and heads, so they vary across MWS, seasons and years; only the coefficients that
+turn a head into a flow are per region ($k, d_0, \beta$ for $D$; $c$ for $L$; $T$ for $F$). *Why $k$ does not vary
+within a region:* a covariate on $k$ (`K_COV`) was tested twice: drainage density, which had helped some tehsils
+while drainage was linear (Mohol 7.2 → 5.8 m, though Daund and Baramati got worse), and the upper-zone time constant
+of GloFAS v4 (§4.6). On the final drainage form neither changed anything (tehsil left out, all wells 5.09 m without,
+5.11 and 5.09 m with; median tehsil 3.56, 3.56, 3.58; the largest change in any tehsil 0.25 m, Challakere). Once
+recession depends on the state through $\beta$, a covariate has nothing left to explain. Both stay as switches.
+
+**Neighbours.** $F$ needs, for each MWS, its neighbours, the shared boundary lengths and the centroid distances. The
+first adjacency (`09e`, polygon `touches`) found a median of 2 neighbours per MWS (interquartile 1–3), whose shared
+boundaries made up a median 36% of the MWS perimeter: MWS polygons that overlap slightly or leave slivers do not
+"touch". Only pairs with both MWS in the pilot set could carry flow (74% of the pairs found). Estimating the boundary
+lengths from the neighbour count (a regular polygon with as many sides) matched on average (median ratio 0.90) but not
+pair by pair (log correlation 0.10), and needs the count, which is the incomplete part. So the adjacency was rebuilt in
+batch 4 with a 25 m tolerance (`intersects`), listing neighbours outside the pilot set as well. With the first
+adjacency lateral flow was small (median 3.5 mm a year, 90th percentile 36 mm; more than 10 mm in 30% of MWS). At
+basin scale every neighbour is in the model (§12).
 
 **Observation equation.** A well sits at a point; the balance gives the MWS mean. The well's seasonal change is
 modelled as the MWS change scaled by a well factor:
@@ -209,6 +223,34 @@ shares (weathered values, 1.5-3%), fixed. Alluvium: the principal aquifer cannot
 or gravel/aeolian (12-20%) alluvium, so Sy₁ is fitted per region within 4-20%, prior 10%. Because the wells see only
 A_w / Sy₁, the fitted value is an effective one.
 
+### 4.6 Priors for the subsurface coefficients
+
+*Transmissivity.* CoRE's aquifer layer gives no conductivity, but the hydrogeology chapters of the CGWB state reports
+give transmissivity ranges from exploratory drilling (e.g. Rajasthan hard rock 3–30, Telangana granite-gneiss mostly
+5–80, Karnataka basalt 1–369, Chhattisgarh granite 1–55, Jharkhand schist 0.9–186, Bihar alluvium 1,127–3,820
+m²/day). These set the priors of $T$ per aquifer type (`T_PRIORS=pdf`: alluvium 500, basalt 30, granite-gneiss 20,
+schist 15, sedimentary 50 m²/day). Alone they changed the error little (5.09 → 5.08 m, run TP) but they keep $T$ in a
+physical range, so they are part of the default (CLOSED5). The wells still do not identify $T$: alluvium $T$ stays near
+its lower bound (≈11 m²/day) against reported hundreds to thousands, and fitted values move between 1 and 120 m²/day
+from run to run (batch 4, §10). Heads are MWS mean DEM elevation minus depth, so differences between neighbouring
+alluvial MWS are small and the fit can make $T$ small at little cost. River baseflow, which sums drainage over whole
+catchments, is the second target meant to pin it down (§12).
+
+*GloFAS v4 (LISFLOOD) groundwater parameters: evaluated, not used.* Percolation (`GwPercValue`) and deep loss
+(`GwLoss`) sit at their upper bounds almost everywhere in our tehsils, and the lower-zone time constant and threshold
+take one set of values from Rajasthan to Jharkhand (one regionalised donor catchment); only the upper-zone time
+constant (UZTC) differs, in peninsular tehsils (Baramati, Daund, Challakere, Mulbagal, Balangir). As a covariate on
+$k$ it changed nothing (§3.3).
+
+### 4.7 Recharge from canals
+
+CGWB's "other" recharge (canals, tanks, structures, surface-irrigation return) is given per block; spread evenly, it
+ignores that canal seepage is concentrated in the command area. With `CANAL_RO=3` the block's other-source recharge
+is put 4× more into MWS crossed by a CoRE canal (relative weight 1 + 3). It changed U1 little (5.09 → 5.08 m, run CR)
+and lowered the deep-trend bias from +0.22 to +0.20 m/yr, so it is in the default (CLOSED5). A better split would use
+each assessment unit's command / non-command share, which CGWB tables give for Bihar 2025, Madhya Pradesh 2024–25 and
+Gujarat 2024–25 (IN-GRES); a model of that share from canal crossings and canal level is a next step (§11).
+
 ## 5. Irrigation pumping: three estimates
 
 1. **ET-based** (W^ET): calibrated ET of double- and triple-cropped pixels above that of nearby single-kharif pixels,
@@ -250,6 +292,35 @@ where $\tilde\tau_r$ is the median deep-store trend (m/yr) of region $r$ and $n_
 shrunk to the class intercept, ridge 2) until the error stops falling. *Why this and not a learned model:* the
 parameters keep a physical meaning and bounds, so the balance stays closed and interpretable; the priors keep
 regions with few wells near physical values.
+
+**How parameters are shared: regions.** Parameters are per region and partially pooled towards the aquifer class.
+Whether that is the right granularity was tested from the tehsil-left-out errors by region (CLOSED4,
+`closed4_region_loo.csv`):
+
+| Region | Tehsils | Wells | RMSE (m) | Skill vs zero change |
+|---|---|---|---|---|
+| granite-gneiss, P<750 | 6 | 156 | 6.92 | 0.15 |
+| granite-gneiss, P750–1000 | 7 | 59 | 6.88 | −0.02 |
+| granite-gneiss, P>1000 | 8 | 158 | 5.29 | 0.02 |
+| basalt, P750–1000 | 6 | 139 | 5.21 | 0.23 |
+| basalt, P>1000 | 5 | 58 | 3.29 | 0.30 |
+| alluvium, P<750 | 10 | 208 | 3.89 | 0.09 |
+| alluvium, P750–1000 | 6 | 64 | 2.87 | 0.16 |
+
+Skill does not rise with the number of tehsils or wells in a region (Spearman −0.33 for both, 15 regions): the
+regions with most data, granite-gneiss and dry alluvium, are among the worst. The limit is the spread between tehsils
+inside a region, not the amount of data. Hence:
+
+- *Not separate models per region:* they lose the pooling that keeps thin regions near physical values and do not
+  address the spread within a region.
+- *Not finer regions:* splitting 8 of the 15 regions at their median regolith thickness (23 regions, `REGIONS=finer`,
+  run FR) made the pooled error worse (5.09 → 5.15 m; deep wells 6.38 → 6.55 m), with dug wells and dry-season anomaly
+  r a little better (4.44 m; 0.14): halving the wells per region costs more than the split explains.
+- *More tehsils help only where a region has 1–3* (schist-quartzite, sedimentary). Batch 4 confirmed the other side:
+  seven new, well-predicted tehsils pulled their regions' shared parameters away from the old tehsils there (§10).
+- *What would help:* a covariate that explains why tehsils in one region differ (regolith thickness did this for the
+  well factor; Karera 13.0 → 6.3 m), tehsil-level random effects for the drainage terms, and a second kind of target
+  that constrains the regional coefficients directly (river baseflow, §12).
 
 ### 6.3 Validation
 ![The computation: inputs, the soil and surface step, the joint fit of the process model and well factor, validation and outputs.](figures/fig_flowchart.png)
@@ -299,10 +370,14 @@ modelled pumping, kharif rain ratio, paddy, canals, aquifer class, well depth, s
 | Industry from CGWB × built-up | residual-based | residual does not follow industry (coefficient +0.6, interval −0.6 to 2.7) |
 | ML only as correction | ML for terms | keeps the balance closed and interpretable |
 | Raw May/Nov readings as targets | harmonic level-and-amplitude targets | smoothing shrank the swing; U1 5.09 → 5.37 m (§8) |
-| One $k$ per region and season | $k$ × drainage density; $k$ × GloFAS UZTC | no change once recession is state-dependent (§12) |
-| Parameters per region, pooled | separate model per region | skill does not grow with data per region; spread is within regions (§13) |
-| 15 regions | 23 regions split by regolith thickness | worse (5.15 m); fewer wells per region (§13) |
+| One $k$ per region and season | $k$ × drainage density; $k$ × GloFAS UZTC | no change once recession is state-dependent (§3.3) |
+| Parameters per region, pooled | separate model per region | skill does not grow with data per region; spread is within regions (§6.2) |
+| 15 regions | 23 regions split by regolith thickness | worse (5.15 m); fewer wells per region (§6.2) |
 | One deep storage coefficient | elastic + drained (DUAL_S2) | best U1 (5.02 m), better closure; trend rank lower (§11); candidate default |
+| Transmissivity priors from CGWB state reports | flat priors | little change in error (5.08 m) but $T$ kept in a physical range (§4.6) |
+| Other recharge 4× in canal-crossed MWS | spread evenly over the block | deep-trend bias +0.22 → +0.20 m/yr, U1 unchanged (§4.7) |
+| Adjacency with 25 m tolerance | polygon `touches` | median 2 neighbours and 36% of perimeter found with `touches` (§3.3) |
+| GloFAS v4 parameters not used | as priors or covariates | at their bounds or one regional value across tehsils (§4.6) |
 
 ## 8. Harmonic description of well series
 
@@ -371,8 +446,8 @@ dry-season anomaly r; (f) U3 deep-trend bias (m/yr) / rank r.
 | *KU* | *CLOSED4 + GloFAS UZTC on k (not adopted)* | 5.09 / 3.58 | 4.46 | 4.02 | 64 | 0.09 | +0.23 / 0.30 |
 | *H1* | *CLOSED4 + harmonic targets (not adopted)* | 5.37 / 3.74 | 4.99 | 4.03 | 177 | 0.09 | +0.09 / 0.38 |
 | *DS* | *CLOSED4 + elastic and drained deep storage (§11)* | 5.02 / 3.56 | 4.45 | 4.03 | 64 | 0.12 | +0.23 / 0.21 |
-| *FR* | *CLOSED4 + regions split by regolith thickness (§13; not adopted)* | 5.15 / 3.59 | 4.44 | 4.04 | 65 | 0.14 | +0.31 / 0.34 |
-| *TP* | *CLOSED4 + transmissivity priors from CGWB reports (§12)* | 5.08 / 3.57 | 4.45 | 4.04 | 63 | 0.09 | +0.22 / 0.34 |
+| *FR* | *CLOSED4 + regions split by regolith thickness (§6.2; not adopted)* | 5.15 / 3.59 | 4.44 | 4.04 | 65 | 0.14 | +0.31 / 0.34 |
+| *TP* | *CLOSED4 + transmissivity priors from CGWB reports (§4.6)* | 5.08 / 3.57 | 4.45 | 4.04 | 63 | 0.09 | +0.22 / 0.34 |
 | *CR* | *CLOSED4 + other-source recharge weighted to canal MWS (×4)* | 5.08 / 3.58 | 4.46 | 4.02 | 64 | 0.09 | +0.20 / 0.36 |
 | CLOSED5 | CLOSED4 + DS + TP + CR (`DUAL_S2=1 T_PRIORS=pdf CANAL_RO=3`): new default | **5.01** / 3.63 | 4.43 | 4.03 | 65 | 0.11 | **+0.17** / 0.27 |
 | *JD* | *CLOSED5 + Jaldoot May–Oct 2024 changes as extra targets, weight 0.25 (`JALDOOT=0.25`; not adopted)* | 5.04 / 3.62 | 4.41 | 4.06 | 64 | 0.11 | +0.09 / 0.27 |
@@ -401,7 +476,7 @@ alluvium region (alluvium, P > 1000 mm: threshold depth d0 12.98 -> 2.81 m, Sy1 
 Jaldoot is therefore kept as a switch and as an independent check, not as a calibration target.
 
 Temporal test (fit 2017-21, test 2022-24), all wells: 4.78 m (CLOSED3) → 4.62 m (CLOSED4); KD and KU 4.62, H1 5.28.
-The rows in italics are single changes tested on CLOSED4 and not adopted (§8, §12). The harmonic targets do remove
+The rows in italics are single changes tested on CLOSED4 and not adopted (§3.3, §4.6, §6.2, §8). The harmonic targets do remove
 most of the deep-trend bias, but only because the fit learns smaller swings everywhere, which costs U1 and the
 closure.
 
@@ -532,96 +607,18 @@ swings; (iii) granite-gneiss 750–1000 mm needs its own look (7 tehsils with ne
 - Year-to-year skill (U2, U3) is low; the dry-season fall follows the preceding monsoon rise (−0.43), not that year's
   rain (0.06).
 - Transmissivity and the drainage coefficients are poorly identified by wells alone (§10, batch 4); river baseflow
-  at gauges, which sums drainage over whole catchments, is the second target meant to constrain them (§14).
+  at gauges, which sums drainage over whole catchments, is the second target meant to constrain them (§12).
 - CGWB data not yet used: command / non-command sub-units; recharge by source outside Punjab and Madhya Pradesh;
   in-storage resources (IN-GRES, NAQUIM).
 
-## 12. Drainage, leakage and lateral flow: what varies and where the parameters come from
+## 12. Basin scale and calibration to streamflow
 
-**State-dependent, not constant.** $D$, $L$ and $F$ are recomputed every season from the simulated depths (§3.3), so
-they vary across MWS, seasons and years. Only their coefficients are per region: $k, d_0, \beta$ (drainage), $c$
-(leakage) and $T$ (transmissivity). Within a region, $k$ can vary further with a covariate (`K_COV`).
-
-**GloFAS v4 (LISFLOOD) parameters.** Evaluated as priors or covariates for these coefficients (2026-12-19) and not
-adopted: percolation (`GwPercValue`) and deep loss (`GwLoss`) sit at their upper bounds almost everywhere, and the
-lower-zone time constant and threshold take one set of values from Rajasthan to Jharkhand (one regionalised donor
-catchment). Only the upper-zone time constant (UZTC) differs, in peninsular tehsils (Baramati, Daund, Challakere,
-Mulbagal, Balangir). The covariate on $k$ that did help some areas earlier was drainage density (Mohol 7.2 → 5.8 m;
-it hurt Daund and Baramati). Both were re-tested on the CLOSED4 setup (`K_COV=drainage`, `K_COV=uztc`; §10, KD and
-KU): neither changed anything. Tehsil left out, all wells 5.09 m (CLOSED4) against 5.11 (drainage density) and
-5.09 (UZTC); median tehsil 3.56, 3.56, 3.58; the largest change in any tehsil was 0.25 m (Challakere, 10.8 → 10.6 m); Mohol 4.63, 4.73, 4.65.
-Once recession was made state-dependent ($\beta$, §7), the covariate on $k$ had nothing left to explain. Both stay
-available as switches; neither is the default.
-
-**Lateral flow $F$.** $F$ is already Darcy flow driven by the modelled head difference between neighbouring MWS, with
-$H = z_{DEM} - d_1$ and conductance $\sqrt{T_iT_j}\,\ell_{ij}/\delta_{ij}$. $T$ is fitted per region (CLOSED4: 1–98
-m²/day; alluvium 11, basalt 1–62, granite-gneiss 9–98). CoRE's aquifer layer gives no conductivity, but
-the hydrogeology chapters of the CGWB state reports give transmissivity ranges from exploratory drilling (e.g.
-Rajasthan hard rock 3–30, Telangana granite-gneiss mostly 5–80, Karnataka basalt 1–369, Chhattisgarh granite 1–55,
-Jharkhand schist 0.9–186, Bihar alluvium 1,127–3,820 m²/day). As priors (`T_PRIORS=pdf`, run TP: alluvium 500,
-basalt 30, granite-gneiss 20, schist 15, sedimentary 50 m²/day) they change little (5.08 m); alluvium T stays at its
-lower bound (≈11 m²/day) against reports of hundreds to thousands, so the wells resist lateral flow between alluvial
-MWS as the heads are now set (MWS mean DEM elevation minus depth); the adjacency rebuild below should be tested first.
-Lateral flow is small at present (median 3.5 mm a year, 90th percentile 36 mm; more than 10 mm in 30% of MWS), for two
-reasons found in this review:
-
-1. *Incomplete neighbours.* The adjacency (`09e`, polygon `touches`) finds a median of 2 neighbours per MWS
-   (interquartile 1–3), and their shared boundaries add up to a median 36% of the MWS perimeter. MWS polygons that
-   overlap slightly or leave slivers are not counted as touching. In a tiling of watersheds, an MWS that is not on the edge of the map should border most of its perimeter on other MWS.
-2. *Only pairs inside the pilot set carry flow* (74% of the pairs found).
-
-*Estimating boundary lengths from the neighbour count* (a regular polygon with as many sides as neighbours): on the
-pairs we do have, the polygon edge matches the shared length on average (median ratio 0.90) but not pair by pair
-(log correlation 0.10), and it needs the neighbour count, which is the incomplete part. Better: rebuild the adjacency
-with a 25 m buffer (`intersects`), and where a neighbour lies outside the pilot set give it a head from its own DEM
-elevation and the regional depth. Both need the MWS polygons, which are on the user's computer.
-
-## 13. More tehsils per region, and separate models per region
-
-The fit is already per region in its parameters (15 regions, partially pooled towards the class). Whether more
-tehsils would help can be read from the CLOSED4 leave-one-tehsil-out errors by region (`closed4_region_loo.csv`):
-
-| Region | Tehsils | Wells | RMSE (m) | Skill vs zero change |
-|---|---|---|---|---|
-| granite-gneiss, P<750 | 6 | 156 | 6.92 | 0.15 |
-| granite-gneiss, P750–1000 | 7 | 59 | 6.88 | −0.02 |
-| granite-gneiss, P>1000 | 8 | 158 | 5.29 | 0.02 |
-| basalt, P750–1000 | 6 | 139 | 5.21 | 0.23 |
-| basalt, P>1000 | 5 | 58 | 3.29 | 0.30 |
-| alluvium, P<750 | 10 | 208 | 3.89 | 0.09 |
-| alluvium, P750–1000 | 6 | 64 | 2.87 | 0.16 |
-
-Skill does not rise with the number of tehsils or wells in a region (Spearman −0.33 for both, 15 regions): the
-regions with most data, granite-gneiss and dry alluvium, are among the worst. The limit is the spread between
-tehsils inside a region, not the amount of data. A left-out tehsil inherits its region's parameters, and in
-granite-gneiss neighbouring tehsils behave differently. So:
-
-- **Separate models per region** would lose the pooling that keeps thin regions near physical values, and would not
-  address the spread within a region.
-- **More tehsils** help most where a region has 1–3 tehsils (schist-quartzite, sedimentary), and help everywhere if
-  they bring a covariate that explains why tehsils in one region differ (regolith thickness did this for the well
-  factor; Karera 13.0 → 6.3 m). Candidates: drainage density and slope for $k$; NAQUIM weathered-zone thickness for
-  $S_{y1}$; canal command for seepage.
-- **Finer regions** (aquifer type × rainfall band × a third split, e.g. weathered-zone thickness) are the middle way.
-  Tested on the present 40 tehsils (`72_finer_regions.py`, `REGIONS=finer`, run FR): 8 of 15 regions split at their
-  median Pelletier thickness, 23 regions in all. Worse: 5.09 → 5.15 m (deep wells 6.38 → 6.55 m); dug wells and
-  dry-season anomaly r a little better (4.44 m; 0.14). Halving the wells per region costs more than the split explains.
-- **Command / non-command share** (to do when the NFS mount is back): a model of the command fraction of each
-  assessment unit from CoRE canal crossings (and canal level from names; length needs the canal geometry), trained on
-  the unit tables for Bihar 2025, Madhya Pradesh 2024–25 (state reports) and Gujarat 2024–25 (IN-GRES, archived,
-  240 units with command area). Meanwhile a direct test, putting the block's other-source recharge 4× more into MWS
-  crossed by a canal (`CANAL_RO=3`, run CR), changed U1 little (5.08 m) and lowered the deep-trend bias to +0.20.
-
-Adding tehsils needs CoRE fetches on the user's computer with their key (scripts `08`–`09`).
-
-## 14. Basin scale and calibration to streamflow
-
-### 14.1 Why the change
+### 12.1 Why the change
 
 Batch 4 (§10) showed the limits of fitting scattered tehsils to wells alone. Adding seven well-predicted tehsils made
 the old tehsils in their regions worse, because the regions' shared drainage and transmissivity parameters moved
 (basalt < 750 mm: drainage coefficient 0.45 → 0.06); transmissivity moved between 1 and 120 m²/day from run to run;
-and lateral flow stayed small partly because neighbours outside the pilot set carried no flow (§12). Three things
+and lateral flow stayed small partly because neighbours outside the pilot set carried no flow (§3.3). Three things
 follow from working on a whole river basin instead:
 
 1. **Complete neighbours and closed boundaries.** Every MWS has all its neighbours in the model; flow leaves only
@@ -635,7 +632,7 @@ follow from working on a whole river basin instead:
 
 The well fit and its checkpoint (batch 4, commit `a0aea9f`) are kept; the basin set-up reuses every term of §3–§5.
 
-### 14.2 Set-up
+### 12.2 Set-up
 
 **Unit.** One sub-basin of the CoRE basin table at a time. The Krishna (basin `04`, 21,007 MWS, 259,112 km²) has seven
 sub-basins; upper Bhima (`BHU`, 3,697 MWS, holding five pilot tehsils) comes first.
@@ -667,7 +664,7 @@ known.
 its outlet (Appendix A). The CoRE connectivity layer could not be used: its chains stop at 658 MWS inside the
 Krishna, and the largest area accumulated along it is 3,900 km².
 
-### 14.3 The streamflow term
+### 12.3 The streamflow term
 
 For a gauge $g$ with upstream MWS set $\mathcal{U}(g)$ (from the graph), the modelled baseflow in season $s$ of year
 $y$ is the drainage of all upstream MWS, as a depth over the gauge's catchment area $A_g$:
@@ -676,7 +673,7 @@ $$\hat B_{g,y,s} = \frac{1}{A_g}\sum_{i\in\mathcal{U}(g)} a_i\,\big(D_{1,i,y,s} 
 
 with $a_i$ the MWS area and $\hat E_{g,y,s}$ the abstraction from the channel upstream (lift irrigation and town
 supply from the MI Census and CGWB tables; zero in the first version). At a seasonal step travel time is negligible.
-The observed baseflow $B_{g,y,s}$ comes from separating the gauge's daily discharge (§14.4). The joint fit (§6.2) gets
+The observed baseflow $B_{g,y,s}$ comes from separating the gauge's daily discharge (§12.4). The joint fit (§6.2) gets
 one more block of residuals,
 
 $$r^{Q}_{g,y,s} = w_Q\,\big(\log(\hat B_{g,y,s}+\epsilon) - \log(B_{g,y,s}+\epsilon)\big),$$
@@ -687,7 +684,7 @@ weight in total. Only gauges with less than 30% of their catchment above dams, a
 80% daily coverage, enter the fit; at regulated gauges dry-season flow is mostly reservoir release. The other gauges
 serve as checks on the flood season and on the annual water balance.
 
-### 14.4 Streamflow and dam data, first results (Krishna)
+### 12.4 Streamflow and dam data, first results (Krishna)
 
 **Gauges.** India-WRIS serves Central Water Commission (CWC) daily discharge for 59 Krishna gauges, 2015–2024
 (199,804 rows; 59 gauges, 525 gauge-years, 408 with at least 80% daily coverage; `77`). Each gauge is placed on the
@@ -730,7 +727,7 @@ at undammed gauges (Mahishi 0.97, Kalmane 0.82 for mean flow). Chuphal & Mishra'
 its record is set aside until checked. Nandre (Yerala) matches no MWS: the raster gives 3,024 km² at the gauge, the
 Yerala's area just above its mouth, while the lowest Yerala MWS has its outlet on the Krishna.
 
-### 14.5 Next steps
+### 12.5 Next steps
 
 1. Build the upper-Bhima (BHU) model: extract its layers from the mount, run the balance on all 3,697 MWS, route $D$
    down the graph, and add the baseflow block to the joint fit; compare leave-one-tehsil-out well errors with B4.
@@ -847,7 +844,7 @@ Every dataset used by the model, with its source, coverage and use. Paths are re
 | Groundwater resource assessments | CGWB GWRA 2017, 2020, 2022–2025 (national and state reports) and CoRE soge vector | per assessment unit | irrigation and industrial extraction, recharge checks, T ranges | raw/cgwb; mount base_layers/SOGE |
 | Specific-yield norms | GEC-2015 (in the state reports) | by aquifer | Sy (§4.5) | config |
 | Soil and regolith thickness | Pelletier et al. (ORNL DAAC 1304) | 1 km | well covariate, finer regions | raw/external/… |
-| GloFAS v4 groundwater parameters | JRC (LISFLOOD) | 0.05° | tested as priors, not adopted (§12) | raw/external/… |
+| GloFAS v4 groundwater parameters | JRC (LISFLOOD) | 0.05° | tested as priors, not adopted (§4.6) | raw/external/… |
 | Dug-well levels | CGWB network (GEE asset) | 19,006 wells, 1994–2023, 4 a year | calibration and validation targets | raw/wells |
 | Atal Bhujal wells | Atal Bhujal Yojana (GEE asset) | 5,490 points, 7 states, 2015–2022 | targets | raw/wells |
 | India-WRIS wells | India-WRIS | 56,780 stations | targets (telemetric and manual) | raw/wells/… |
@@ -860,9 +857,9 @@ Every dataset used by the model, with its source, coverage and use. Paths are re
 | 6th Minor Irrigation Census | Ministry of Jal Shakti (2017-18): scheme files and village schedules | every scheme and village | irrigation sources, pump energy, MI-based pumping | raw/mi6 |
 | Population | Census 2011 by village (through CoRE) | village | domestic demand (§4.4) | raw/core_stack/… |
 | Livestock | Livestock Census (through CoRE) | village / MWS | animal demand (§4.4) | API livestock |
-| Canals | CoRE canal layer | pan-India lines | canal seepage, command (§13) | mount base_layers/canal |
+| Canals | CoRE canal layer | pan-India lines | canal seepage, command (§4.7) | mount base_layers/canal |
 
-**Streamflow and dams (basin scale, §14)**
+**Streamflow and dams (basin scale, §12)**
 
 | Dataset | Source | Coverage, resolution | Used for | Where |
 |---|---|---|---|---|
