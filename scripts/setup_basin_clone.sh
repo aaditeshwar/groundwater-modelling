@@ -10,7 +10,12 @@ MAIN=$(cd "$(dirname "$0")/.." && pwd)
 DEST="$MAIN/gw-$(echo "$NAME" | tr 'A-Z' 'a-z')"
 [ -e "$DEST" ] && { echo "$DEST exists already"; exit 2; }
 git clone "$(git -C "$MAIN" remote get-url origin)" "$DEST"
-cp "$MAIN/.env" "$DEST/.env"
+# settings.py keeps the first value of a key, so drop the keys the clone sets itself; a relative SEFT_DIR gains one ../
+grep -vE '^(PILOTS_FILE|SUBBASIN_UIDS|VARIANTS_DIR|SEFT_DIR)=' "$MAIN/.env" > "$DEST/.env" || true
+SEFT=$(grep -E '^SEFT_DIR=' "$MAIN/.env" | tail -1 | cut -d= -f2- || true)
+if [ -n "$SEFT" ]; then
+  case "$SEFT" in /*) echo "SEFT_DIR=$SEFT" >> "$DEST/.env" ;; *) echo "SEFT_DIR=../$SEFT" >> "$DEST/.env" ;; esac
+fi
 cat >> "$DEST/.env" <<EOF
 
 # basin clone $NAME (scripts/setup_basin_clone.sh)
