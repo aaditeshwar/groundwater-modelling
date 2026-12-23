@@ -1,0 +1,8 @@
+source,state,district,tehsil,n_mws,aqc,P,Pcv,soge,irr,irr_mode,w_cgwb,w_aby,w_wris,w_tele,why
+batch4,MAHARASHTRA,PUNE,Saswad-Purandhar,125,basalt,656,,,,,7,21,21,0,"basalt|P<750 (thin region, §13), 49 wells"
+batch4,MAHARASHTRA,AHAMADNAGAR,Sangammer,173,basalt,658,,,,,3,29,7,0,"basalt|P<750 (thin region, §13), 39 wells"
+batch4,MAHARASHTRA,NASHIK,Sinnar,147,basalt,649,,,,,9,18,9,0,"basalt|P<750 (thin region, §13), 36 wells"
+batch4,WEST BENGAL,PURBA BARDDHAMAN,Burdwan,302,alluvium,1237,,,,,7,0,32,0,"alluvium|P>1000 (thin region, §13), 39 wells"
+batch4,WEST BENGAL,BANKURA,Bishnupur,188,alluvium,1315,,,,,2,0,30,0,"alluvium|P>1000 (thin region, §13), 32 wells"
+batch4,WEST BENGAL,BIRBHUM,Rampurhat,176,alluvium,1120,,,,,0,0,26,0,"alluvium|P>1000 (thin region, §13), 26 wells"
+batch4,WEST BENGAL,PASCHIM MEDINIPUR,Kharagpur,268,alluvium,2178,,,,,4,0,21,0,"alluvium|P>1000 (thin region, §13), 25 wells"
