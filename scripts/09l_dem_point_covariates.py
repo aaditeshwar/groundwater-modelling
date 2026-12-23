@@ -144,6 +144,30 @@ def tile_name(lat, lon):
     return f"Copernicus_DSM_COG_10_{'N' if la >= 0 else 'S'}{abs(la):02d}_00_{'E' if lo >= 0 else 'W'}{abs(lo):03d}_00_DEM"
 
 
+def download_tile(requests, url, dest, deadline_s=600, tries=3):
+    """Stream one tile to dest via a .part file, with (connect, read) timeouts and an overall deadline per try:
+    a proxy that holds a connection open without sending data would otherwise block for ever."""
+    part = dest.with_suffix(".part")
+    for k in range(tries):
+        t0 = time.time()
+        try:
+            with requests.get(url, stream=True, timeout=(30, 60)) as r:
+                if r.status_code != 200:
+                    return r.status_code
+                with open(part, "wb") as fh:
+                    for chunk in r.iter_content(1 << 20):
+                        fh.write(chunk)
+                        if time.time() - t0 > deadline_s:
+                            raise TimeoutError(f"over {deadline_s} s")
+            part.replace(dest)
+            return 200
+        except (requests.RequestException, TimeoutError) as e:
+            print(f"  {dest.name}: try {k + 1} failed ({type(e).__name__}: {e})", flush=True)
+            time.sleep(10 * (k + 1))
+    part.unlink(missing_ok=True)
+    return "failed after retries"
+
+
 def fetch_tiles():
     """Download the GLO-30 tiles that the pilot and neighbour MWS (and a 0.1 degree margin) need; True if any new."""
     import requests
@@ -158,13 +182,12 @@ def fetch_tiles():
         f = DEM / f"{t}.tif"
         if f.exists():
             continue
-        r = requests.get(TILE_URL.format(t=t), timeout=300)
-        if r.status_code == 200:
-            f.write_bytes(r.content)
+        status = download_tile(requests, TILE_URL.format(t=t), f)
+        if status == 200:
             new += 1
             print("downloaded", t, flush=True)
         else:
-            print(f"{t}: HTTP {r.status_code} (sea or no tile)", flush=True)
+            print(f"{t}: {status if isinstance(status, str) else f'HTTP {status} (sea or no tile)'}", flush=True)
     print(f"{len(need)} tiles needed, {new} downloaded")
     return new > 0
 
