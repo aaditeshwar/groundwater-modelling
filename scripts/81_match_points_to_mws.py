@@ -180,15 +180,23 @@ def main():
         M = m83.Mosaic(sorted((Path(a.root) / m83.CA_DIR).glob("*.tif")))
         print(f"matching on raster drainage at MWS outlets ({of.name}); raster scale {scale:.4g} per km2", flush=True)
 
-        def sample(lon, lat, radius_m=300):
-            """Largest catchment area (km2) within radius_m of each point: the river cell beside a gauge or dam."""
-            out = []
+        def sample(lon, lat, radii=(300,), min_km2=0.0):
+            """Largest catchment area (km2) near each point: the river cell beside a gauge or dam. The search widens
+            through `radii` (m) while the value stays below min_km2 (a gauge placed off its river). Returns values and
+            the radius used."""
+            vals, used = [], []
             for x, y in zip(lon, lat):
                 r, c = M.rc(x, y)
-                k = max(1, int(round(radius_m / 30)))
-                arr, _ = M.read_rc(r - k, r + k + 1, c - k, c + k + 1)
-                out.append(np.nanmax(arr) / scale if np.isfinite(arr).any() else np.nan)
-            return np.array(out)
+                v, rad = np.nan, radii[0]
+                for rad in radii:
+                    k = max(1, int(round(rad / 30)))
+                    arr, _ = M.read_rc(r - k, r + k + 1, c - k, c + k + 1)
+                    v = np.nanmax(arr) / scale if np.isfinite(arr).any() else np.nan
+                    if np.isfinite(v) and v >= min_km2:
+                        break
+                vals.append(v)
+                used.append(rad)
+            return np.array(vals), np.array(used)
     import geopandas as gpd
 
     def match(pts, area_km2, label):
@@ -197,6 +205,9 @@ def main():
         for i, p in pts.iterrows():
             d = gb.distance(p.geometry)
             near = gb.assign(dist_km=d / 1000)[d <= a.radius_km * 1000]
+            if "graph_drainage_km2" in near:  # only MWS on the routing chain: an MWS that merely clips the river has
+                # the river's value at its outlet but little of the river's area upstream of it in the graph
+                near = near[near.graph_drainage_km2 >= 0.5 * near.drainage_km2]
             if near.empty:
                 rows.append({label: i, "uid": None, "flag": "no MWS within radius"})
                 continue
@@ -224,7 +235,7 @@ def main():
     inside = gpd.sjoin(gp, gb.to_crs("EPSG:4326")[["geometry"]], predicate="within", how="inner").index.unique()
     gp = gp.loc[inside]
     if sample is not None:
-        gp["raster_catch_km2"] = sample(gp.LONG_RIV.values, gp.LAT_RIV.values)
+        gp["raster_catch_km2"], _ = sample(gp.LONG_RIV.values, gp.LAT_RIV.values)
     md = match(gp, gp.CATCH_SKM.fillna(gp.get("raster_catch_km2", gp.CATCH_SKM)).to_dict(), "gdw_row")
     dams = gp[["GDW_ID", "DAM_NAME", "RIVER", "YEAR_DAM", "CAP_MCM", "CATCH_SKM", "LAT_RIV", "LONG_RIV"]
               + (["raster_catch_km2"] if "raster_catch_km2" in gp else [])].join(md)
@@ -239,7 +250,9 @@ def main():
     sp = gpd.GeoDataFrame(st, geometry=gpd.points_from_xy(st.longitude, st.latitude), crs="EPSG:4326")
     area_col = next((c for c in st.columns if "catch" in c.lower()), None)
     if sample is not None:
-        st["raster_catch_km2"] = sample(st.longitude.values, st.latitude.values)
+        # CWC gauges sit on rivers of 100 km2 or more: widen the search if the point is off its river
+        st["raster_catch_km2"], st["catch_search_m"] = sample(st.longitude.values, st.latitude.values,
+                                                              radii=(300, 1000, 2500), min_km2=100)
         area_col = area_col or "raster_catch_km2"
     mg = match(sp, (st[area_col] if area_col else pd.Series(np.nan, index=st.index)).to_dict(), "row")
     gauges = st.drop(columns="geometry", errors="ignore").join(mg)
@@ -275,7 +288,7 @@ def main():
     gauges.to_csv(I / f"basin_{a.basin}_gauges_mws.csv", index=False)
     print(f"gauges: {len(gauges)}; match flags {gauges.flag.value_counts().to_dict()}", flush=True)
     print(gauges[["stationCode", "stationName", "river", "uid", "dist_km", "drainage_km2"]
-                 + [c for c in ["raster_catch_km2", "ratio", "flag"] if c in gauges] + ["dams_upstream",
+                 + [c for c in ["raster_catch_km2", "catch_search_m", "ratio", "flag"] if c in gauges] + ["dams_upstream",
                   "share_above_dams", "storage_upstream_mcm"]].sort_values("drainage_km2").to_string(index=False))
 
 
