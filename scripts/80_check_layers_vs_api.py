@@ -58,9 +58,9 @@ def api(st, di, te, data, key):
     while True:
         body, err = f07.get("get_tehsil_data", {"state": st, "district": di, "tehsil": te, "data": data,
                                                 "compact": "true", "limit": 500, "offset": off}, key)
-        if err:
+        if err:  # e.g. HTTP 404 when the dataset is missing for this tehsil
             say(f"  API {data} {te}: {err}")
-            return []
+            return {"rows": [], "time": None}
         dd = body["data"]
         rows += dd["tehsil_data"].get(data, [])
         pg = dd.get("pagination", {})
