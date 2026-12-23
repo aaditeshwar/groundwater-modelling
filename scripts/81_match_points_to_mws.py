@@ -49,7 +49,7 @@ def main():
     b = pd.read_sql("select mws_uid as uid, sbcode, area_in_ha from tehsil_subbasin_mws where bacode = ?", con, params=(a.basin,))
     con.close()
     b["uid"] = b.uid.astype(str)
-    b = b.groupby(["uid", "sbcode"], as_index=False).area_in_ha.sum()  # an MWS split over tehsils: add its parts
+    b = b.groupby(["uid", "sbcode"], as_index=False).area_in_ha.max()  # rows repeat the whole MWS for every tehsil it touches
     sb = b.sort_values("area_in_ha").drop_duplicates("uid", keep="last").set_index("uid").sbcode
     uids = set(b.uid)
     print(f"basin {a.basin}: {len(uids)} MWS", flush=True)
@@ -163,6 +163,32 @@ def main():
     gb["uid"] = gb.uid.astype(str)
     gb = gb[gb.uid.isin(uids)].to_crs("EPSG:32643")
     gb = gb.merge(drain[["uid", "drainage_km2"]], on="uid")
+    # where script 83 has run, match on the catchment raster's drainage area at each MWS outlet (independent of
+    # any graph) and read each gauge's and dam's catchment straight off the raster
+    of = ROOT / "data" / "interim" / f"basin_{a.basin}_mws_outlets.csv"
+    sample = None
+    if of.exists():
+        import importlib.util
+        sp_ = importlib.util.spec_from_file_location("m83", ROOT / "scripts" / "83_raster_outlets.py")
+        m83 = importlib.util.module_from_spec(sp_)
+        sp_.loader.exec_module(m83)
+        ol = pd.read_csv(of, dtype={"uid": str})
+        rd = dict(zip(ol.uid, ol.raster_drainage_km2))
+        gb["graph_drainage_km2"] = gb.drainage_km2
+        gb["drainage_km2"] = gb.uid.map(rd).fillna(gb.drainage_km2)
+        scale = float(np.nanmedian(ol.outlet_value / ol.raster_drainage_km2))
+        M = m83.Mosaic(sorted((Path(a.root) / m83.CA_DIR).glob("*.tif")))
+        print(f"matching on raster drainage at MWS outlets ({of.name}); raster scale {scale:.4g} per km2", flush=True)
+
+        def sample(lon, lat, radius_m=300):
+            """Largest catchment area (km2) within radius_m of each point: the river cell beside a gauge or dam."""
+            out = []
+            for x, y in zip(lon, lat):
+                r, c = M.rc(x, y)
+                k = max(1, int(round(radius_m / 30)))
+                arr, _ = M.read_rc(r - k, r + k + 1, c - k, c + k + 1)
+                out.append(np.nanmax(arr) / scale if np.isfinite(arr).any() else np.nan)
+            return np.array(out)
     import geopandas as gpd
 
     def match(pts, area_km2, label):
@@ -197,8 +223,11 @@ def main():
     gp = gpd.GeoDataFrame(g, geometry=gpd.points_from_xy(g.LONG_RIV, g.LAT_RIV), crs="EPSG:4326")
     inside = gpd.sjoin(gp, gb.to_crs("EPSG:4326")[["geometry"]], predicate="within", how="inner").index.unique()
     gp = gp.loc[inside]
-    md = match(gp, gp.CATCH_SKM.to_dict(), "gdw_row")
-    dams = gp[["GDW_ID", "DAM_NAME", "RIVER", "YEAR_DAM", "CAP_MCM", "CATCH_SKM", "LAT_RIV", "LONG_RIV"]].join(md)
+    if sample is not None:
+        gp["raster_catch_km2"] = sample(gp.LONG_RIV.values, gp.LAT_RIV.values)
+    md = match(gp, gp.CATCH_SKM.fillna(gp.get("raster_catch_km2", gp.CATCH_SKM)).to_dict(), "gdw_row")
+    dams = gp[["GDW_ID", "DAM_NAME", "RIVER", "YEAR_DAM", "CAP_MCM", "CATCH_SKM", "LAT_RIV", "LONG_RIV"]
+              + (["raster_catch_km2"] if "raster_catch_km2" in gp else [])].join(md)
     dams.to_csv(I / f"basin_{a.basin}_dams_mws.csv", index=False)
     print(f"dams in the basin: {len(dams)} (capacity {dams.CAP_MCM.sum():.0f} MCM); match flags {dams.flag.value_counts().to_dict()}", flush=True)
 
@@ -209,6 +238,9 @@ def main():
     st = st[st.basin.astype(str).str.lower() == a.basin_name.lower()].reset_index(drop=True)
     sp = gpd.GeoDataFrame(st, geometry=gpd.points_from_xy(st.longitude, st.latitude), crs="EPSG:4326")
     area_col = next((c for c in st.columns if "catch" in c.lower()), None)
+    if sample is not None:
+        st["raster_catch_km2"] = sample(st.longitude.values, st.latitude.values)
+        area_col = area_col or "raster_catch_km2"
     mg = match(sp, (st[area_col] if area_col else pd.Series(np.nan, index=st.index)).to_dict(), "row")
     gauges = st.drop(columns="geometry", errors="ignore").join(mg)
     # upstream sets and regulation
@@ -242,7 +274,8 @@ def main():
     gauges[["dams_upstream", "share_above_dams", "storage_upstream_mcm", "largest_dams"]] = pd.DataFrame(reg, index=gauges.index)
     gauges.to_csv(I / f"basin_{a.basin}_gauges_mws.csv", index=False)
     print(f"gauges: {len(gauges)}; match flags {gauges.flag.value_counts().to_dict()}", flush=True)
-    print(gauges[["stationCode", "stationName", "river", "uid", "dist_km", "drainage_km2", "dams_upstream",
+    print(gauges[["stationCode", "stationName", "river", "uid", "dist_km", "drainage_km2"]
+                 + [c for c in ["raster_catch_km2", "ratio", "flag"] if c in gauges] + ["dams_upstream",
                   "share_above_dams", "storage_upstream_mcm"]].sort_values("drainage_km2").to_string(index=False))
 
 

@@ -61,6 +61,18 @@ class Mosaic:
         c1 = math.ceil((xmax - self.X0) / self.rx) + pad
         r0 = math.floor((self.Y0 - ymax) / self.ry) - pad
         r1 = math.ceil((self.Y0 - ymin) / self.ry) + pad
+        return self.read_rc(r0, r1, c0, c1)
+
+    def rc(self, x, y):
+        """Global row, column of the cell holding (x, y)."""
+        return math.floor((self.Y0 - y) / self.ry), math.floor((x - self.X0) / self.rx)
+
+    def xy(self, r, c):
+        """Centre of global cell (r, c)."""
+        return self.X0 + (c + 0.5) * self.rx, self.Y0 - (r + 0.5) * self.ry
+
+    def read_rc(self, r0, r1, c0, c1):
+        """Global rows r0..r1-1, columns c0..c1-1 as one array (NaN where no tile or a damaged block)."""
         out = np.full((r1 - r0, c1 - c0), np.nan, dtype="float64")
         for d, tr, tc, h, w in self.tiles:
             a0, a1 = max(r0, tr), min(r1, tr + h)
