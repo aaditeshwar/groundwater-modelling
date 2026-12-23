@@ -11,7 +11,11 @@ This keeps the reanalysis for outlets inside a lat/lon box (default: India) for 
 
     python scripts/78_fetch_grrr_india.py --inspect          # print the datasets' structure only
     python scripts/78_fetch_grrr_india.py [--start 2015-01-01] [--end 2026-10-18] [--bbox 68,6,98,37.5]
-Needs: pip install xarray zarr gcsfs pyarrow. Through a proxy, http(s)_proxy must be set (trust_env is turned on).
+Needs zarr >= 3 (the reanalysis is a zarr v3 store), so Python >= 3.11, e.g. in its own environment:
+    python3.11 -m venv .venv-grrr && .venv-grrr/bin/pip install -q "zarr>=3" xarray gcsfs pyarrow pandas numpy
+Through a proxy, http(s)_proxy must be set (trust_env is turned on).
+Layout (checked 2026-12-23): reanalysis streamflow float32 (gauge_id, time) = 970,005 x 16,728 days, chunks of
+128 gauges x the whole period, so fetching by gauge is cheap; outlets zarr (v2): gauge_id, latitude, longitude.
 Output: data/raw/streamflow/grrr/outlets_box.csv (gauge_id, lat, lon)
         data/raw/streamflow/grrr/reanalysis_<start>_<end>_part<k>.parquet (time, gauge_id, streamflow), 2,000 gauges each
 Re-running skips parts already written.

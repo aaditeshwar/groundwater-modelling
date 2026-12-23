@@ -50,7 +50,9 @@ def repaired_bundle(host="indiawris.gov.in"):
     from urllib.parse import urlsplit
     from cryptography import x509
     from cryptography.hazmat.primitives.serialization import Encoding
+    from cryptography.hazmat.primitives.serialization import pkcs7
     from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
+    trusted = {c.subject.rfc4514_string() for c in x509.load_pem_x509_certificates(Path(certifi.where()).read_bytes())}
     proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
     if proxy:  # CONNECT through the proxy, as requests does
         p = urlsplit(proxy if "://" in proxy else "http://" + proxy)
@@ -74,15 +76,27 @@ def repaired_bundle(host="indiawris.gov.in"):
         if not urls:
             break
         raw = requests.get(urls[0], timeout=60).content
-        try:
-            cert = x509.load_der_x509_certificate(raw)
-        except ValueError:
-            cert = x509.load_pem_x509_certificate(raw)
-        pems.append(cert.public_bytes(Encoding.PEM).decode())
-        if cert.issuer == cert.subject:
+        found = []
+        for load in (lambda b: [x509.load_der_x509_certificate(b)], lambda b: [x509.load_pem_x509_certificate(b)],
+                     pkcs7.load_der_pkcs7_certificates, pkcs7.load_pem_pkcs7_certificates):
+            try:
+                found = load(raw)
+                break
+            except ValueError:
+                continue
+        if not found:
+            raise RuntimeError(f"cannot read the certificate file at {urls[0]}")
+        # the address came from an unverified certificate: add only intermediates (never a self-signed root), so a
+        # chain still has to end at a root that certifi already trusts
+        inter = [c for c in found if c.issuer != c.subject]
+        if not inter:
+            break
+        pems += [c.public_bytes(Encoding.PEM).decode() for c in inter]
+        cert = next((c for c in inter if c.subject == cert.issuer), inter[0])
+        if cert.issuer.rfc4514_string() in trusted:
             break
     if not pems:
-        raise RuntimeError("server certificate names no issuer to fetch")
+        raise RuntimeError("server certificate names no intermediate to fetch")
     out = ROOT / "data" / "raw" / "streamflow" / "wris" / "ca_bundle.pem"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(Path(certifi.where()).read_text() + "\n" + "\n".join(pems))
