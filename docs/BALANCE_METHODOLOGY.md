@@ -371,6 +371,18 @@ dry-season anomaly r; (f) U3 deep-trend bias (m/yr) / rank r.
 | CLOSED5 | CLOSED4 + DS + TP + CR (`DUAL_S2=1 T_PRIORS=pdf CANAL_RO=3`): new default | **5.01** / 3.63 | 4.43 | 4.03 | 65 | 0.11 | **+0.17** / 0.27 |
 | *JD* | *CLOSED5 + Jaldoot May–Oct 2024 changes as extra targets, weight 0.25 (`JALDOOT=0.25`; not adopted)* | 5.04 / 3.62 | 4.41 | 4.06 | 64 | 0.11 | +0.09 / 0.27 |
 
+**Batch 4: seven more tehsils and the rebuilt inputs (B4, B4old).** Batch 4 added Burdwan, Bishnupur, Rampurhat and
+Kharagpur (alluvium, P > 1000 mm) and Sangamner, Sinnar and Saswad (basalt, P < 750 mm), and rebuilt every table,
+including an adjacency that counts neighbours within 25 m. B4 fits all 47 tehsils; B4old fits the old 40 on the same
+new inputs (`DROP_TEHSILS`). Leave-one-tehsil-out errors on the 40 common tehsils (all wells / median tehsil, m):
+CLOSED5 5.01 / 3.63, B4old 5.02 / 3.51, B4 5.08 / 3.69; the 7 new tehsils alone 3.87 in B4. So the new inputs
+change little overall (granite-gneiss 750-1000 mm shallow wells worse, 5.93 -> 6.78 m; schist < 750 mm better,
+5.50 -> 4.84 m), while the new tehsils, well predicted themselves, pull their regions' shared parameters away from
+the old tehsils there: wet alluvium shallow 2.28 -> 2.62 m, basalt < 750 mm shallow 3.80 -> 4.51 m (drainage
+coefficient 0.45 -> 0.06). Within a region the tehsils differ more than one parameter set allows, and transmissivity
+is not identified by the wells (fitted values move between 1 and 120 m2/day from run to run). Next: finer regions or
+tehsil-level random effects for the drainage terms, and a tighter transmissivity prior until streamflow constrains it.
+
 **Jaldoot (JD).** The Jaldoot portal (MoRD, from 2022) lists May and October depths of 2-3 dug wells per village.
 In the pilot districts, after the checks of `74_jaldoot_qa.py` (shared or missing coordinates, levels outside 0-60 m,
 wells that moved, May-Oct falls > 1 m or swings > 20 m), 57,858 of 109,801 May-Oct pairs (2024-26) are usable.
