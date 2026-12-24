@@ -20,8 +20,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr, theilslopes
-from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
-from sklearn.metrics import roc_auc_score
 
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 P, I = ROOT / "data" / "processed", ROOT / "data" / "interim"
@@ -82,6 +80,9 @@ def drivers():
 
 
 def main():
+    # imported here, so that other scripts (93) can reuse load_levels / per_well without scikit-learn
+    from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+    from sklearn.metrics import roc_auc_score
     lv = load_levels()
     rows = []
     for k, g in lv.groupby(["source", "station_id", "uid", "deep"]):
