@@ -13,8 +13,10 @@ Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid
              before=2017,2018,2019,2020 after=2021,2022,2023,2024 (years around the droughts)
   U4         industry=<sector in config/industry_draws.csv> | draw_m3_yr=<m3 a year> [days_K= days_R= days_Z=]
   U5         bores=<N> | bores=find [m3_day=25 days_R=60 days_Z=60 limit=0.1 dry_limit=0.05]
-  U6         crop=<from>:<to>:<ha> (crops: jowar, sugarcane, wheat, gram, cotton, groundnut, or mm=<irrigation>)
-             ponds=20 pond_m3=300 check_dams=2 dam_m3=5000 desilt_m3=0 fills=2 infil=0.5
+  U6         crop=<from>:<to>:<ha>[+<from>:<to>:<ha>...]  (seasonal irrigation per crop: config/crop_water.csv)
+             drip=<crop>:<ha>:<share saved>[+...]
+             ponds=<n> pond_m3=300 check_dams=<n> dam_m3=5000 desilt_m3=0 fills=2 infil=0.5 [works_at=<uid>]
+             (counts default to 0; works_at puts the works at another MWS, e.g. upstream)
   Switches of the run (e.g. K_RE=gauge) are passed as for 95_scenarios.py.
 Writes data/processed/query_<out>.csv (and _sources.csv for draws) and prints the answer in plain words.
 U1.1 (a village's water balance) is 57_village_balance.py.
@@ -119,6 +121,10 @@ def main():
         b = s95.simulate_seq(D, p, seq)
         s = s95.simulate_seq(D, p, seq, e1, e2, base=b, cap=cap)
         downstream(b, s, seq, label)
+        last = set(range(len(seq) - len(YEARS0), len(seq)))
+        own = s[(s.uid == u) & s.step.isin(last)]
+        print("stream flow coming into this MWS from upstream, change (m3, mean over the last cycle): " + ", ".join(
+            f"{se} {own[own.season == se].dqin.sum() / len(last) * D.area[i] * 10:,.0f}" for se in "KRZ"))
         d = s95.summary(b, s, [u], label)
         d["water_year"] = [YEARS0[seq[k]] for k in d.step]
         r1, r2 = s95.rings(D, i)
@@ -218,34 +224,50 @@ def main():
         print(f"(B) at most {dl:.0%} more existing wells dry: up to {int(b_ok.bores.max()) if len(b_ok) else 0} bores; "
               f"B rests on the model's absolute depths and is not yet reliable (§13.6)")
     elif UC == "U6":
-        e1 = np.zeros(3)
-        e2 = np.zeros(3)
+        cw = pd.read_csv(ROOT / "config" / "crop_water.csv").set_index("crop")[["K_mm", "R_mm", "Z_mm"]]
+        x1 = np.zeros((D.n, 3))
+        x2 = np.zeros((D.n, 3))
+        cap = None
         parts = []
-        if "crop" in ARGS:
-            a_, b_, ha = ARGS["crop"].split(":")
-            d_mm = (CROP_MM.get(b_, num("mm", 0)) - CROP_MM.get(a_, 0)) * float(ha) * 1e4 / 1000
-            sh = s95.DAYS / s95.DAYS.sum()
-            w1 = float(np.nan_to_num(D.W1[i].sum() / max(D.W[i].sum(), 1e-9), nan=0.5))
-            e1 += mm(d_mm) * sh * w1
-            e2 += mm(d_mm) * sh * (1 - w1)
+        w1 = float(np.nan_to_num(D.W1[i].sum() / max(D.W[i].sum(), 1e-9), nan=0.5))
+
+        def irrigation_mm(crop_):
+            if crop_ not in cw.index:
+                sys.exit(f"crop {crop_} not in config/crop_water.csv (add it there)")
+            return cw.loc[crop_].values.astype(float)
+        # crop changes: crop=from:to:ha, several joined by '+'; drawn in the seasons each crop is irrigated, from the
+        # stores in the MWS's current shares of pumping
+        for c_ in filter(None, ARGS.get("crop", "").split("+")):
+            a_, b_, ha = c_.split(":")
+            d_ = (irrigation_mm(b_) - irrigation_mm(a_)) * float(ha) * 1e4 / 1000  # m3 per season
+            x1[i] += mm(d_) * w1
+            x2[i] += mm(d_) * (1 - w1)
             parts.append(f"{ha} ha {a_} to {b_}")
+        # drip or sprinkler: drip=crop:ha:share saved, several joined by '+'
+        for c_ in filter(None, ARGS.get("drip", "").split("+")):
+            cr, ha, sh = c_.split(":")
+            d_ = -irrigation_mm(cr) * float(ha) * 1e4 / 1000 * float(sh)
+            x1[i] += mm(d_) * w1
+            x2[i] += mm(d_) * (1 - w1)
+            parts.append(f"drip on {ha} ha of {cr} saving {float(sh):.0%}")
         caught = (num("ponds", 0) * num("pond_m3", 300) + num("check_dams", 0) * num("dam_m3", 5000) +
                   num("desilt_m3", 0)) * num("fills", 2)
-        cap = None
         if caught:
-            # works catch monsoon runoff (at most the MWS's mean monsoon runoff); a share infiltrates to the shallow
-            # store, the rest evaporates; what they catch no longer flows downstream
-            c_mm = min(mm(caught), float(np.mean(D.q[i, :, 0])))
+            # works at works_at (default: the queried MWS) catch monsoon runoff, at most that MWS's mean monsoon
+            # runoff; a share infiltrates to its shallow store, the rest evaporates; what they catch no longer flows
+            # downstream (routed, so works upstream reach the queried MWS through its stream)
+            jw = D.ix[ARGS["works_at"]] if "works_at" in ARGS else i
+            a_w = D.area[jw] * 1e4
+            c_mm = min(caught / a_w * 1000, float(np.mean(D.q[jw, :, 0])))
             rech = c_mm * num("infil", 0.5)
-            e1[0] -= rech
+            x1[jw, 0] -= rech
             cap = np.zeros((D.n, 3))
-            cap[i, 0] = c_mm
-            parts.append(f"works catching {c_mm / 1000 * area_m2:,.0f} m3 of monsoon runoff a year, "
-                         f"{rech / 1000 * area_m2:,.0f} m3 of it recharging")
+            cap[jw, 0] = c_mm
+            where_ = "" if jw == i else f" at {D.uids[jw]}"
+            parts.append(f"works{where_} catching {c_mm / 1000 * a_w:,.0f} m3 of monsoon runoff a year, "
+                         f"{rech / 1000 * a_w:,.0f} m3 of it recharging")
         label = " + ".join(parts) or "no change"
-        x1 = np.zeros((D.n, 3)); x1[i] = e1
-        x2 = np.zeros((D.n, 3)); x2[i] = e2
-        t, _, _, _ = compare(x1, x2 if e2.any() else None, cyc, label, cap=cap)
+        t, _, s_, _ = compare(x1, x2 if x2.any() else None, cyc, label, cap=cap)
         print(f"{label}: change of the water level in May, m (negative = water higher):")
         print(t[["step", "water_year", "dtw1", "dtw2"]].round(2).to_string(index=False))
     else:

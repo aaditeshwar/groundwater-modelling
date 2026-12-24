@@ -1,0 +1,10 @@
+crop,K_mm,R_mm,Z_mm,note
+jowar,0,150,0,rabi jowar; illustrative irrigation over the cropped area (mm per season)
+wheat,0,350,50,rabi wheat
+gram,0,150,0,rabi gram (chickpea)
+sugarcane,300,500,700,annual cane; about 1500 mm a year
+cotton,200,300,0,kharif cotton with protective and late irrigation
+groundnut,0,50,300,summer groundnut
+paddy,500,0,0,kharif paddy (supplemental irrigation)
+vegetables,100,150,150,mixed vegetables
+fallow,0,0,0,no crop
