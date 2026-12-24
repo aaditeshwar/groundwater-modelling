@@ -947,6 +947,13 @@ classes, at each observation well (a swing factor per group) and as MWS shares (
 aquifer table per district with ranges only, plus per-well annexures; partly scrambled when extracted) is left for
 later. The fill timing within the monsoon waits for the fortnightly step and the daily-rainfall check.
 
+*Terrain classes checked (09t).* The CoRE terrain raster on the mount (`terrain_raster_fabdam_pan_india.tif`, 30 m,
+codes 1–11, undocumented in the file) reproduces the API's per-MWS terrain shares exactly (non-negative regression of
+each API share on the raster's class shares, R² = 1.00 for all four groups over the 4,515 KRU MWS), which gives the
+grouping: plain = code 5; slope = 6, 8; valley = 1, 2, 4, 9; ridge = 3, 7, 10, 11. Of KRU's 530 observation wells,
+462 (87%) sit on plains and only 18–26 in each of the other groups, too few to fit a separate swing factor per group
+with districts left out; a single plain/non-plain factor, and the MWS shares on $k$ and $d_0$, are tried first.
+
 **The seasonal swing (S1–S4).** The modelled swing is a third to a half of the wells' (Figure 9). Three levers were
 tested on E3g10c, each with districts left out:
 
