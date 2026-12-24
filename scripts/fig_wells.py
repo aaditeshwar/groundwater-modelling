@@ -129,7 +129,8 @@ dt["m"] = dt.uid.map(sl)
 tt_ = dt.groupby("tehsil").agg(o=("trend_pre", "median"), m=("m", "median"), n=("uid", "size")).dropna()
 tt_ = tt_[tt_.n >= 3]
 # net change over the record per well (sum of changes, only wells with every span 2017-24 present)
-full = sp.groupby("well").filter(lambda g: len(g) >= 12)
+NMIN = 12 if (sp.groupby("well").size() >= 12).sum() >= 30 else 6  # basin wells have shorter records
+full = sp.groupby("well").filter(lambda g: len(g) >= NMIN and g.span.nunique() == 2)
 net = full.groupby("well").agg(o=("ddtw", "sum"), p=("pred", "sum"), yrs=("year", "nunique"))
 net = net.assign(o=net.o / net.yrs, p=net.p / net.yrs)
 
@@ -156,12 +157,12 @@ def sc(ax, x, y, title, xl, yl, c="#2171b5"):
 
 
 k = w[(w.span == 0)]
-sc(ax2[0, 0], k.o.values, k.p.values, "Mean monsoon change per well", "measured (m)", "predicted, tehsil left out (m)")
+sc(ax2[0, 0], k.o.values, k.p.values, "Mean monsoon change per well", "measured (m)", "predicted, left out (m)")
 k = w[(w.span == 1)]
-sc(ax2[0, 1], k.o.values, k.p.values, "Mean dry-season change per well", "measured (m)", "predicted, tehsil left out (m)",
+sc(ax2[0, 1], k.o.values, k.p.values, "Mean dry-season change per well", "measured (m)", "predicted, left out (m)",
    c="#b2182b")
-sc(ax2[1, 0], net.o.values, net.p.values, "Net yearly change per well", "measured (m/yr)",
-   "predicted, tehsil left out (m/yr)", c="#4d7f3a")
+sc(ax2[1, 0], net.o.values, net.p.values, f"Net yearly change per well ({NMIN}+ changes)", "measured (m/yr)",
+   "predicted, left out (m/yr)", c="#4d7f3a")
 sc(ax2[1, 1], tt_.o.values, tt_.m.values, "Deep-store trend per tehsil", "deep wells, 2010-24 (m/yr)",
    "model, 2017-24 (m/yr)", c="#6a51a3")
 for a, l in zip(ax2.flat, "abcd"):
@@ -173,7 +174,7 @@ fig2.tight_layout()
 # Shows: Measured vs predicted summaries: (a) mean May-Nov change per well, (b) mean Nov-May change per well, (c) net yearly change per well, (d) deep-store trend per tehsil; 1:1 lines, r and RMSE in each panel.
 # Methods:
 # 1. Seasonal changes per well from the campaign wells (May, Nov), 2017-24; predictions from the joint fit with each well's tehsil left out.
-# 2. (a, b) means over each well's years (wells with 3+ changes in that span); (c) sum of changes / years, wells with 12+ changes.
+# 2. (a, b) means over each well's years (wells with 3+ changes in that span); (c) sum of changes / years, wells with 12+ changes (6+ where fewer than 30 wells have 12).
 # 3. (d) Theil-Sen pre-monsoon trends of deep wells 2010-24 (56), median per tehsil (3+ wells), against the slope of the model's May deep-store depth 2017-24.
 fig2.savefig(FIG / f"fig_scatter{SUFFIX}.png")
 FIG_SC = fig2
