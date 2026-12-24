@@ -359,6 +359,7 @@ def load():
     D.ix = {u: i for i, u in enumerate(uids)}
     D.area = info.area_ha.reindex(uids).values
     D.tehsil = info.tehsil.reindex(uids).values
+    D.state = info.state.reindex(uids).values if "state" in info else np.array([""] * len(uids), dtype=object)
     D.subtype = reg.subtype.reindex(uids).values
     D.region = reg.region.reindex(uids).values
     D.cls = np.where(D.subtype == "alluvium", "alluvium", "hard_rock")
@@ -624,6 +625,18 @@ def load():
     return D
 
 
+def _norm(v):
+    import re
+    return re.sub(r"[^a-z]", "", str(v).lower())
+
+
+def _mi6_key(state, tehsil, alias):
+    """(state, tehsil) of the model -> key of the MI6 tables; spelling and renamed-tehsil aliases from
+    config/mi6_tehsil_alias.csv (matching by state too: the same name exists in several states)"""
+    t = alias.get((_norm(state), _norm(tehsil)), tehsil)
+    return _norm(state) + "|" + _norm(t)
+
+
 def _tehsil_dry_tables():
     """{tehsil (lower case): {"dug": share dry on WL_GRID, "tube": ...}} from the MI6 village tables"""
     import glob
@@ -634,11 +647,14 @@ def _tehsil_dry_tables():
         kind = "dug" if typ == "DGW" else "tube" if typ in ("STW", "MTW", "DTW") else None
         if kind is None:
             continue
-        x = pd.read_csv(fpath, usecols=lambda c: c in ("block_tehsil", "block_tehsil_name", "n_in_use",
-                                                       "depth_median_m", "depth_p75_m"))
+        x = pd.read_csv(fpath, usecols=lambda c: c in ("state", "state_name", "block_tehsil", "block_tehsil_name",
+                                                       "n_in_use", "depth_median_m", "depth_p75_m"))
         tcol = "block_tehsil" if "block_tehsil" in x else "block_tehsil_name"
+        scol = "state" if "state" in x else "state_name"
         x = x[(x.depth_median_m > 0) & (x.n_in_use > 0)]
-        parts[kind].append(pd.DataFrame({"t": x[tcol].astype(str).str.lower().str.strip(), "med": x.depth_median_m,
+        st = x[scol].astype(str) if scol in x else pd.Series("", index=x.index)
+        parts[kind].append(pd.DataFrame({"t": [_norm(a) + "|" + _norm(b) for a, b in zip(st, x[tcol].astype(str))],
+                                         "med": x.depth_median_m,
                                          "p75": x.depth_p75_m, "w": x.n_in_use.astype(float)}))
     lg = np.log(np.maximum(WL_GRID, 1e-3))
     out = {}
@@ -656,12 +672,17 @@ def _tehsil_dry_tables():
 
 def setup_well_limit(D):
     tabs = _tehsil_dry_tables()
+    af = ROOT / "config" / "mi6_tehsil_alias.csv"
+    alias = {}
+    if af.exists():
+        a_ = pd.read_csv(af, dtype=str)
+        alias = {(_norm(r.state), _norm(r.tehsil)): r.mi6_block for r in a_.itertuples()}
     n, ng = D.n, len(WL_GRID)
     D.dry1, D.dry2 = np.zeros((n, ng)), np.zeros((n, ng))
     D.wl_has = np.zeros(n, dtype=bool)
     hr = D.cls == "hard_rock"
     for i in range(n):
-        tt = tabs.get(str(D.tehsil[i]).lower().strip())
+        tt = tabs.get(_mi6_key(D.state[i], D.tehsil[i], alias))
         if not tt:
             continue
         D.wl_has[i] = True
@@ -690,6 +711,9 @@ def setup_well_limit(D):
             A[fill, k] = med[fill]
     D.well_anchor[(D.well_anchor == "model") & np.isfinite(D.anch1).any(axis=1)] = "tehsil"
     D.anch2 = np.where(hr[:, None], D.anch2, D.anch1)
+    miss = pd.Series(D.tehsil[~D.wl_has]).value_counts()
+    if len(miss):
+        print("WELL_LIMIT: no MI6 well depths for tehsils (MWS): " + ", ".join(f"{t} ({c})" for t, c in miss.items()))
     print(f"WELL_LIMIT: MI6 well depths for {D.wl_has.sum()} of {n} MWS; November anchors: "
           f"{pd.Series(D.well_anchor).value_counts().to_dict()}", flush=True)
 
