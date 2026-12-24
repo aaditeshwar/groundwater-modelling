@@ -763,11 +763,15 @@ season (gauges); skill is against predicting no change.
 | E1 | refit on KRU wells, gauges scored only | 4.16 / 0.43 / 0.18 | **3.51** / **0.51** / **0.27** | 7.20 / 0.31 / −0.04 | **3.16** / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
 | E2 | + baseflow block, $w_Q = 1$ (`STREAMFLOW=1`) | **4.05** / **0.47** / **0.22** | 3.53 / 0.51 / 0.26 | **6.66** / **0.41** / **0.11** | 3.19 / 0.54 | 2.65 / +2.44 / 0.36 / −3.68 |
 | E2w3 | + $w_Q = 3$ | 4.24 / 0.40 / 0.15 | 3.67 / 0.45 / 0.20 | 7.03 / 0.40 / 0.01 | 3.32 / 0.46 | 1.01 / +0.25 / 0.17 / −0.21 |
-| E2w10 | + $w_Q = 10$: KRU default | 4.15 / 0.42 / 0.18 | 3.67 / 0.45 / 0.20 | 6.61 / 0.44 / 0.13 | 3.29 / 0.48 | **0.92** / **+0.06** / **0.45** / **0.03** |
-| *E1t* | *E1 with single tehsils left out* | running | | | | |
+| E2w10 | + $w_Q = 10$ | 4.15 / 0.42 / 0.18 | 3.67 / 0.45 / 0.20 | 6.61 / 0.44 / 0.13 | 3.29 / 0.48 | **0.92** / **+0.06** / **0.45** / **0.03** |
+| E1t | E1 with single tehsils left out | 4.30 / 0.38 / 0.12 | 3.49 / 0.53 / 0.28 | 7.93 / 0.17 / −0.26 | 3.16 / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
 | *E3g* | *E2 + $k$ per gauge catchment (`K_RE=gauge`)* | 4.29 / 0.39 / 0.12 | 3.59 / 0.48 / 0.24 | 7.54 / 0.26 / −0.14 | 3.19 / 0.54 | 2.18 / +1.84 / 0.22 / −2.58 |
 | *E3t* | *E2 + $k$ per tehsil (`K_RE=tehsil`)* | 4.27 / 0.38 / 0.13 | 3.61 / 0.48 / 0.23 | 7.40 / 0.28 / −0.10 | 3.25 / 0.51 | 2.71 / +2.53 / 0.26 / −3.91 |
-| E3g3 | *$k$ per gauge catchment, $w_Q = 3$* | **4.10** / **0.45** / **0.20** | 3.66 / 0.45 / 0.21 | **6.36** / **0.48** / **0.19** | 3.30 / 0.49 | 0.96 / +0.34 / 0.44 / −0.12 |
+| E3g3 | $k$ per gauge catchment, $w_Q = 3$ | 4.10 / 0.45 / 0.20 | 3.66 / 0.45 / 0.21 | 6.36 / 0.48 / 0.19 | 3.30 / 0.49 | 0.96 / +0.34 / 0.44 / −0.12 |
+| E3g10 | $k$ per gauge catchment, $w_Q = 10$: KRU default | **4.05** / **0.47** / **0.22** | 3.60 / 0.48 / 0.23 | 6.40 / 0.48 / 0.18 | 3.26 / 0.50 | **0.88** / +0.12 / **0.51** / **0.14** |
+| *E2w10s* | *E2w10 + SPILL* | 4.73 / 0.25 / −0.07 | 3.83 / 0.38 / 0.13 | 8.74 / 0.09 / −0.53 | 3.32 / 0.47 | 1.99 / +1.29 / −0.14 / −1.70 |
+| *E3g3s* | *E3g3 + SPILL* | 4.15 / 0.44 / 0.18 | 3.67 / 0.45 / 0.20 | 6.57 / 0.43 / 0.14 | 3.30 / 0.50 | 2.47 / +2.01 / −0.21 / −3.00 |
+| *E2w10sK* | *E2w10 + SPILL + monsoon in the gauge target (109 gauge-seasons)* | 4.32 / 0.35 / 0.11 | 3.69 / 0.43 / 0.19 | 7.34 / 0.22 / −0.08 | 3.29 / 0.48 | 1.74 / +0.54 / **0.72** / **0.49** |
 
 **What the runs show.**
 
@@ -793,7 +797,7 @@ season (gauges); skill is against predicting no change.
   (exponent $\beta$ 1.0–1.2 → 1.9–2.7): drainage stays small until the water table nears the stream threshold
   $d_0$ and then rises fast. No parameter sits at a bound, though $k$ in wet basalt (0.005) is close to zero. So the conflict at $w_Q = 3$ was a local compromise, not
   a contradiction between the targets; with the gauges given enough weight the fit moves to a different shape of
-  recession that both accept. E2w10 is the working default for KRU.
+  recession that both accept.
 
 - *Drainage by group (E3).* At $w_Q = 1$, letting $k$ vary by tehsil or by gauge catchment makes the left-out wells
   worse (4.27–4.29 m): with the wells dominating the fit, the group effects soak up well errors rather than real
@@ -802,6 +806,14 @@ season (gauges); skill is against predicting no change.
   nearly unbiased (+0.34, r 0.44). Its gauge multipliers are all small (×0.02 to ×0.07), which says again that the
   regional $k$ is too large everywhere rather than that catchments differ. The tehsil effects range from ×0.05
   (Ramdurg) to ×5.6 (Gokak).
+
+- *Gauge-catchment drainage at $w_Q = 10$ is the best so far (E3g10)*: the best left-out wells (4.05 m, r 0.47)
+  and the best dry-season baseflow (bias +0.12, r 0.51, KGE 0.14) in the same run. E3g10 is the working default for
+  KRU until the channel and spill corrections below are refitted.
+- *A single tehsil left out is not easier than a district (E1t).* Leaving out one tehsil gives 4.30 m against 4.16 m
+  for a district (E1); the deep-store wells are worse (7.93 against 7.20 m). So the neighbours in the fit do not leak
+  information into the left-out tehsil, and the district test is not harsher in practice; the tehsils of a district
+  differ more from each other than the district does from its region.
 
 **Where the model works.** Figure 7 compares the runs region by region and gauge by gauge; Figure 8 gives E2w10's
 error by region and store, Figures 9 and 10 its well series and summaries.
@@ -845,16 +857,27 @@ in the monsoon, and the simulation clipped the depth at zero, so the excess wate
 (at the U4–U6 example MWS, up to 160 mm in a season). This also flattens the monsoon rise at the wells. Two changes
 follow: water above the surface now leaves as rejected recharge and is counted as drainage (`SPILL=1`), and the
 monsoon season is added to the gauge target, so that the rejected recharge has to appear as monsoon baseflow.
-Runs E1s, E2w10s, E3g3s and E2w10sK (with the monsoon) are running.
 
-![KRU: observed daily discharge (grey) and baseflow (black) at the gauges inside the model, against the modelled drainage of all MWS upstream (steps, mean mm/day per season), E1 and E2w10. Log scale; values below 0.001 mm/day drawn at 0.001.](figures/fig_streamflow_kru.png){width=80%}
+With SPILL alone (E2w10s, E3g3s) the wells get worse and the dry-season baseflow is too high again (bias +1.3 to
++2.0): the spilled water now reaches the gauges in the dry season too. With the monsoon also in the target
+(E2w10sK) the modelled drainage follows the seasonal shape of the observed baseflow (Figure 11: about 1 mm/day in
+the monsoon, 0.01–0.1 mm/day in the dry season; r 0.72 and KGE 0.49 over all seasons), at a cost to the left-out
+wells (4.32 m). Why the stores fill in the first place turned out to be the *channel* term: 5% of all surface runoff
+arriving from upstream seeps into each MWS (§3.3). On the scattered pilots few MWS had much upstream; in a basin an
+MWS on a main river receives the runoff of thousands of km², and 5% of it is 100–300 mm a season over the MWS (at
+the example MWS of §13, 111 mm in one summer and 301 mm in the 2019 monsoon), even where the stream should be
+gaining from the aquifer. Real channel losses are limited by the wetted channel area and stop where the water table
+reaches the stream bed. `CHANNEL_CAP` holds seepage to at most 0.2 mm/day over the MWS and only where the water
+table is below the drainage threshold $d_0$; E3g10 with the cap, with cap and SPILL, and with cap, SPILL and the
+monsoon target are running (E3g10c, E3g10cs, E3g10csK).
+
+![KRU: observed daily discharge (grey) and baseflow (black) at the gauges inside the model, against the modelled drainage of all MWS upstream (steps, mean mm/day per season): E3g10 (dry seasons fitted) and E2w10sK (SPILL, all seasons fitted). Log scale; values below 0.001 mm/day drawn at 0.001.](figures/fig_streamflow_kru.png){width=80%}
 
 ### 12.6 Next steps
 
 1. Finish E1t (one tehsil left out, for comparison with §10).
-2. Drainage coefficient per gauge catchment or per tehsil around the regional value (`K_RE`, prior sd 0.5 on
-   $\log k$; E3g, E3t at $w_Q = 1$ and E3g3 at $w_Q = 3$ running), then at $w_Q = 10$. A tehsil left out has its
-   own effect reset before the refit, so its wells never inform it.
+2. Channel seepage capped to losing streams (`CHANNEL_CAP`), with SPILL and the monsoon in the gauge target, on
+   the E3g10 set-up (running); then E3t10 (per-tehsil drainage at $w_Q = 10$, running) for comparison.
 3. The seasonal swing: specific yield in basalt, the monsoon recharge prior and the well-factor shrinkage, tested
    against the swing by region (Figure 8b). Abstraction from rivers ($\hat E$, MI Census lift schemes), and
    dry-season pumping from MI and CGWB as targets in their own right.
@@ -874,7 +897,7 @@ method, the output for a community and a sample result, with an assessment of ho
 
 | | Question | Method | Output | Status (24 Dec 2026) |
 |---|---|---|---|---|
-| U1 | How deep is the water, in each store, where there is no well? | the fitted balance, carried to a well by its factor $A_w$ (§6.2); hybrid correction where wells exist (§6.6) | depth per MWS and season, with an interval (§6.4) | usable for the seasonal change (skill 0.2), not yet for the size of the swing |
+| U1 | How deep is the water, in each store, where there is no well? | the fitted balance, carried to a well by its factor $A_w$ (§6.2); hybrid correction where wells exist (§6.6) | depth per MWS and season, with an interval (§6.4) | usable for the seasonal change (skill 0.22 in KRU), not yet for the size of the swing |
 | U1.1 | Where does a village's water come from and go? | MWS terms per village by overlap; homes and animals per village (§9) | village sheet: rain, uses, sources, groundwater account | built on the pilot fit (40 tehsils); KRU after the SPILL refit |
 | U2 | How much rabi crop can the groundwater carry this year? | storage gained over the monsoon (November minus May) | storage gain per MWS, as crop area at a crop's water need | not better than kharif rain alone yet |
 | U3 | How bad will this dry season be, and how do droughts add up? | the dry season from the November state; replays of drought sequences | dry-season fall; depth after 1, 2, 3 drought years | weak year to year; sequences run |
@@ -891,7 +914,7 @@ parameter sets drawn from the fit (§6.4).
 
 *Results.* On the pilot tehsils, each left out in turn, the seasonal change is predicted with an RMSE of 5.01 m
 (CLOSED5, §10); the hybrid correction brings unmonitored wells to 4.03 m. In
-the upper Krishna with whole districts left out, 4.15 m (E2w10) to 4.10 m (E3g3), skill about 0.2 (§12.5, Figures
+the upper Krishna with whole districts left out, 4.05 m (E3g10), skill 0.22 (§12.5, Figures
 8–10). Basalt does best (wet basalt shallow wells: skill 0.18, r 0.59); granite-gneiss and schist groups with few wells
 have almost no skill.
 
