@@ -47,6 +47,18 @@ _UF = settings._path("SUBBASIN_UIDS", "")
 KEEP_UIDS = set(Path(_UF).read_text().split()) if _UF and Path(_UF).exists() else set()
 
 
+def tehsil_variants(te):
+    """the name as listed, then for names with brackets: with a space before the bracket, without brackets, the
+    part before the bracket"""
+    out = [te]
+    if "(" in te:
+        b = te.replace("(", " (").replace("  ", " ")
+        nb = re.sub(r"[()]", " ", te)
+        nb = re.sub(r"\s+", " ", nb).strip()
+        out += [b, nb, te.split("(")[0].strip()]
+    return list(dict.fromkeys(out))
+
+
 def get(route, params, key_file, tries=4):
     url = f"{BASE}/{route}/?{urlencode(params)}"
     assert urlsplit(url).hostname == HOST
@@ -206,8 +218,13 @@ def main():
                 f.write_bytes(REUSE[f.name].read_bytes())
                 done += 1
                 continue
-            body, err = get("get_mws_data", {"state": st, "district": di, "tehsil": te, "mws_id": m["uid"],
-                                             "fields": "et,runoff,precipitation"}, a.key_file)
+            body, err = None, None
+            for te_ in tehsil_variants(te):
+                # some tehsil names with brackets, e.g. Atmakur(S), answer 404 as listed: try the usual variants
+                body, err = get("get_mws_data", {"state": st, "district": di, "tehsil": te_, "mws_id": m["uid"],
+                                                 "fields": "et,runoff,precipitation"}, a.key_file)
+                if err != "HTTP 404":
+                    break
             if err or body.get("status") != "success":
                 fail += 1
                 lw.writerow([st, di, te, m["uid"], "get_mws_data", err or body.get("error_message")])
