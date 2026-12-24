@@ -153,9 +153,10 @@ def mi_well_depths(D, i):
         kind = "dug" if typ == "DGW" else "tube" if typ in ("STW", "MTW", "DTW") else None
         if kind is None:
             continue
-        x = pd.read_csv(fpath, usecols=lambda c: c in ("block_tehsil_name", "n_in_use", "depth_median_m",
+        x = pd.read_csv(fpath, usecols=lambda c: c in ("block_tehsil", "block_tehsil_name", "n_in_use", "depth_median_m",
                                                        "depth_p75_m"))
-        x = x[x.block_tehsil_name.astype(str).str.lower().str.strip() == teh]
+        tcol = "block_tehsil" if "block_tehsil" in x else "block_tehsil_name"
+        x = x[x[tcol].astype(str).str.lower().str.strip() == teh]
         x = x[(x.depth_median_m > 0) & (x.n_in_use > 0)]
         if len(x):
             out[kind].append(x)
