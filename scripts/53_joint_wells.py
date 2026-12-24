@@ -300,6 +300,9 @@ def setup_streamflow(D):
     g = pd.read_csv(fg, dtype={"uid": str})
     g = g[(g.share_above_dams <= GAUGE_MAX_DAMS) & (g.flag == "ok")].reset_index(drop=True)
     lk = pd.read_csv(fl, dtype=str).fillna("")
+    fc = I / "mws_connectivity.csv.gz"  # 2026-12-24 (plan A1): the graph the model routes with (91 --dataset)
+    if fc.exists():
+        lk = pd.read_csv(fc, dtype=str, usecols=["uid", "downstream"]).fillna("")
     ups = lk[lk.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
 
     def upset(u):
