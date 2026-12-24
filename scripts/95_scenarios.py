@@ -141,6 +141,47 @@ def pick_mws(D):
     return D.ix[u]
 
 
+def mi_well_depths(D, i):
+    """depth distribution of the in-use groundwater schemes of the MWS's tehsil (6th MI Census): dug wells and tube
+    wells (shallow, medium, deep), each village's median and 75th percentile as a lognormal, weighted by wells in use.
+    Returns {"dug": {...}, "tube": {...}} with arrays mu, sigma, w (None where the tehsil has none)."""
+    import glob
+    teh = str(D.tehsil[i]).lower()
+    out = {"dug": [], "tube": []}
+    for fpath in glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")):
+        typ = Path(fpath).name.split("_")[2]
+        kind = "dug" if typ == "DGW" else "tube" if typ in ("STW", "MTW", "DTW") else None
+        if kind is None:
+            continue
+        x = pd.read_csv(fpath, usecols=lambda c: c in ("block_tehsil_name", "n_in_use", "depth_median_m",
+                                                       "depth_p75_m"))
+        x = x[x.block_tehsil_name.astype(str).str.lower().str.strip() == teh]
+        x = x[(x.depth_median_m > 0) & (x.n_in_use > 0)]
+        if len(x):
+            out[kind].append(x)
+    res = {}
+    for k, xs in out.items():
+        if not xs:
+            res[k] = None
+            continue
+        x = pd.concat(xs)
+        mu = np.log(x.depth_median_m.values)
+        sig = np.clip((np.log(np.maximum(x.depth_p75_m.values, x.depth_median_m.values)) - mu) / 0.6745, 0.05, None)
+        res[k] = dict(mu=mu, sigma=sig, w=x.n_in_use.values.astype(float), n=x.n_in_use.sum(),
+                      median=float(np.exp(np.average(mu, weights=x.n_in_use.values))))
+    return res
+
+
+def dry_share(wells, kind, depth):
+    """share of the existing wells of a kind whose depth is less than the water-table depth (they run dry)"""
+    from scipy.stats import norm
+    w = wells.get(kind)
+    if not w or not np.isfinite(depth) or depth <= 0:
+        return None
+    p = norm.cdf((np.log(depth) - w["mu"]) / w["sigma"])
+    return round(float(np.average(p, weights=w["w"])), 4)
+
+
 def rings(D, i):
     """neighbours of MWS i: ring 1 (sharing a boundary) and ring 2"""
     nb = {}
@@ -205,26 +246,49 @@ def main():
         e[i] = mm_by_season
         return (None, e) if (deep and hr) else (e, None)
 
-    # C. industry
-    for q in [500, 2000, 5000]:
-        e1, e2 = draw([m3day_to_mm(D, i, q, DAYS[s]) for s in range(3)])
-        run_change(f"industry {q} m3/day", e1, e2)
+    # C. industry: the Tier 1-2 groundwater users of config/industry_draws.csv, each in the seasons it runs
+    ind = pd.read_csv(ROOT / "config" / "industry_draws.csv")
+    for r in ind.itertuples():
+        days = np.array([r.days_K, r.days_R, r.days_Z], dtype=float)
+        mm = r.annual_m3 * days / days.sum() / (D.area[i] * 1e4) * 1000
+        e1, e2 = draw(list(mm))
+        run_change(f"industry: {r.sector}", e1, e2)
+    pd.DataFrame(base[base.uid == u]).assign(area_ha=D.area[i], region=D.region[i], tehsil=D.tehsil[i]).to_csv(
+        P_OUT / f"scenario_{TAG}_base_mws.csv", index=False)
     # D. borewells: extra decline over the last cycle, per N
     bores = []
-    for nb in [5, 10, 20, 40, 80, 160]:
+    wells = mi_well_depths(D, i)
+    col = "dtw2" if hr else "dtw1"
+    last = list(range(len(base_seq) - len(YEARS0), len(base_seq)))
+    bmay = base[(base.uid == u) & (base.season == "Z")].set_index("step")
+    dry0 = {t: dry_share(wells, t, bmay.loc[last, "dtw1" if t == "dug" else col].max()) for t in ("dug", "tube")}
+    print(f"MI Census wells in tehsil {D.tehsil[i]}: " + ", ".join(
+        f"{t} {w['n']:.0f} wells, median depth {w['median']:.1f} m" for t, w in wells.items() if w) +
+          f"; dry in the driest May of the last cycle, no new bores: {dry0}", flush=True)
+    for nb in [5, 10, 20, 40, 80, 160, 320, 640]:
         e1, e2 = draw([0.0] + [m3day_to_mm(D, i, nb * BORE_M3_DAY, BORE_DAYS[s]) for s in (1, 2)])
         b, s = run_change(f"{nb} new bores", e1, e2)
         col = "dtw2" if hr else "dtw1"
         last = list(range(len(base_seq) - len(YEARS0), len(base_seq)))
         z = s[(s.uid == u) & (s.season == "Z")].set_index("step")[col] - b[(b.uid == u) & (b.season == "Z")].set_index("step")[col]
         trend = np.polyfit(last, z.loc[last].values, 1)[0]
+        smay = s[(s.uid == u) & (s.season == "Z")].set_index("step")
+        dry = {t: dry_share(wells, t, smay.loc[last, "dtw1" if t == "dug" else col].max()) for t in ("dug", "tube")}
         bores.append(dict(bores=nb, extra_m3_year=nb * BORE_M3_DAY * sum(BORE_DAYS.values()),
-                          extra_decline_last_cycle_m_yr=round(trend, 3), extra_depth_end_m=round(z.iloc[-1], 2)))
+                          extra_decline_last_cycle_m_yr=round(trend, 3), extra_depth_end_m=round(z.iloc[-1], 2),
+                          deepest_may_m=round(smay.loc[last, col].max(), 2),
+                          dry_share_tube=dry["tube"], dry_share_dug=dry["dug"],
+                          extra_dry_tube=None if dry["tube"] is None else round(dry["tube"] - dry0["tube"], 3),
+                          extra_dry_dug=None if dry["dug"] is None else round(dry["dug"] - dry0["dug"], 3)))
     bores = pd.DataFrame(bores)
     ok = bores[bores.extra_decline_last_cycle_m_yr <= 0.1]
     print("borewells:\n" + bores.to_string(index=False))
-    print(f"sustainable new bores (extra decline <= 0.1 m/yr over the last cycle): "
+    print(f"(A) new bores with extra decline <= 0.1 m/yr over the last cycle: "
           f"{int(ok.bores.max()) if len(ok) else 0} (of those tried)")
+    ed = "extra_dry_tube" if hr else "extra_dry_dug"
+    okb = bores[bores[ed].fillna(1) <= 0.05]
+    print(f"(B) new bores that leave at most 5% more of the existing MI wells dry in the driest May: "
+          f"{int(okb.bores.max()) if len(okb) else 0} (of those tried)")
     # E. crops: 20 ha jowar -> sugarcane; split over seasons by days (cane is irrigated all year)
     dmm = CROP_HA * 1e4 * (CANE_MM - JOWAR_MM) / 1000 / (D.area[i] * 1e4) * 1000
     shares = DAYS / DAYS.sum()

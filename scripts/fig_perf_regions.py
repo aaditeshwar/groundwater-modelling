@@ -58,25 +58,36 @@ NAMES = {"alluvium": "alluvium", "basalt": "basalt", "granite_gneiss": "granite-
 T["label"] = [f"{NAMES[r.split('|')[0]]}, {r.split('|')[1].replace('P', '')} mm" for r in T.region]
 order = sorted(T.label.unique(), key=lambda s: (list(NAMES.values()).index(s.split(',')[0]), s), reverse=True)
 y = {l: i for i, l in enumerate(order)}
-fig, ax = plt.subplots(1, 2, figsize=(7.2, 4.2), sharey=True)
+SWING_ONLY = "swing_only" in sys.argv  # basin runs: the error panel is in fig_basin_runs_regions
+if SWING_ONLY:
+    fig, a1 = plt.subplots(1, 1, figsize=(5.6, 4.2))
+    ax = [None, a1]
+else:
+    fig, ax = plt.subplots(1, 2, figsize=(7.2, 4.2), sharey=True)
 STY = {"shallow": dict(color="#2171b5", marker="o", dy=0.15), "deep": dict(color="#b2182b", marker="^", dy=-0.15)}
 for st, s in STY.items():
     x = T[T.store == st]
     yy = np.array([y[l] for l in x.label]) + s["dy"]
-    ax[0].hlines(yy, x.rmse, x.rmse_zero, color=s["color"], lw=0.8, alpha=0.6)
-    ax[0].scatter(x.rmse_zero, yy, facecolor="white", edgecolor=s["color"], marker=s["marker"], s=22, lw=1)
-    ax[0].scatter(x.rmse, yy, color=s["color"], marker=s["marker"], s=22, label=f"{st} store, model")
+    if not SWING_ONLY:
+        ax[0].hlines(yy, x.rmse, x.rmse_zero, color=s["color"], lw=0.8, alpha=0.6)
+        ax[0].scatter(x.rmse_zero, yy, facecolor="white", edgecolor=s["color"], marker=s["marker"], s=22, lw=1)
+        ax[0].scatter(x.rmse, yy, color=s["color"], marker=s["marker"], s=22, label=f"{st} store, model")
     ax[1].hlines(yy, x.swing_pred, x.swing_obs, color=s["color"], lw=0.8, alpha=0.6)
     ax[1].scatter(x.swing_obs, yy, facecolor="white", edgecolor=s["color"], marker=s["marker"], s=22, lw=1)
-    ax[1].scatter(x.swing_pred, yy, color=s["color"], marker=s["marker"], s=22)
-ax[0].set_yticks(range(len(order)), order)
-ax[0].set_xlabel("RMSE of seasonal change (m)")
-ax[0].set_title("Error: model (filled), no change (open)", loc="left", fontsize=8)
+    ax[1].scatter(x.swing_pred, yy, color=s["color"], marker=s["marker"], s=22, label=f"{st} store, model")
+if SWING_ONLY:
+    ax[1].set_yticks(range(len(order)), order)
+else:
+    ax[0].set_yticks(range(len(order)), order)
+    ax[0].set_xlabel("RMSE of seasonal change (m)")
+    ax[0].set_title("Error: model (filled), no change (open)", loc="left", fontsize=8)
 ax[1].set_xlabel("Mean seasonal swing (m)")
 ax[1].set_title("Swing: model (filled), wells (open)", loc="left", fontsize=8)
 ax[1].axvline(0, color="#6B6B6B", lw=0.6)
-h, l = ax[0].get_legend_handles_labels()
-for a, l in zip(ax, "ab"):
+h, l = ax[1 if SWING_ONLY else 0].get_legend_handles_labels()
+for a, l in zip([x for x in ax if x is not None], "b" if SWING_ONLY else "ab"):
+    if SWING_ONLY:
+        break
     try:
         panel_letter(a, l)  # noqa: F821
     except NameError:

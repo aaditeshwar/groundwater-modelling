@@ -4,7 +4,7 @@ Usage: python scripts/fig_streamflow.py <run_dir> [<run_dir> ...] [suffix=_kru] 
        (writes docs/figures/fig_streamflow<suffix>.png)
 
 For each gauge used as a baseflow target (at most 31% of its catchment above dams): observed daily discharge (grey)
-and its Lyne-Hollick baseflow (black), in mm/day over the gauge's catchment; and each run's modelled drainage D of all
+and its Lyne-Hollick baseflow as fortnightly means (black), in mm/day over the gauge's catchment; and each run's modelled drainage D of all
 MWS upstream of the gauge (final fit, area-weighted), as a mean mm/day over each season (steps: Jun-Oct, Nov-Feb,
 Mar-May). The model gives seasonal totals only, so it is compared with the observed baseflow's seasonal mean, not
 with daily peaks. Log scale, values below 0.001 mm/day drawn at 0.001.
@@ -67,7 +67,16 @@ for k, r in enumerate(gauges):
     bb = b[b.gauge == r.stationCode].sort_values("date")
     if qcol:
         a.plot(bb.date, np.maximum(bb[qcol] * 86.4 / A, FLOOR), color="#bbbbbb", lw=0.5, label="discharge")
-    a.plot(bb.date, np.maximum(bb.bf_lh * 86.4 / A, FLOOR), color="black", lw=0.7, label="baseflow (observed)")
+    # observed baseflow as fortnightly means (1st-15th, 16th-end of each month), the time step of the CoRE inputs
+    fn = bb.assign(f0=[pd.Timestamp(year=d.year, month=d.month, day=1 if d.day <= 15 else 16) for d in bb.date])
+    fm = fn.groupby("f0").agg(bf=("bf_lh", "mean"), n=("bf_lh", "count"))
+    fm = fm[fm.n >= 10]
+    fx, fy = [], []
+    for t0, v in fm.bf.items():
+        t1 = t0 + pd.Timedelta(days=15) if t0.day == 1 else (t0 + pd.offsets.MonthBegin(1))
+        fx += [t0, t1]
+        fy += [max(v * 86.4 / A, FLOOR)] * 2
+    a.plot(fx, fy, color="black", lw=0.8, label="baseflow, observed (fortnightly mean)")
     U = upset(r.uid)
     for j, (name, t) in enumerate(J.items()):
         x = t[t.uid.isin(U)]

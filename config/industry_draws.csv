@@ -1,0 +1,8 @@
+sector,facility,tier,annual_m3,days_K,days_R,days_Z,source,note
+dairy,"dairy / food processing, 200,000 L/day intake",1,109500,153,120,92,groundwater,"1-2 L water per L milk; rural milk-shed sites"
+sugar_mill,"sugar mill, 3,500 TCD, 150-day crushing season",1,262500,0,120,30,"groundwater-heavy, mixed","0.15-1 m3 per tonne cane (modern); crushing Nov-Apr overlaps rabi"
+textile_unit,"textile wet processing / dyeing unit, 8 t/day, 300 days",1,360000,126,99,75,groundwater,"100-250 L/kg fabric conventional"
+tannery,"tannery, 5 t/day hide, 300 days",1,60000,126,99,75,"groundwater and surface","35-45 L/kg hide"
+data_centre,"data centre, 20 MW IT load",1,350000,153,120,92,"groundwater by default","1.5-2.5 L/kWh IT load"
+bottling_kaladera,"bottling plant (Kaladera case, upper estimate)",1,200000,153,120,92,groundwater,"100,000-200,000 m3/yr reported; back-test reference"
+textile_cluster,"textile dyeing cluster, 10 units",2,3600000,126,99,75,groundwater,"Tier 2: a cluster exceeds one MWS; shown at one MWS as a stress case"
