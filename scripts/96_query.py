@@ -229,7 +229,14 @@ def main():
             smay = s[(s.uid == u) & (s.season == "Z")].set_index("step")
             z = smay[col] - bmay[col]
             dry = {k: s95.dry_share(wells, k, smay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
-            rows.append(dict(bores=nb, extra_m3_year=nb * m3d * (dR + dZ),
+            un = {}
+            if "shortfall1" in s:
+                # WELL_LIMIT: pumping of the existing wells (and the new bores) that the aquifer can no longer deliver
+                sl = lambda t_: t_[(t_.uid == u) & t_.step.isin(last)]  # noqa: E731
+                d_un = sum(sl(s)[c].sum() - sl(base)[c].sum() for c in ("shortfall1", "shortfall2")) / len(last)
+                dem = (sl(base)[["W1", "W2", "shortfall1", "shortfall2"]].sum().sum()) / len(last)
+                un = dict(unmet_m3_yr=round(d_un * D.area[i] * 10), unmet_share=round(d_un / max(dem, 1e-9), 3))
+            rows.append(dict(bores=nb, extra_m3_year=nb * m3d * (dR + dZ), **un,
                              extra_decline_m_yr=round(np.polyfit(last, z.loc[last].values, 1)[0], 3),
                              deepest_may_m=round(smay.loc[last, col].max(), 2),
                              **{f"extra_dry_{k}": (None if dry[k] is None or dry0[k] is None else round(dry[k] - dry0[k], 3))
@@ -240,10 +247,22 @@ def main():
         a_ok = t[t.extra_decline_m_yr <= lim]
         print(f"(A) no lasting decline (<= {lim} m/yr): up to {int(a_ok.bores.max()) if len(a_ok) else 0} bores "
               f"of those tried")
-        ed = "extra_dry_tube" if hr else "extra_dry_dug"
-        b_ok = t[t[ed].fillna(1) <= dl]
-        print(f"(B) at most {dl:.0%} more existing wells dry: up to {int(b_ok.bores.max()) if len(b_ok) else 0} bores; "
-              f"B rests on the model's absolute depths and is not yet reliable (§13.6)")
+        if "unmet_share" in t:
+            # with WELL_LIMIT, B is the share of pumping that goes unmet (anchored depths, MI Census well depths)
+            b_ok = t[t.unmet_share <= dl]
+            print(f"(B) at most {dl:.0%} of the MWS's pumping unmet (WELL_LIMIT, November-anchored depths): up to "
+                  f"{int(b_ok.bores.max()) if len(b_ok) else 0} bores of those tried")
+            cw_ = pd.read_csv(ROOT / "config" / "crop_water.csv").set_index("crop")
+            cr_ = ARGS.get("area_crop", "wheat")
+            if cr_ in cw_.index:
+                per_ha = float(cw_.loc[cr_, "R_mm"] + cw_.loc[cr_, "Z_mm"]) * 10
+                t[f"{cr_}_ha_lost"] = (t.unmet_m3_yr / per_ha).round(1)
+                print(t[["bores", "unmet_m3_yr", "unmet_share", f"{cr_}_ha_lost"]].to_string(index=False))
+        else:
+            ed = "extra_dry_tube" if hr else "extra_dry_dug"
+            b_ok = t[t[ed].fillna(1) <= dl]
+            print(f"(B) at most {dl:.0%} more existing wells dry: up to {int(b_ok.bores.max()) if len(b_ok) else 0} "
+                  f"bores; B rests on the model's absolute depths and is not yet reliable (§13.6); add WELL_LIMIT=1")
     elif UC == "U6":
         cw = pd.read_csv(ROOT / "config" / "crop_water.csv").set_index("crop")[["K_mm", "R_mm", "Z_mm"]]
         x1 = np.zeros((D.n, 3))
