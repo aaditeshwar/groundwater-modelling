@@ -160,7 +160,9 @@ WELL_LIMIT = os.environ.get("WELL_LIMIT", "0") == "1"
 # SHALLOW_BOTTOM=1 (2026-12-25, plan A2b): a bottom to the hard-rock shallow store (weathered zone) at the 75th
 #   percentile of the depths of its tehsil's dug and shallow tube wells (MI Census; these wells are dug or bored down to
 #   the base of the weathered zone). The anchored water table (November-reset, as under WELL_LIMIT) cannot fall below
-#   it: a loss the store cannot supply is unmet pumping (shortfall1). Writes the room left above d0 and the whole
+#   it through pumping: pumping that would take it lower is unmet (shortfall1); other outflows (leakage, lateral)
+#   still act, so the balance stays closed. Where a November reset puts the table below the bottom, the bottom there
+#   only stops further pumping. Writes the room left above d0 and the whole
 #   bucket (room1, bucket1, mm), which decide whether recharge works can add storage.
 # SY_LAYERS=1 (plan A2b): specific yield of the hard-rock shallow store falls with depth: sy1 down to the split depth
 #   (halfway between d0 and the bottom), sy1 x m below it, m fitted per class (0.2-1, prior 0.5). Needs a bottom.
@@ -904,12 +906,15 @@ def simulate(D, p, keep=False):
                 tgt = stor(d1) + dS1
                 nz = depth(tgt)
                 if SHALLOW_BOTTOM:
-                    over = has & (nz > bm)
-                    lost = np.where(over, stor(bm) - tgt, 0.0)  # loss the store could not supply
-                    cut = np.minimum(lost, W1)  # pumping that the empty store cannot give (rarely, other outflows)
+                    # where the November reset put the water table below the bottom already, the bottom there is
+                    # too shallow: it then only stops further pumping (never adds water)
+                    bme = np.maximum(bm, d1)
+                    over = has & (nz > bme)
+                    lost = np.where(over, stor(bme) - tgt, 0.0)  # loss the store cannot supply above its bottom
+                    cut = np.minimum(lost, W1)  # only pumping is cut; other outflows go on (mass stays balanced)
                     sf1, W1 = sf1 + cut, W1 - cut
-                    dS1 = dS1 + lost
-                    nz = np.where(over, bm, nz)
+                    dS1 = dS1 + cut
+                    nz = depth(tgt + cut)
                 a1 = np.where(hr, nz - d1, a1)
                 room1 = np.where(has, np.maximum(stor(p["d0"]) - stor(np.maximum(nz, p["d0"])), 0.0), np.nan)
                 bucket1 = np.where(has, stor(p["d0"]) - stor(np.maximum(bm, p["d0"])), np.nan)
