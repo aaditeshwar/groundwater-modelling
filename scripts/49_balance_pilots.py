@@ -384,6 +384,8 @@ def load():
     if SY_NORMS:
         sn = pd.read_csv(P / "sy_norms_mws.csv", dtype={"uid": str}).set_index("uid").sy_rec
         D.sy_norm = np.nan_to_num(np.array(sn.reindex(uids).values, dtype=float), nan=0.02)
+        # SY_HR_SCALE (2026-12-24, swing fix): multiplies the hard-rock norm Sy; < 1 gives a larger seasonal swing
+        D.sy_norm = D.sy_norm * float(os.environ.get("SY_HR_SCALE", "1") or 1)
     if HOMES:
         h = pd.read_csv(P / "people_animals_gw_mws.csv", dtype={"uid": str})
         h = h[h.uid.isin(D.ix) & h.year.isin(YEARS)]

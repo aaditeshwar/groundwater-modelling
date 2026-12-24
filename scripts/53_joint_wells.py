@@ -55,7 +55,7 @@ if ANCHOR == "recharge":
     for _c in b49.USED:
         if "a" in b49.USED[_c]:
             b49.USED[_c].remove("a")
-K_SHRINK = 6.0
+K_SHRINK = float(__import__("os").environ.get("K_SHRINK", "6") or 6)  # 2026-12-24: smaller = less shrinkage of A_w
 COV = ["dug", "log_depth", "edge_pos", "log_upstream"]
 # 2026-12-20 (Karera left out failed at 13 m): AMP_REGION=1 gives log A a region intercept, shrunk to the class
 # intercept (ridge 2), so a tehsil left out inherits the typical amplitude of the other tehsils in its region;
