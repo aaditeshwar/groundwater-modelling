@@ -99,15 +99,20 @@ def main():
             bb, ss = b[(b.uid == uj) & b.step.isin(last)], s[(s.uid == uj) & s.step.isin(last)]
             bz, sz = bb[bb.season == "Z"].set_index("step"), ss[ss.season == "Z"].set_index("step")
             dflow = (ss.dqin.sum() / len(last)) * D.area[j] * 10  # mm over the MWS -> m3 (ha x 10)
-            rows.append(dict(case=label, k=k, uid=uj, region=D.region[j], dtw1_may=(sz.dtw1 - bz.dtw1).mean(),
+            by_s = {f"inflow_{se}_m3": ss[ss.season == se].dqin.sum() / len(last) * D.area[j] * 10 for se in "KRZ"}
+            by_c = {f"seepage_{se}_m3": (ss[ss.season == se].channel.sum() - bb[bb.season == se].channel.sum())
+                    / len(last) * D.area[j] * 10 for se in "KRZ"}
+            rows.append(dict(case=label, k=k, uid=uj, region=D.region[j], **by_s, **by_c,
+                             dtw1_may=(sz.dtw1 - bz.dtw1).mean(),
                              dtw2_may=(sz.dtw2 - bz.dtw2).mean(), inflow_change_m3_yr=dflow,
                              channel_seepage_change_m3_yr=(ss.channel.sum() - bb.channel.sum()) / len(last) * D.area[j] * 10))
         t = pd.DataFrame(rows)
         t.to_csv(P_OUT / f"query_{OUT}_downstream.csv", index=False)
         print("downstream on the graph (mean over the last cycle): change of the stream flow coming in (m3/yr), of the "
               "seepage from it, and of the May water level (m, + = deeper):")
-        print(t[["k", "uid", "inflow_change_m3_yr", "channel_seepage_change_m3_yr", "dtw1_may", "dtw2_may"]]
-              .round(2).to_string(index=False))
+        print(t[["k", "uid", "inflow_change_m3_yr", "inflow_K_m3", "inflow_R_m3", "inflow_Z_m3",
+                 "channel_seepage_change_m3_yr", "seepage_K_m3", "seepage_R_m3", "seepage_Z_m3", "dtw1_may", "dtw2_may"]]
+              .round(0 if False else 2).to_string(index=False))
         return t
 
     def compare(e1, e2, seq, label, cap=None):
