@@ -792,6 +792,7 @@ season (gauges); skill is against predicting no change.
 | *E6well3* | *E6well2, shallow tube wells with the shallow store, wells weighted by water pumped, depth spread at least 15%* | 4.11 / 0.43 / 0.19 | 3.61 / 0.47 / 0.23 | 6.65 / 0.35 / 0.11 | 3.23 / 0.52 | 0.85 / +0.09 / 0.37 / −0.03 |
 | *E6b1* | *E5scr + a bottom to the hard-rock shallow store (`SHALLOW_BOTTOM=1`)* | 4.09 / 0.45 / 0.20 | 3.59 / 0.48 / 0.24 | 6.61 / 0.39 / 0.12 | 3.22 / 0.52 | 0.84 / +0.08 / 0.41 / 0.01 |
 | *E6b2* | *E6b1 + specific yield falling with depth (`SY_LAYERS=1`)* | 4.73 / 0.30 / −0.07 | 4.08 / 0.34 / 0.01 | 7.91 / 0.25 / −0.26 | 3.32 / 0.46 | 0.79 / +0.10 / 0.54 / 0.15 |
+| *E6b3* | *E5scr + terrain: plain/non-plain indicator on the well factor (`AMP_EXTRA=thickness,terrain`) and ridge + slope share on $k$ (`K_COV=terrain`)* | 4.15 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.45 / 0.42 / 0.17 | 3.29 / 0.49 | 0.78 / +0.12 / 0.60 / 0.14 |
 
 **What the runs show.**
 
@@ -978,6 +979,16 @@ each API share on the raster's class shares, R² = 1.00 for all four groups over
 grouping: plain = code 5; slope = 6, 8; valley = 1, 2, 4, 9; ridge = 3, 7, 10, 11. Of KRU's 530 observation wells,
 462 (87%) sit on plains and only 18–26 in each of the other groups, too few to fit a separate swing factor per group
 with districts left out; a single plain/non-plain factor, and the MWS shares on $k$ and $d_0$, are tried first.
+
+*Terrain in the fit (E6b3).* The plain/non-plain indicator on the well factor came out at −0.02 for hard rock: no
+effect, as the few wells off the plains suggested. The ridge + slope share on $k$ came out at −0.74 for hard rock
+(per standard deviation of the share): MWS with more ridge and slope drain *more slowly* at the MWS scale, the
+opposite of the within-watershed picture from Jalna (ridges drain fast towards the valleys). The two are not in
+conflict: Jalna's is about where water goes inside a watershed, whereas $k$ is how fast an MWS drains to its streams,
+and hilly MWS hold thinner weathered zones and fewer losing reaches. Baseflow improves (r 0.39 → 0.60, KGE −0.01 →
+0.14) and deep wells a little (6.56 → 6.45 m), but the shallow wells get worse (3.59 → 3.71 m) and so do all wells
+(4.08 → 4.15 m). Not adopted as the default; kept as a switch, and worth trying again with the stage-1 baseflow prior,
+which should take over the baseflow it helps with. $d_0$ by terrain was not tried.
 
 **The seasonal swing (S1–S4).** The modelled swing is a third to a half of the wells' (Figure 9). Three levers were
 tested on E3g10c, each with districts left out:
