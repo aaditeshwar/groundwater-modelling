@@ -797,7 +797,9 @@ season (gauges); skill is against predicting no change.
 | *E7b* | *E7a + rain-recharge factor fitted (`ANCHOR=none`)* | **3.89** / **0.52** / **0.28** | **3.49** / **0.53** / **0.28** | **5.99** / **0.53** / **0.28** | 3.19 / 0.54 | 0.80 / +0.13 / 0.55 / 0.10 |
 | *E7d* | *E7b + GRACE (weight 1)* | 3.92 / 0.51 / 0.27 | 3.48 / 0.53 / 0.28 | 6.16 / 0.48 / 0.24 | 3.17 / 0.55 | 0.80 / +0.15 / 0.56 / 0.09 |
 | *E7f* | *E7b + GRACE (weight 100)* | 3.96 / 0.50 / 0.25 | 3.53 / 0.51 / 0.26 | 6.18 / 0.48 / 0.23 | 3.21 / 0.53 | 0.80 / +0.14 / 0.56 / 0.10 |
-| *E7g* | *E7f with the recharge factor capped at 2 (`A_MAX=2`)* | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
+| E7g | E7f with the recharge factor capped at 2 (`A_MAX=2`): new KRU default | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
+| *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
+| *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
 | *E7e* | *E5scr + GRACE (weight 100)* | 4.09 / 0.45 / 0.20 | 3.58 / 0.49 / 0.24 | 6.62 / 0.40 / 0.12 | 3.20 / 0.53 | 0.83 / +0.10 / 0.43 / 0.01 |
 | *E6b3* | *E5scr + terrain: plain/non-plain indicator on the well factor (`AMP_EXTRA=thickness,terrain`) and ridge + slope share on $k$ (`K_COV=terrain`)* | 4.15 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.45 / 0.42 / 0.17 | 3.29 / 0.49 | 0.78 / +0.12 / 0.60 / 0.14 |
@@ -1132,59 +1134,48 @@ recharge factor freed, `ANCHOR=none`) are running.
 *GRACE* (`99_grace_subbasin.py`; JPL mascons RL06.3 CRI, each MWS takes the 0.5° cell holding its centroid, 33 cells
 over KRU, area-weighted). The water year's change in total storage is taken from April–May to April–May, when soil and
 small surface stores are near their dry state, so it is mostly groundwater plus the large reservoirs. The GRACE /
-GRACE-FO gap leaves out 2017 and 2018. Against E5scr's net yearly groundwater change:
+GRACE-FO gap leaves out 2017 and 2018. In 53 (`GRACE=grace_KRU_yearly.csv`) the model's yearly storage change is
+computed from its depths (−Δ depth × $S_y$, both stores, area-weighted) and compared with GRACE, residual
+(model − GRACE) / 40 mm per water year.
 
-| Water year | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 |
-|---|---|---|---|---|---|---|
-| GRACE, mm | +106 | +72 | +101 | −27 | −93 | +44 |
-| E5scr, mm | +113 | +110 | +80 | +64 | +5 | +55 |
+*A leak found on the way: water dropped at the surface.* The balance's storage term $\Delta S_1$ and the storage from
+the depths differ by about 47 mm a year in E5scr (68 in E7g): when a season's gain would lift the water table above
+the ground, the depth is clipped at 0 and the excess is lost from the books (`SPILL`, which sends it to the stream as
+drainage, is off; it worsened the baseflow in E3g10cs). The table is at the surface at the end of 18% of MWS-seasons
+in E5scr (27% of monsoons), most in schist 750–1,000 mm (45%), basalt 750–1,000 mm (36%) and sedimentary > 1,000 mm
+(31%). Three alluvium MWS drop about 9,800 mm a year each, which needs its own check. The deep store has no such leak.
+Comparisons of the balance terms with GRACE are therefore made with the storage from the depths, which the GRACE term
+in the fit also uses:
 
-The year-to-year pattern agrees (r 0.87 over six years), but the model gains storage every year (+71 mm a year on
-average against GRACE's +34) and never loses any, where GRACE falls in 2022 and in the 2023 drought. The model's
-storage is free to drift because the wells are fitted as seasonal changes, reset each May and November to the measured
-level, so a steady gain does not show in the scores. The GRACE term in 53 (`GRACE=grace_KRU_yearly.csv`, residual
-(model − GRACE) / 40 mm per water year) constrains this; its six residuals weigh little against 3,307 well changes, so
-it is tried at weight 1 (E7c), with the stage-1 prior and freed recharge (E7d), and at weight 100 (E7e).
+| Water year (mm) | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mean | r with GRACE |
+|---|---|---|---|---|---|---|---|---|
+| GRACE | +106 | +72 | +101 | −27 | −93 | +44 | +34 | – |
+| E5scr | +56 | +56 | +29 | +15 | −26 | +18 | +25 | 0.89 |
+| E7g | +80 | +70 | +51 | +9 | −20 | +23 | +36 | 0.93 |
 
-*First stage-2 results (E7a–E7e).* With the recharge factor held at the CGWB value, neither the stage-1 prior (E7a)
-nor GRACE (E7c, E7e) changes much: the prior agrees with E5scr's dry-season node drainage within its spread
-(median log difference +0.07 in R, +0.42 in Z), and with $a$ fixed the model has little freedom to change its yearly
-storage, so even GRACE at weight 100 moves it by under 2 mm a year. Freeing the recharge factor with the stage-1
-prior in place (E7b) is the first change in the basin runs that clearly improves every group of wells with districts
-left out: all wells 4.08 → 3.89 m (skill 0.21 → 0.28), shallow 3.59 → 3.49 m, deep 6.56 → 5.99 m (r 0.39 → 0.53),
-baseflow r 0.39 → 0.55. Without the prior the same freedom sent the deep wells to 10.1 m (S2scr). But its recharge
-is high (factor: median 1.79 in hard rock, 3.0–4.5 in the basalt regions) and its storage gains 157 mm a year on
-average against GRACE's 34 (243 mm in 2019, 154 mm in 2022 where GRACE shows −27): the extra recharge is stored, not
-drained. E7d (prior + GRACE weight 1 + freed recharge) and E7f (the same with GRACE at weight 100) test whether
-GRACE can hold the storage while keeping the wells' gain. GRACE at weight 1 (E7d) trims the gain only to 149 mm a year;
-the extra recharge (163 mm a year against 57 in E5scr) mostly stays in storage, drainage rising only from 34 to 44 mm. At weight 100 (E7f) it comes down only to 137 mm a year, four times GRACE's, and the wells lose a little
-(all 3.96 m, skill 0.25). The wells and GRACE pull against each other: the wells want much more recharge than
-CGWB's, and the model keeps it as storage. Not adopted: E5scr stays the default (it too gains twice GRACE's storage,
-+71 against +34 mm a year). One region shows the recharge is poorly pinned: basalt 750–1000 mm moves from 3.9 to 1.1
-times CGWB between E7d and E7f with little change in fit. Since the wells are fitted as seasonal changes reset each
-May and November, a steady gain in storage costs them nothing; the remedies to test are a bounded recharge factor
-(0.5–2, prior 1), the wells' multi-year trends as a target for the shallow store too (as `DEEP_TREND` does for the
-deep store), and a look at why the wells want the extra water (the fixed hard-rock specific yield: the wells see
-recharge divided by $S_y$). Capping the factor at 2 (E7g) halves the extra storage (+104 mm a year, recharge 103 against 57) and keeps
-most of the gain on the wells (all 4.00 m, deep 6.29 m, baseflow r 0.56); all three basalt regions sit at the cap,
-so their value is set by it, not by the data. Still three times GRACE's storage. Next: `SHALLOW_TREND=1`, the shallow
-wells' May trends as a target per region (as `DEEP_TREND` for the deep store), alone (E7h) and with E7g's settings
-(E7i). Only two regions have at least five shallow wells with five Mays (basalt < 750 mm: −0.16 m/yr, 39 wells;
-basalt > 1,000 mm: −0.38 m/yr, 22 wells: rising), so the other regions can still drift. The targets use the May levels
-of all years, so the temporal test (fit 2017–21) sees a little of the test years through them; the district-left-out
-test does not (the left-out district's wells are dropped from the targets).
+Both follow GRACE closely in pattern; E7g's mean matches it. The model's storage does not drift; what drifts is the
+balance's books, through the water dropped at the surface. (An earlier reading of the balance terms, which suggested
+that E5scr gained twice and the freed-recharge runs three to four times GRACE's storage, counted that dropped water as
+storage and is withdrawn.)
 
-| Water year (mm) | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mean |
-|---|---|---|---|---|---|---|---|
-| GRACE | +106 | +72 | +101 | −27 | −93 | +44 | +34 |
-| E5scr | +113 | +110 | +80 | +64 | +5 | +55 | +71 |
-| E7a | +110 | +111 | +88 | +65 | +24 | +61 | +76 |
-| E7b | +243 | +260 | +184 | +154 | +7 | +91 | +157 |
-| E7c | +110 | +108 | +79 | +64 | +3 | +53 | +70 |
-| E7e | +113 | +110 | +80 | +65 | +3 | +54 | +71 |
-| E7d | +233 | +245 | +174 | +143 | +10 | +89 | +149 |
-| E7f | +208 | +226 | +158 | +139 | +6 | +83 | +137 |
-| E7g | +166 | +164 | +121 | +92 | +10 | +72 | +104 |
+*Stage-2 results (E7a–E7i).* With the recharge factor held at the CGWB value, neither the stage-1 prior (E7a) nor
+GRACE (E7c, E7e) changes much: the prior agrees with E5scr's dry-season node drainage within its spread (median log
+difference +0.07 in R, +0.42 in Z), and E5scr's storage already follows GRACE. Freeing the recharge factor with the
+stage-1 prior in place (E7b) is the first change in the basin runs that clearly improves every group of wells with
+districts left out: all wells 4.08 → 3.89 m (skill 0.21 → 0.28), shallow 3.59 → 3.49 m, deep 6.56 → 5.99 m (r 0.39 →
+0.53), baseflow r 0.39 → 0.55; without the prior the same freedom sent the deep wells to 10.1 m (S2scr). Its recharge
+is high, though (factor: median 1.8 in hard rock, 3–4.5 in basalt), and much of the extra goes out of the books at
+the surface. Adding GRACE (E7d weight 1, E7f weight 100) costs the wells a little; capping the factor at 2 (E7g:
+recharge 103 against 57 mm a year) keeps most of the gain (all wells 4.00 m, shallow 3.55 m, deep 6.29 m, baseflow
+r 0.56) with storage matching GRACE (mean +36 against +34 mm a year, r 0.93). All three basalt regions sit at the cap,
+so their factor is set by it. The shallow-trend target (E7h, E7i) has little effect and with E7g's settings makes
+the deep wells worse in Bagalkot and Belagavi (E7i: 7.67 m): not adopted. One region shows the recharge factor is
+poorly pinned: basalt 750–1,000 mm moves from 3.9 to 1.1 times CGWB between E7d and E7f with little change in fit.
+
+**E7g becomes the KRU default** (stage-1 prior σ 1.9, GRACE weight 100, recharge factor fitted up to 2): better than
+E5scr on every group of wells with districts left out and on baseflow, storage matching GRACE. Still open: the water
+dropped at the surface (to test: E7g with `SPILL=1`, watching baseflow), the three alluvium MWS, and why the wells
+ask for more recharge than CGWB's (the fixed hard-rock specific yield is the first suspect).
 
 ## 13. Use-cases: methods and sample results
 

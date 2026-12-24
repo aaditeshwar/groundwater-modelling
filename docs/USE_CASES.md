@@ -10,8 +10,9 @@ sample results are in `BALANCE_METHODOLOGY.md` §13.
 1. **Build the basin inputs** (once per basin): `scripts/92_run_subbasin_pipeline.py`.
 2. **Calibrate** (once, or when inputs change): `scripts/94_run_variant.py <run name> <switches>`. The run folder
    (`gw-var/<run name>`) keeps the fitted parameters and a `switches.json` with the run's settings. The current
-   upper Krishna (KRU) default is `E5scr` (`K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
-   GAUGE_SCREEN=1`).
+   upper Krishna (KRU) default is `E7g` (`K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
+   GAUGE_SCREEN=1 STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9 GRACE=grace_KRU_yearly.csv GRACE_W=100 ANCHOR=none
+   A_MAX=2`); before 25 Dec it was `E5scr`.
 3. **Query**: `python scripts/96_query.py gw-var/<run> usecase=<U1..U6> mws=<uid> [parameters]`.
 
 The query reads the run's `switches.json`, so the model is simulated with the settings it was fitted with. For a
@@ -31,12 +32,12 @@ Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md
 
 | Use-case | Run | Switches at query time | Why |
 |---|---|---|---|
-| U1 water table, U1.1 village balance (past years) | E5scr | none | best wells score with districts left out (4.08 m); the well limit and deep lateral flow did not improve it (E6lat, E6well2, E6well3, E62) |
-| U2 rabi water (past years; future with `years=`) | E5scr | none | as U1; pumping is an input for past years, so a limit adds nothing there |
-| U3 droughts in a row | E5scr | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
-| U4 a new industry | E5scr | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
-| U5 how many more borewells | E5scr | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
-| U6 works and crops | E5scr | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
+| U1 water table, U1.1 village balance (past years) | E7g | none | best wells score with districts left out (4.00 m; E5scr 4.08 m), baseflow r 0.56, storage matching GRACE; the well limit, deep lateral flow, layered Sy and terrain did not improve the fit |
+| U2 rabi water (past years; future with `years=`) | E7g | none | as U1; pumping is an input for past years, so a limit adds nothing there |
+| U3 droughts in a row | E7g | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
+| U4 a new industry | E7g | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
+| U5 how many more borewells | E7g | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
+| U6 works and crops | E7g | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
 
 Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
 `SY_LAYERS` (rejected: wells much worse, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
