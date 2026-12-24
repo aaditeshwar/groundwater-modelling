@@ -790,6 +790,8 @@ season (gauges); skill is against predicting no change.
 | *E6well2* | *E6well, MI6 matched by state and tehsil with spelling aliases* | 4.09 / 0.44 / 0.20 | 3.58 / 0.49 / 0.24 | 6.64 / 0.34 / 0.11 | 3.23 / 0.52 | 0.85 / +0.10 / 0.38 / −0.02 |
 | *E62* | *both, corrected matching* | 4.38 / 0.35 / 0.09 | 3.85 / 0.39 / 0.12 | 7.05 / 0.26 / 0.00 | 3.26 / 0.51 | 0.86 / +0.08 / 0.34 / −0.05 |
 | *E6well3* | *E6well2, shallow tube wells with the shallow store, wells weighted by water pumped, depth spread at least 15%* | 4.11 / 0.43 / 0.19 | 3.61 / 0.47 / 0.23 | 6.65 / 0.35 / 0.11 | 3.23 / 0.52 | 0.85 / +0.09 / 0.37 / −0.03 |
+| *E6b1* | *E5scr + a bottom to the hard-rock shallow store (`SHALLOW_BOTTOM=1`)* | 4.09 / 0.45 / 0.20 | 3.59 / 0.48 / 0.24 | 6.61 / 0.39 / 0.12 | 3.22 / 0.52 | 0.84 / +0.08 / 0.41 / 0.01 |
+| *E6b2* | *E6b1 + specific yield falling with depth (`SY_LAYERS=1`)* | 4.73 / 0.30 / −0.07 | 4.08 / 0.34 / 0.01 | 7.91 / 0.25 / −0.26 | 3.32 / 0.46 | 0.79 / +0.10 / 0.54 / 0.15 |
 
 **What the runs show.**
 
@@ -955,6 +957,20 @@ classes, at each observation well (a swing factor per group) and as MWS shares (
 "dry" readings were ruled out earlier as poor data. NAQUIM aquifer thickness (district reports for all states, one
 aquifer table per district with ranges only, plus per-well annexures; partly scrambled when extracted) is left for
 later. The fill timing within the monsoon waits for the fortnightly step and the daily-rainfall check.
+
+*Bottom and layered specific yield (E6b1, E6b2).* The bottom (75th percentile of the tehsil's dug and shallow
+tube-well depths; median 36 m, 10th–90th percentile 14–40 m over the 4,468 hard-rock MWS that have one) almost never
+stops pumping (about 1 Mm³ in eight years) and leaves the wells' scores unchanged (E6b1: 4.09 m). What it adds is
+the storage answer: the bucket between $d_0$ and the bottom has a median of 504 mm, and at the end of the monsoon
+the median MWS-year has no room left: in 67.5% of MWS-years less than 10 mm. In most years the weathered zone is
+full after the monsoon, as WELL Labs found in Jalna, so works there add little lasting storage. Specific yield
+falling below the split depth (E6b2; fitted factor $m$ 0.23–0.58 by region) shrinks the bucket by about 30% (353 mm)
+and makes the wells clearly worse (4.73 m; deep 7.91 m, worse than no change), though baseflow improves (r 0.54):
+rejected. The bottom is adopted for the storage outputs and the U6 cap (no new fitted parameter, so it can be added
+to E5scr at query time), not for the default fit. Both runs used shallow tube wells in the shallow group everywhere;
+in north Karnataka these are about 35 m deep (fractured zone), so the bottoms there are too deep. Shallow tube wells
+are now assigned per tehsil (with the dug wells only where their median is within 1.5 × the dug wells' 75th
+percentile), and the storage numbers are to be recomputed with that rule before they are quoted as final.
 
 *Terrain classes checked (09t).* The CoRE terrain raster on the mount (`terrain_raster_fabdam_pan_india.tif`, 30 m,
 codes 1–11, undocumented in the file) reproduces the API's per-MWS terrain shares exactly (non-negative regression of

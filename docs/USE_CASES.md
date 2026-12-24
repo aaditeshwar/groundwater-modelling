@@ -36,10 +36,10 @@ Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md
 | U3 droughts in a row | E5scr | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
 | U4 a new industry | E5scr | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
 | U5 how many more borewells | E5scr | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
-| U6 works and crops | E5scr | none now; `SHALLOW_BOTTOM=1` once E6b is scored | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); until then works' recharge is not capped |
+| U6 works and crops | E5scr | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
 
 Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
-`SY_LAYERS` (being tested, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
+`SY_LAYERS` (rejected: wells much worse, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
 planned for the what-ifs: a switch moving part of the unmet shallow demand to the deep store (wells deepened), and
 the shortfall reported as irrigated area lost.
 
