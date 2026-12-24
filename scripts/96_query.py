@@ -21,6 +21,9 @@ U1.1 (a village's water balance) is 57_village_balance.py.
 """
 import importlib.util
 import sys
+import time
+
+T0 = time.time()
 from pathlib import Path
 
 import numpy as np
@@ -64,6 +67,7 @@ def years(spec_):
 
 def main():
     D, p = s95.setup()
+    t_setup = time.time() - T0
     i = s95.pick_mws(D)
     u = D.uids[i]
     hr = D.cls[i] == "hard_rock"
@@ -79,9 +83,37 @@ def main():
         x[i] = e
         return (None, x) if hr else (x, None)
 
-    def compare(e1, e2, seq, label):
+    def downstream(b, s, seq, label, nmax=12):
+        """the MWS below on the graph: change of the May water level (mean over the last cycle) and of the stream
+        flow coming in from upstream (m3 a year, mean over the last cycle)"""
+        chain, j = [], i
+        while j in D.down_of and len(chain) < nmax:
+            j = D.down_of[j]
+            chain.append(j)
+        if not chain:
+            return None
+        last = set(range(len(seq) - len(YEARS0), len(seq)))
+        rows = []
+        for k, j in enumerate(chain, 1):
+            uj = D.uids[j]
+            bb, ss = b[(b.uid == uj) & b.step.isin(last)], s[(s.uid == uj) & s.step.isin(last)]
+            bz, sz = bb[bb.season == "Z"].set_index("step"), ss[ss.season == "Z"].set_index("step")
+            dflow = (ss.dqin.sum() / len(last)) * D.area[j] * 10  # mm over the MWS -> m3 (ha x 10)
+            rows.append(dict(case=label, k=k, uid=uj, region=D.region[j], dtw1_may=(sz.dtw1 - bz.dtw1).mean(),
+                             dtw2_may=(sz.dtw2 - bz.dtw2).mean(), inflow_change_m3_yr=dflow,
+                             channel_seepage_change_m3_yr=(ss.channel.sum() - bb.channel.sum()) / len(last) * D.area[j] * 10))
+        t = pd.DataFrame(rows)
+        t.to_csv(P_OUT / f"query_{OUT}_downstream.csv", index=False)
+        print("downstream on the graph (mean over the last cycle): change of the stream flow coming in (m3/yr), of the "
+              "seepage from it, and of the May water level (m, + = deeper):")
+        print(t[["k", "uid", "inflow_change_m3_yr", "channel_seepage_change_m3_yr", "dtw1_may", "dtw2_may"]]
+              .round(2).to_string(index=False))
+        return t
+
+    def compare(e1, e2, seq, label, cap=None):
         b = s95.simulate_seq(D, p, seq)
-        s = s95.simulate_seq(D, p, seq, e1, e2)
+        s = s95.simulate_seq(D, p, seq, e1, e2, base=b, cap=cap)
+        downstream(b, s, seq, label)
         d = s95.summary(b, s, [u], label)
         d["water_year"] = [YEARS0[seq[k]] for k in d.step]
         r1, r2 = s95.rings(D, i)
@@ -161,7 +193,7 @@ def main():
         rows = []
         for nb in tries:
             e1, e2 = store([0.0, mm(nb * m3d * dR), mm(nb * m3d * dZ)])
-            s = s95.simulate_seq(D, p, cyc, e1, e2)
+            s = s95.simulate_seq(D, p, cyc, e1, e2, base=base)
             smay = s[(s.uid == u) & (s.season == "Z")].set_index("step")
             z = smay[col] - bmay[col]
             dry = {k: s95.dry_share(wells, k, smay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
@@ -192,21 +224,29 @@ def main():
             e1 += mm(d_mm) * sh * w1
             e2 += mm(d_mm) * sh * (1 - w1)
             parts.append(f"{ha} ha {a_} to {b_}")
-        rech = (num("ponds", 0) * num("pond_m3", 300) + num("check_dams", 0) * num("dam_m3", 5000) +
-                num("desilt_m3", 0)) * num("fills", 2) * num("infil", 0.5)
-        if rech:
-            e1[0] -= mm(rech)
-            parts.append(f"works recharging {rech:,.0f} m3 a year")
+        caught = (num("ponds", 0) * num("pond_m3", 300) + num("check_dams", 0) * num("dam_m3", 5000) +
+                  num("desilt_m3", 0)) * num("fills", 2)
+        cap = None
+        if caught:
+            # works catch monsoon runoff (at most the MWS's mean monsoon runoff); a share infiltrates to the shallow
+            # store, the rest evaporates; what they catch no longer flows downstream
+            c_mm = min(mm(caught), float(np.mean(D.q[i, :, 0])))
+            rech = c_mm * num("infil", 0.5)
+            e1[0] -= rech
+            cap = np.zeros((D.n, 3))
+            cap[i, 0] = c_mm
+            parts.append(f"works catching {c_mm / 1000 * area_m2:,.0f} m3 of monsoon runoff a year, "
+                         f"{rech / 1000 * area_m2:,.0f} m3 of it recharging")
         label = " + ".join(parts) or "no change"
         x1 = np.zeros((D.n, 3)); x1[i] = e1
         x2 = np.zeros((D.n, 3)); x2[i] = e2
-        t, _, _, _ = compare(x1, x2 if e2.any() else None, cyc, label)
+        t, _, _, _ = compare(x1, x2 if e2.any() else None, cyc, label, cap=cap)
         print(f"{label}: change of the water level in May, m (negative = water higher):")
         print(t[["step", "water_year", "dtw1", "dtw2"]].round(2).to_string(index=False))
     else:
         sys.exit(f"unknown usecase {UC}")
     t.to_csv(P_OUT / f"query_{OUT}.csv", index=False)
-    print(f"written data/processed/query_{OUT}.csv")
+    print(f"written data/processed/query_{OUT}.csv; time: setup {t_setup:.1f} s, query {time.time() - T0 - t_setup:.1f} s")
 
 
 if __name__ == "__main__":

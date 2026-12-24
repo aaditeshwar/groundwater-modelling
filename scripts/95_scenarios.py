@@ -100,11 +100,28 @@ def year_arrays(D):
             if isinstance(v, np.ndarray) and v.ndim >= 2 and v.shape[0] == D.n and v.shape[1] == ny}
 
 
-def simulate_seq(D, p, seq, extra1=None, extra2=None):
+def base_arrays(D, base, nsteps):
+    """the base run's drainage and channel seepage as (n, steps, 3) arrays, for routing a scenario's changes"""
+    out = {}
+    ix = pd.Series(range(D.n), index=D.uids)
+    si = base.season.map({"K": 0, "R": 1, "Z": 2}).values
+    for col in ("discharge", "channel"):
+        a = np.zeros((D.n, nsteps, 3))
+        a[ix.reindex(base.uid).values, base.step.values, si] = base[col].values
+        out[col] = a
+    return out
+
+
+def simulate_seq(D, p, seq, extra1=None, extra2=None, base=None, cap=None):
     """replay the years in seq (list of indices into YEARS0); extra1/extra2: (n, 3) mm per season drawn from the
-    shallow / deep store every year (negative = recharge). Returns terms (DataFrame) with step = position in seq."""
+    shallow / deep store every year (negative = recharge). With base (the same sequence without the change), the
+    change in what each MWS sends to its stream is routed downstream (49: D.route_base), cap: (n, 3) mm of runoff
+    caught by works each season. Returns terms (DataFrame) with step = position in seq."""
     keep = {k: v for k, v in year_arrays(D).items()}
     saved_years = b49.YEARS
+    if base is not None:
+        D.route_base = base_arrays(D, base, len(seq))
+        D.route_cap = cap
     try:
         for k, v in keep.items():
             setattr(D, k, v[:, seq])
@@ -121,6 +138,7 @@ def simulate_seq(D, p, seq, extra1=None, extra2=None):
         for k, v in keep.items():
             setattr(D, k, v)
         b49.YEARS = saved_years
+        D.route_base, D.route_cap = None, None
     t = pd.concat(t, ignore_index=True).rename(columns={"year": "step"})
     t["water_year"] = t.step.map(lambda i: YEARS0[seq[i]])
     return t
@@ -229,10 +247,10 @@ def main():
     base = simulate_seq(D, p, base_seq)
     rows, src_rows = [], []
 
-    def run_change(label, e1=None, e2=None, seq=None):
+    def run_change(label, e1=None, e2=None, seq=None, cap=None):
         seq = seq or base_seq
         b = base if seq is base_seq else simulate_seq(D, p, seq)
-        s = simulate_seq(D, p, seq, e1, e2)
+        s = simulate_seq(D, p, seq, e1, e2, base=b, cap=cap)
         for ids, where in [([u], "MWS"), ([D.uids[j] for j in r1], "ring 1"), ([D.uids[j] for j in r2], "ring 2")]:
             if ids:
                 d = summary(b, s, ids, label)

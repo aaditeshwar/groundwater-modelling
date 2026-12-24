@@ -454,6 +454,19 @@ def load():
             js = [D.ix[v] for v in up[u]]
             D.qin[i] = (qout[js] * D.area[js, None, None]).sum(axis=0) / D.area[i]
         qout[i] = D.q[i] + (1 - B_CHANNEL) * D.qin[i]
+    # routing operator for scenario changes (2026-12-24): a change in what an MWS sends to its stream (drainage,
+    # runoff caught by works, channel seepage) is carried down the graph as qin is: qout = x + (1-B) M qout, qin = M qout,
+    # with M[i, j] = area_j / area_i for j draining into i. Used only when a scenario sets D.route_base (95, 96).
+    import scipy.sparse as _sp
+    from scipy.sparse.linalg import splu as _splu
+    rows_, cols_, vals_ = [], [], []
+    for u, vs in up.items():
+        i = D.ix[u]
+        for v in vs:
+            rows_.append(i), cols_.append(D.ix[v]), vals_.append(D.area[D.ix[v]] / D.area[i])
+    D.route_M = _sp.csr_matrix((vals_, (rows_, cols_)), shape=(D.n, D.n))
+    D.route_lu = _splu((_sp.identity(D.n, format="csc") - (1 - B_CHANNEL) * D.route_M.tocsc()).tocsc())
+    D.down_of = {D.ix[v]: D.ix[u] for u, vs in up.items() for v in vs}
 
     # lateral flow geometry
     adj = pd.read_csv(I / "mws_adjacency_pilots.csv", dtype={"uid_a": str, "uid_b": str})
@@ -674,11 +687,25 @@ def simulate(D, p, keep=False):
             L = np.where(hr, p["c"] * (d2 - d1), 0.0)
             seep = p["s"] * D.wshare[:, yi, s] * DAYS[s]
             tg = D.treegw[:, yi, s]
-            chan = B_CHANNEL * D.qin[:, yi, s]
-            if CHANNEL_CAP > 0:
-                # losing streams only: no seepage where the water table is above the drainage threshold, and at most
-                # CHANNEL_CAP mm/day over the MWS (wetted channel area limits it, whatever the upstream flow)
-                chan = np.where(d1 > p["d0"], np.minimum(chan, CHANNEL_CAP * DAYS[s]), 0.0)
+            def chan_of(qin_):
+                c_ = B_CHANNEL * np.maximum(qin_, 0.0)
+                if CHANNEL_CAP > 0:
+                    # losing streams only: no seepage where the water table is above the drainage threshold, and at
+                    # most CHANNEL_CAP mm/day over the MWS (wetted channel area limits it, whatever the upstream flow)
+                    c_ = np.where(d1 > p["d0"], np.minimum(c_, CHANNEL_CAP * DAYS[s]), 0.0)
+                return c_
+            chan = chan_of(D.qin[:, yi, s])
+            dqin = np.zeros(n)
+            rb = getattr(D, "route_base", None)
+            if rb is not None:
+                # scenario: what the MWS sends downstream changes by its change in drainage, less runoff caught by
+                # works (D.route_cap, mm), less the change in its own channel seepage; carried down the graph, it
+                # changes the next MWS's channel inflow and seepage (two passes settle the seepage feedback)
+                cap_ = D.route_cap[:, s] if getattr(D, "route_cap", None) is not None else 0.0
+                for _ in range(3):
+                    x_ = (Dis - rb["discharge"][:, yi, s]) - cap_ - (chan - rb["channel"][:, yi, s])
+                    dqin = D.route_M @ D.route_lu.solve(x_)
+                    chan = chan_of(D.qin[:, yi, s] + dqin)
             dS1 = R + D.ro[:, s] + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                 D.ind1[:, s] - D.pa1[:, yi, s]
             dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s]
@@ -707,7 +734,8 @@ def simulate(D, p, keep=False):
                                            "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
                                            "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
                                            "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
-                                           "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"]}))
+                                           "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"],
+                                           "dqin": dqin}))
             d1, d2 = nd1, nd2
     return dd1, dd2, terms
 
