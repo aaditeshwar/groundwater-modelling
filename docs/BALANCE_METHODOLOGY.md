@@ -1120,7 +1120,24 @@ so the same river is not counted many times), with the dam share set to 0 (the m
 
 *Stage 2* (`STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9` in 53): one residual per node and dry season,
 (log(modelled drainage above the node + 0.01) − stage-1 mean) / σ. Runs E7a (E5scr + the prior) and E7b (+ the
-recharge factor freed, `ANCHOR=none`) are running. The GRACE storage term is to follow when its download completes.
+recharge factor freed, `ANCHOR=none`) are running.
+
+*GRACE* (`99_grace_subbasin.py`; JPL mascons RL06.3 CRI, each MWS takes the 0.5° cell holding its centroid, 33 cells
+over KRU, area-weighted). The water year's change in total storage is taken from April–May to April–May, when soil and
+small surface stores are near their dry state, so it is mostly groundwater plus the large reservoirs. The GRACE /
+GRACE-FO gap leaves out 2017 and 2018. Against E5scr's net yearly groundwater change:
+
+| Water year | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 |
+|---|---|---|---|---|---|---|
+| GRACE, mm | +106 | +72 | +101 | −27 | −93 | +44 |
+| E5scr, mm | +113 | +110 | +80 | +64 | +5 | +55 |
+
+The year-to-year pattern agrees (r 0.87 over six years), but the model gains storage every year (+71 mm a year on
+average against GRACE's +34) and never loses any, where GRACE falls in 2022 and in the 2023 drought. The model's
+storage is free to drift because the wells are fitted as seasonal changes, reset each May and November to the measured
+level, so a steady gain does not show in the scores. The GRACE term in 53 (`GRACE=grace_KRU_yearly.csv`, residual
+(model − GRACE) / 40 mm per water year) constrains this; its six residuals weigh little against 3,307 well changes, so
+it is tried at weight 1 (E7c), with the stage-1 prior and freed recharge (E7d), and at weight 100 (E7e).
 
 ## 13. Use-cases: methods and sample results
 
