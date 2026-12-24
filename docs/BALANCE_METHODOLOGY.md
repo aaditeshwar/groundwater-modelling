@@ -792,6 +792,7 @@ season (gauges); skill is against predicting no change.
 | *E6well3* | *E6well2, shallow tube wells with the shallow store, wells weighted by water pumped, depth spread at least 15%* | 4.11 / 0.43 / 0.19 | 3.61 / 0.47 / 0.23 | 6.65 / 0.35 / 0.11 | 3.23 / 0.52 | 0.85 / +0.09 / 0.37 / −0.03 |
 | *E6b1* | *E5scr + a bottom to the hard-rock shallow store (`SHALLOW_BOTTOM=1`)* | 4.09 / 0.45 / 0.20 | 3.59 / 0.48 / 0.24 | 6.61 / 0.39 / 0.12 | 3.22 / 0.52 | 0.84 / +0.08 / 0.41 / 0.01 |
 | *E6b2* | *E6b1 + specific yield falling with depth (`SY_LAYERS=1`)* | 4.73 / 0.30 / −0.07 | 4.08 / 0.34 / 0.01 | 7.91 / 0.25 / −0.26 | 3.32 / 0.46 | 0.79 / +0.10 / 0.54 / 0.15 |
+| *E6b1b* | *E6b1 on the current code (shallow tube wells assigned per tehsil by depth; return flow cut with pumping)* | 4.07 / 0.46 / 0.21 | 3.58 / 0.49 / 0.24 | 6.55 / 0.43 / 0.14 | 3.24 / 0.52 | 0.85 / +0.09 / 0.39 / −0.02 |
 | *E6b3* | *E5scr + terrain: plain/non-plain indicator on the well factor (`AMP_EXTRA=thickness,terrain`) and ridge + slope share on $k$ (`K_COV=terrain`)* | 4.15 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.45 / 0.42 / 0.17 | 3.29 / 0.49 | 0.78 / +0.12 / 0.60 / 0.14 |
 
 **What the runs show.**
@@ -971,7 +972,14 @@ rejected. The bottom is adopted for the storage outputs and the U6 cap (no new f
 to E5scr at query time), not for the default fit. Both runs used shallow tube wells in the shallow group everywhere;
 in north Karnataka these are about 35 m deep (fractured zone), so the bottoms there are too deep. Shallow tube wells
 are now assigned per tehsil (with the dug wells only where their median is within 1.5 × the dug wells' 75th
-percentile), and the storage numbers are to be recomputed with that rule before they are quoted as final.
+percentile). Rerun with that rule (E6b1b): the wells score as E5scr (4.07 m), the bucket's median is 502 mm, and
+69.6% of MWS-years have less than 10 mm of room at the end of the monsoon. The rule moved few wells: only 11 of KRU's
+77 tehsils (215 MWS) now put their shallow tube wells with the deep store, because in north Karnataka the MI Census
+dug wells are deep too (75th percentile 38 m in Gadag, 56 m in Ron), so the 35 m shallow tube wells there fall
+within 1.5 × of them. Those dug-well depths are doubtful for a weathered zone (WELL Labs and NAQUIM give 5–20 m in
+the Deccan basalt; Sangli's Aquifer I is 5–20 m thick), so the bottom may be too deep in north Karnataka; an absolute
+cap (or Pelletier's regolith thickness, or NAQUIM later) is the open choice. Since the store is full at the end of
+most monsoons either way, the U6 answer there does not change.
 
 *Terrain classes checked (09t).* The CoRE terrain raster on the mount (`terrain_raster_fabdam_pan_india.tif`, 30 m,
 codes 1–11, undocumented in the file) reproduces the API's per-MWS terrain shares exactly (non-negative regression of
