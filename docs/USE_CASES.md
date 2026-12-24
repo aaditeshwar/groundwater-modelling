@@ -40,8 +40,11 @@ Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md
 
 Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
 `SY_LAYERS` (rejected: wells much worse, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
-planned for the what-ifs: a switch moving part of the unmet shallow demand to the deep store (wells deepened), and
-the shortfall reported as irrigated area lost.
+in the what-ifs `DEEPEN=1` moves the unmet dry-season shallow demand to the deep store in the share of deep wells
+still working (wells deepened), and the query prints the unmet water also as hectares of a dry-season crop that can no
+longer be irrigated (`area_crop=`, default wheat). Test (E5scr, MWS 18_44157, a textile unit with `WELL_LIMIT=1`):
+unmet pumping is about 30 m³ a year after 24 years: the borewells there (50–100 m) stay well below the water table,
+which falls 2.4 m, so the limit hardly acts and the answer is the fall itself.
 
 ## 2. Common parameters
 
