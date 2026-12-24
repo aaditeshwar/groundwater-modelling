@@ -158,7 +158,10 @@ def main():
     if a.combine_out:
         COMBINE_OUT = ROOT / a.combine_out if not Path(a.combine_out).is_absolute() else Path(a.combine_out)
     if a.reuse_from:
-        REUSE = {f.name: f for f in (ROOT / a.reuse_from).glob("*/*__*/*.json") if not f.name.startswith("_")}
+        # an MWS overlapping several tehsils is fetched once: replies already in --reuse-from or in this run's own
+        # folder (another tehsil) are copied
+        REUSE = {f.name: f for src in (ROOT / a.reuse_from, OUT) for f in src.glob("*/*__*/*.json")
+                 if not f.name.startswith("_")}
         print(f"reusable replies: {len(REUSE)}")
     if a.combine_only:
         return combine()
@@ -211,6 +214,8 @@ def main():
                 log.flush()
                 continue
             f.write_text(json.dumps(body))
+            if REUSE is not None:
+                REUSE[f.name] = f
             done += 1
             time.sleep(a.sleep)
         print(f"{st}/{di}/{te}: {done} of {len(mws)} MWS saved, {fail} failed")
