@@ -426,6 +426,38 @@ def setup_stage1(D):
     return D
 
 
+# GRACE=<file> (2026-12-25, plan A5): the sub-basin's yearly change in total water storage from GRACE (99, May to
+# May, mm) as a soft constraint on the model's net yearly groundwater change, area-weighted over all MWS:
+# (model - GRACE) / GRACE_SIGMA x sqrt(GRACE_W). GRACE also holds the large reservoirs and soil moisture differences
+# between Mays, so GRACE_SIGMA is wide (default 40 mm).
+GRACE = _os.environ.get("GRACE", "")
+GRACE_SIGMA = float(_os.environ.get("GRACE_SIGMA", "40") or 40)
+GRACE_W = float(_os.environ.get("GRACE_W", "1") or 1)
+
+
+def setup_grace(D):
+    D.grace = None
+    if not GRACE:
+        return D
+    f1 = Path(GRACE) if Path(GRACE).is_absolute() else I / GRACE
+    g = pd.read_csv(f1)
+    g = g[g.year.isin(b49.YEARS)]
+    D.grace = dict(yi=g.year.map(b49.YEARS.index).values, obs=g.dtws_mm.values)
+    print(f"GRACE: {len(g)} water years, sigma {GRACE_SIGMA} mm, weight {GRACE_W}", flush=True)
+    return D
+
+
+def grace_resid(D, p, dd1, dd2):
+    if getattr(D, "grace", None) is None:
+        return np.array([])
+    hr = D.cls == "hard_rock"
+    sy2 = p["sd2"] if b49.DUAL_S2 else p["sy2"]
+    dS = -(dd1.sum(axis=2) * p["sy1"][:, None] + np.where(hr[:, None], dd2.sum(axis=2) * sy2[:, None], 0.0)) * 1000
+    w = D.area / D.area.sum()
+    mod = (dS * w[:, None]).sum(axis=0)  # mm per water year over the sub-basin
+    return (mod[D.grace["yi"]] - D.grace["obs"]) / GRACE_SIGMA * np.sqrt(GRACE_W)
+
+
 def s1_resid(D):
     if getattr(D, "s1", None) is None:
         return np.array([])
@@ -459,7 +491,7 @@ def resid(z, D, ob, A):
         yr = dd2.sum(axis=2).mean(axis=1)
         pen4 = [(np.median(yr[ix]) - obs) * w for _, obs, w, ix in D.deep_t]
     return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4), sf_resid(D),
-                           s1_resid(D)])
+                           s1_resid(D), grace_resid(D, p, dd1, dd2)])
 
 
 def fit_phys(D, ob, A, z0):
@@ -625,7 +657,7 @@ def transfer(D, W, ob, src):
 
 def main():
     t0 = time.time()
-    D = setup_kre(setup_stage1(setup_streamflow(setup_kcov(j52.setup(b49.load())))))
+    D = setup_kre(setup_grace(setup_stage1(setup_streamflow(setup_kcov(j52.setup(b49.load()))))))
     ob = D.ob
     if DEEP_TREND:
         deep_targets(D)
