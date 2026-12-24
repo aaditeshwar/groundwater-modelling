@@ -159,15 +159,68 @@ def setup_kcov(D):
     return D
 
 
+# K_RE=tehsil|gauge (2026-12-24, methodology §12.6): the drainage coefficient k varies around its regional value by
+# group, k_i = k_region x exp(u_g), with a prior u_g ~ N(0, K_RE_SD) (default 0.5, about x/÷1.65). In the KRU runs the
+# wells and the gauges pulled the regional drainage terms apart (E2 vs E2w3): one value per region cannot match both.
+#   tehsil: one u per tehsil with wells; MWS in tehsils without wells keep the regional k. A tehsil left out in the
+#           spatial test has its u reset to 0 before the refit, so its own wells never inform it.
+#   gauge:  one u per incremental gauge catchment (each MWS goes to the smallest catchment of a target gauge that holds
+#           it); MWS above no target gauge keep the regional k. These u are set by the gauges with the wells.
+K_RE = _os_re = __import__("os").environ.get("K_RE", "none")
+K_RE_SD = float(__import__("os").environ.get("K_RE_SD", "0.5"))
+
+
+def setup_kre(D):
+    D.n_kc = len(D.z0_all) - D.n_phys - D.n_lam  # covariate coefficients on k (K_COV), 0 or 2
+    D.kgrp, D.kre_names = np.full(D.n, -1), []
+    if K_RE == "tehsil":
+        tw = sorted(set(D.ob.tehsil[D.ob.source != "jaldoot"]))
+        pos = {t: j for j, t in enumerate(tw)}
+        D.kgrp = np.array([pos.get(t, -1) for t in D.tehsil])
+        D.kre_names = tw
+    elif K_RE == "gauge":
+        gs = [(A, name, idx) for name, idx, A, _ in getattr(D, "sf", [])
+              if len(getattr(D, "sf_obs", [])) and (D.sf_obs.gauge == name).any()]
+        best = np.full(D.n, np.inf)
+        for j, (A, name, idx) in enumerate(sorted(gs)):
+            D.kre_names.append(name)
+            take = idx[A < best[idx]]
+            D.kgrp[take], best[take] = j, A
+    elif K_RE != "none":
+        raise SystemExit(f"K_RE={K_RE}: use tehsil, gauge or none")
+    D.z0_all = np.concatenate([D.z0_all, np.zeros(len(D.kre_names))])
+    if D.kre_names:
+        n = np.bincount(D.kgrp[D.kgrp >= 0], minlength=len(D.kre_names))
+        print(f"k group effects ({K_RE}, prior sd {K_RE_SD}): {len(D.kre_names)} groups, MWS per group "
+              f"{n.min()}-{n.max()}, {np.mean(D.kgrp >= 0):.0%} of MWS in a group", flush=True)
+    return D
+
+
+def kre_reset(D, z, tehsils):
+    """zero the k effects of left-out tehsils (K_RE=tehsil) so the spatial refit starts without their wells' fit"""
+    if K_RE != "tehsil":
+        return z
+    z = z.copy()
+    for t in tehsils:
+        if t in D.kre_names:
+            z[D.n_phys + D.n_lam + D.n_kc + D.kre_names.index(t)] = 0.0
+    return z
+
+
 def split(D, z):
     return z[:D.n_phys], z[D.n_phys:D.n_phys + D.n_lam], z[D.n_phys + D.n_lam:]
 
 
 def params(D, zp, zk):
     p = b49.params_per_mws(D, zp)
-    if len(zk):
-        hi = b49.BOUNDS["hard_rock"]["k"][1]
+    nkc = getattr(D, "n_kc", len(zk))
+    hi = b49.BOUNDS["hard_rock"]["k"][1]
+    if nkc:
         p["k"] = np.clip(p["k"] * np.exp(np.where(D.cls == "hard_rock", zk[1], zk[0]) * D.zdd), 0, hi)
+    u = np.asarray(zk[nkc:])
+    if len(u):
+        g = getattr(D, "kgrp", None)
+        p["k"] = np.clip(p["k"] * np.exp(np.where(g >= 0, u[np.maximum(g, 0)], 0.0)), 0, hi)
     return p
 
 
@@ -295,7 +348,8 @@ def resid(z, D, ob, A):
     pen = list((zp - D.zprior) / D.zsig)
     lam = j52.LMAX / (1 + np.exp(-zl))
     pen2 = [(l - j52.PRIOR_L[k]) / j52.sd_l(k) for (k, _), l in zip(D.lab, lam)]
-    pen3 = list(np.asarray(zk) / 0.5)
+    nkc = getattr(D, "n_kc", len(zk))
+    pen3 = list(np.asarray(zk[:nkc]) / 0.5) + list(np.asarray(zk[nkc:]) / K_RE_SD)
     pen4 = []
     if DEEP_TREND:
         yr = dd2.sum(axis=2).mean(axis=1)
@@ -458,7 +512,7 @@ def transfer(D, W, ob, src):
 
 def main():
     t0 = time.time()
-    D = setup_streamflow(setup_kcov(j52.setup(b49.load())))
+    D = setup_kre(setup_streamflow(setup_kcov(j52.setup(b49.load()))))
     ob = D.ob
     if DEEP_TREND:
         deep_targets(D)
@@ -536,7 +590,7 @@ def main():
         Atr = trn.well.map(am).values
         if DEEP_TREND:
             deep_targets(D, exclude=grp, quiet=True)
-        zt = fit_phys(D, trn, Atr, z)
+        zt = fit_phys(D, trn, Atr, kre_reset(D, z, grp))
         g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
         a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
         tst = tst[tst.source != "jaldoot"].copy()
@@ -580,8 +634,15 @@ def main():
     amf = amp_values(W, gf, cf, ob.well.unique())
     zfp, zfl, zfk = split(D, zf)
     lam = j52.lambdas(D, zfl)[0]
-    if len(zfk):
-        print("drainage-density effect on k (alluvium, hard rock):", np.round(zfk, 3).tolist())
+    if D.n_kc:
+        print("drainage-density effect on k (alluvium, hard rock):", np.round(zfk[:D.n_kc], 3).tolist())
+    if D.kre_names:
+        u = np.asarray(zfk[D.n_kc:])
+        ke = pd.DataFrame(dict(kind=K_RE, group=D.kre_names, u=u, k_multiplier=np.exp(u),
+                               n_mws=np.bincount(D.kgrp[D.kgrp >= 0], minlength=len(u))))
+        ke.round(4).to_csv(P / "jointw_k_effects.csv", index=False)
+        print(f"k group effects: multiplier median {np.exp(np.median(u)):.2f}, range {np.exp(u.min()):.2f}-"
+              f"{np.exp(u.max()):.2f}; written jointw_k_effects.csv")
     pd.DataFrame([dict(source=k, group=c, weight=v) for (k, c), v in zip(D.lab, lam)]).round(3).to_csv(
         P / "jointw_weights.csv", index=False)
     pd.DataFrame([dict(cls=c, term=n, coef=v) for c, (b, rg) in cf.items()
