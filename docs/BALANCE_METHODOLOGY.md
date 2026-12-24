@@ -1091,6 +1091,37 @@ listed in §12.6.
    chosen drought years; U4 with an industry type or a draw; U5 with a number of bores or the largest sustainable;
    U6 with crop changes and works, each writing a table and the community figure.
 
+### 12.7 A two-stage prior from the basin's gauges
+
+*Why.* After the regulation screen only four gauges inside KRU (37 gauge-seasons) are fitted, too few to pin the
+drainage terms down or to let the recharge factor be freed (S2scr: deep wells 10.1 m). Gauges across the whole
+Krishna basin carry information on how much baseflow a catchment of a given climate, size and regulation gives in
+each season. Stage 1 learns that from coarse inputs and scores it on gauges it has not seen; stage 2 (53) takes its
+predictions at large nodes inside KRU as soft priors on the modelled drainage, weighted by 1/σ².
+
+*Stage 1* (`98_stage1.py`). Inputs per gauge catchment (MWS upstream on the graph), all from CoRE's fortnightly
+hydrology for the basin's 21,007 MWS (fetched for this; 23 MWS in three Telangana tehsils return no data): the
+season's P − runoff − ET and the two seasons before (mm/day), the season's rain, log catchment area, the share above
+dams and drainage density (B1's `dline` store). Target: log(seasonal mean Lyne–Hollick baseflow + 0.01 mm/day),
+seasons with 90% of days measured, 2017–24, gauges kept by the regulation screen, matched `ok`, at most 80% above
+dams (the share is a feature; with the 31% rule of the micro-watershed fit only 6 gauges remained, too few). Ridge
+regression on standardised features, its strength chosen by leave-one-gauge-out error.
+
+| Training set | Gauges / seasons | Leave-one-gauge-out RMSE (log) | r | Skill vs seasonal mean |
+|---|---|---|---|---|
+| all screened gauges | 20 / 243 | 1.40 | 0.78 | 0.41 |
+| without the four KRU stage-2 gauges | 17 / 189 | 1.16 | 0.84 | 0.63 |
+
+The second set is used, so that stage 2 does not count the KRU gauges' data twice. Its own errors understate the
+spread inside KRU: the KRU gauges, left out in the first set, have an RMSE of about 1.9 (003 1.42, 007 2.05, 040
+2.20), so stage 2 uses σ = 1.9 (a factor of about 6 either way: a weak prior). The prior is set at 44 nodes of KRU
+(MWS draining at least 500 km², all upstream inside KRU, thinned to one where the drainage enters a new doubling class
+so the same river is not counted many times), with the dam share set to 0 (the model's drainage is natural flow).
+
+*Stage 2* (`STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9` in 53): one residual per node and dry season,
+(log(modelled drainage above the node + 0.01) − stage-1 mean) / σ. Runs E7a (E5scr + the prior) and E7b (+ the
+recharge factor freed, `ANCHOR=none`) are running. The GRACE storage term is to follow when its download completes.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
