@@ -55,7 +55,7 @@ no source gives.
 Figure 1 shows the stores and flows. All flows are in mm over the MWS area per season (1 mm over 1 ha = 10 m³).
 Index $i$ = MWS, $y$ = water year, $s$ = season; $\Delta t_s$ = days in season $s$.
 
-![Stores (soil, surface water, shallow and deep aquifer) and flows of a rural MWS.](figures/fig_cross_section.png)
+![Stores (soil, surface water, shallow and deep aquifer) and flows of a rural MWS.](figures/fig_cross_section.png){width=85%}
 
 ### 3.1 Stores
 
@@ -330,7 +330,7 @@ inside a region, not the amount of data. Hence:
   that constrains the regional coefficients directly (river baseflow, §12).
 
 ### 6.3 Validation
-![The computation: inputs, the soil and surface step, the joint fit of the process model and well factor, validation and outputs.](figures/fig_flowchart.png)
+![The computation: inputs, the soil and surface step, the joint fit of the process model and well factor, validation and outputs.](figures/fig_flowchart.png){width=85%}
 
 - **Spatial:** each of the 40 tehsils left out in turn; parameters refitted without it; its wells predicted. This is
   the test for unmonitored MWS (U1).
@@ -437,7 +437,7 @@ Each row adds one change to the one above; scores with each tehsil left out (`us
 wells / median tehsil; (b) U1 dug wells; (c) U1 hybrid, unmonitored; (d) U1.1 closure Nov–May (mm); (e) U3
 dry-season anomaly r; (f) U3 deep-trend bias (m/yr) / rank r.
 
-![Scores of each run in the ladder, by use-case.](figures/fig_gains.png)
+![Scores of each run in the ladder, by use-case.](figures/fig_gains.png){width=85%}
 
 | Run | Change | (a) | (b) | (c) | (d) | (e) | (f) |
 |----------|-----------------------------------|----------|-----|-----|----|-----|----------|
@@ -496,9 +496,9 @@ closure.
 | persistence (last observed level) | 6.85 / 3.10 | 6.85 / 3.10 |
 | climatology (the well's mean level in that season, other years) | 6.84 / **1.32** | 6.84 / 1.32 |
 
-![Measured depth to water (points) and modelled depth at one typical well for each aquifer type (rows) and store (shallow store, dug wells, left; deep store, bore and tube wells, right), CLOSED5. Solid: final fit, carried to the well by its factor $A_w$ from its first May reading; dashed: seasonal changes predicted with the well's tehsil left out, added up from the same start. Each well is the one in its group whose leave-one-tehsil-out error is closest to the group's median; the error in each title is the RMSE of the well's seasonal changes.](figures/fig_well_timeseries.png)
+![Measured depth to water (points) and modelled depth at one typical well for each aquifer type (rows) and store (shallow store, dug wells, left; deep store, bore and tube wells, right), CLOSED5. Solid: final fit, carried to the well by its factor $A_w$ from its first May reading; dashed: seasonal changes predicted with the well's tehsil left out, added up from the same start. Each well is the one in its group whose leave-one-tehsil-out error is closest to the group's median; the error in each title is the RMSE of the well's seasonal changes.](figures/fig_well_timeseries.png){width=72%}
 
-![Measured against predicted, tehsil left out: mean monsoon and dry-season change per well, net yearly change per well, and deep-store trend per tehsil.](figures/fig_scatter.png)
+![Measured against predicted, tehsil left out: mean monsoon and dry-season change per well, net yearly change per well, and deep-store trend per tehsil.](figures/fig_scatter.png){width=85%}
 
 **What the ladder shows.**
 
@@ -569,7 +569,7 @@ By region (aquifer type × rainfall band), groups with 5 or more wells:
 | sedimentary, >1000 mm | deep | 5 / 3 | 3.89 | 3.79 | -0.03 | 3.05 | -0.46 | -0.60 | 5.4 / -0.3 |
 | sedimentary, >1000 mm | shallow | 72 / 4 | 2.98 | 3.77 | 0.21 | 2.74 | 0.62 | 0.09 | 5.2 / 3.3 |
 
-![Leave-one-tehsil-out performance by region and store, CLOSED5. (a) RMSE of seasonal change, model (filled) against predicting no change (open). (b) Mean seasonal swing, model (filled) against wells (open). Groups with 5 or more wells.](figures/fig_perf_regions.png)
+![Leave-one-tehsil-out performance by region and store, CLOSED5. (a) RMSE of seasonal change, model (filled) against predicting no change (open). (b) Mean seasonal swing, model (filled) against wells (open). Groups with 5 or more wells.](figures/fig_perf_regions.png){width=85%}
 
 **What this shows.**
 
@@ -756,9 +756,11 @@ season (gauges); skill is against predicting no change.
 | E0 | B4 parameters transferred, no refit | 4.83 / 0.29 / −0.11 | 4.11 / 0.37 / 0.00 | 8.25 / 0.10 / −0.37 | – | 3.22 / +3.09 / 0.46 / −4.93 |
 | E1 | refit on KRU wells, gauges scored only | 4.16 / 0.43 / 0.18 | **3.51** / **0.51** / **0.27** | 7.20 / 0.31 / −0.04 | **3.16** / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
 | E2 | + baseflow block, $w_Q = 1$ (`STREAMFLOW=1`) | **4.05** / **0.47** / **0.22** | 3.53 / 0.51 / 0.26 | **6.66** / **0.41** / **0.11** | 3.19 / 0.54 | 2.65 / +2.44 / 0.36 / −3.68 |
-| *E2w3* | *+ $w_Q = 3$ (final fit still running)* | 4.24 / 0.40 / 0.15 | 3.67 / 0.45 / 0.20 | 7.03 / 0.40 / 0.01 | 3.32 / 0.46 | **1.01** / **+0.25** / 0.17 / **−0.21** |
+| E2w3 | + $w_Q = 3$ | 4.24 / 0.40 / 0.15 | 3.67 / 0.45 / 0.20 | 7.03 / 0.40 / 0.01 | 3.32 / 0.46 | 1.01 / +0.25 / 0.17 / −0.21 |
+| E2w10 | + $w_Q = 10$: KRU default | 4.15 / 0.42 / 0.18 | 3.67 / 0.45 / 0.20 | **6.61** / **0.44** / **0.13** | 3.29 / 0.48 | **0.92** / **+0.06** / **0.45** / **0.03** |
 | *E1t* | *E1 with single tehsils left out* | running | | | | |
-| *E2w10* | *$w_Q = 10$* | running | | | | |
+| *E3g* | *E2 + $k$ per gauge catchment (`K_RE=gauge`)* | running | | | | |
+| *E3t* | *E2 + $k$ per tehsil (`K_RE=tehsil`)* | running | | | | |
 
 **What the runs show.**
 
@@ -774,29 +776,68 @@ season (gauges); skill is against predicting no change.
   (10 regions) and the exponent $\beta$ (12 regions) a little. Less drainage means more of the dry-season fall is pumping, and the left-out wells
   improve: all wells 4.16 → 4.05 m, deep-store wells most (7.20 → 6.66 m, skill −0.04 → 0.11). Baseflow bias falls
   from +3.10 to +2.44, still far too much flow. Temporal skill is unchanged (3.16 vs 3.19 m).
-- *A heavier weight fixes the baseflow but costs the wells (E2w3).* At $w_Q = 3$ the baseflow bias almost vanishes
-  (+0.25; KGE −4.93 → −0.21), but left-out wells get worse (4.24 m, r 0.40) and so do temporal ones (3.32 m). The
-  wells and the gauges pull the drainage terms apart: with the regional structure of §6.2, no single set of drainage
-  parameters matches both. The baseflow correlation also drops (0.36 → 0.17), so at this weight the fit matches the
-  level of baseflow without matching its pattern across gauges and years.
+- *At $w_Q = 3$ the baseflow level is right but the wells lose (E2w3).* The bias almost vanishes (+0.25; KGE
+  −4.93 → −0.21), but left-out wells get worse (4.24 m, r 0.40) and the baseflow correlation drops (0.36 → 0.17):
+  the fit lowers drainage everywhere without yet finding a pattern that suits both targets.
+- *At $w_Q = 10$ both targets are matched about as well as either alone (E2w10).* Baseflow is unbiased (+0.06) and
+  its correlation is the best of all runs (0.45); left-out wells are back to the E1 level (4.15 m against 4.16 m),
+  and deep-store wells are the best of all runs (6.61 m, skill 0.13). The fit gets there by a much smaller
+  drainage coefficient in every hard-rock region (median $k$ 0.47 in E1, 0.03 in E2w10) and a steeper recession
+  (exponent $\beta$ 1.0–1.2 → 1.9–2.7): drainage stays small until the water table nears the stream threshold
+  $d_0$ and then rises fast. No parameter sits at a bound, though $k$ in wet basalt (0.005) is close to zero. So the conflict at $w_Q = 3$ was a local compromise, not
+  a contradiction between the targets; with the gauges given enough weight the fit moves to a different shape of
+  recession that both accept. E2w10 is the working default for KRU.
 
-This is the trade-off the basin set-up was built to expose (§12.1). E2 is the working default for KRU. Whether a
-weight between 1 and 3 is better, and whether E2w10 confirms the trend, will be added when the runs finish.
+**Where the model works.** Figure 7 compares the runs region by region and gauge by gauge; Figure 8 gives E2w10's
+error by region and store, Figures 9 and 10 its well series and summaries.
+
+- *By aquifer.* Basalt holds most wells (277 shallow-store wells in 46 tehsils): RMSE 3.78 m against 4.31 m for no
+  change (skill 0.12, r 0.48). Granite-gneiss shallow wells (80) have smaller changes and little skill (2.84 against
+  2.98 m); schist-quartzite (30) almost none (4.46 against 4.59 m). Deep-store wells gain most where there are
+  enough of them: basalt 7.12 against 8.27 m (20 wells), granite-gneiss 3.68 against 4.03 m (18).
+- *By region.* The best groups are wet basalt shallow wells (> 1000 mm, 101 wells: skill 0.18, r 0.59), dry basalt
+  deep wells (< 750 mm: 0.16, r 0.55) and the few sedimentary shallow wells (0.16–0.26). The worst are the
+  granite-gneiss and schist groups with under 20 wells, where skill is 0.00–0.05. Refitting on the basin (E0 → E1)
+  helped most in schist-quartzite < 750 mm (7.33 → 4.62 m) and sedimentary < 750 mm deep wells (14.9 → 7.9 m),
+  regions that were barely represented in the pilot fit. Streamflow (E1 → E2w10) helped wet basalt deep wells most
+  (9.94 → 5.25 m), where E1 had drained too much.
+- *The swing is too small.* Across regions the model's mean seasonal swing is a fraction of the wells' (basalt
+  shallow wells 1.3–2.4 m against 5.9–6.2 m; Figure 8b). In Figure 10 the predicted monsoon rise is about a third
+  of the measured one and the dry-season fall is close to zero at most wells. This is now the largest error, and it
+  is the same in all runs, so it does not come from drainage; candidates are specific yield in basalt, the monsoon
+  recharge prior and the shrinkage of the well factor $A_w$ (median 0.75).
+- *The deep store declines too fast.* The model's deep store falls by about 0.4 m a year in most tehsils, while the
+  deep wells' long-term trend is near zero (Figure 10d).
+- *Baseflow is near zero in most dry seasons.* Observed dry-season baseflow at the six gauges is 0–40 mm, and zero
+  in many years, with peaks in a few wet years (2019, 2022). E0–E2 put 60–100 mm into the rivers every year
+  (Figure 7b); E2w10 gets the level (2–3 mm) but not the peaks, which may be late recession after a wet monsoon or
+  releases from small reservoirs not in GDW.
+
+![Upper Krishna (KRU), runs compared. (a) RMSE of seasonal well changes per region and store with whole districts left out, each run against predicting no change (open circle); groups with 5 or more wells. (b) Dry-season baseflow per gauge and water year, observed (black) and each run's final fit, mm + 1 on a log scale. (c) Observed against modelled baseflow for every gauge-season.](figures/fig_basin_runs_kru.png){width=85%}
+
+![KRU, E2w10: error by region and store with districts left out. (a) RMSE of seasonal change, model (filled) against no change (open). (b) Mean seasonal swing, model (filled) against wells (open). Groups with 5 or more wells.](figures/fig_perf_regions_kru.png){width=85%}
+
+![KRU, E2w10: measured depth to water (points) and modelled depth (solid: final fit; dashed: district left out) at one typical well per aquifer type and store, chosen as in Figure 4.](figures/fig_well_timeseries_kru.png){width=72%}
+
+![KRU, E2w10: measured against predicted with districts left out: mean monsoon and dry-season change per well, net yearly change per well (6 or more changes), and deep-store trend per tehsil.](figures/fig_scatter_kru.png){width=80%}
 
 ### 12.6 Next steps
 
-1. Finish E1t (one tehsil left out, for comparison with §10) and E2w10; choose $w_Q$.
-2. Loosen the conflict between wells and gauges rather than trade it: drainage parameters per tehsil or per gauge
-   catchment around the regional value (random effects), abstraction from rivers ($\hat E$, MI Census lift schemes),
-   and dry-season pumping from MI and CGWB as targets in their own right.
-3. Leave one gauge out to get a spatial score for baseflow.
-4. Rerun KRU with the last missing elevation tile (N16 E075) in place; then upper Bhima and the other Krishna
+1. Finish E1t (one tehsil left out, for comparison with §10).
+2. Drainage coefficient per gauge catchment or per tehsil around the regional value (`K_RE`, prior sd 0.5 on
+   $\log k$; E3g, E3t at $w_Q = 1$ and E3g3 at $w_Q = 3$ running), then at $w_Q = 10$. A tehsil left out has its
+   own effect reset before the refit, so its wells never inform it.
+3. The seasonal swing: specific yield in basalt, the monsoon recharge prior and the well-factor shrinkage, tested
+   against the swing by region (Figure 8b). Abstraction from rivers ($\hat E$, MI Census lift schemes), and
+   dry-season pumping from MI and CGWB as targets in their own right.
+4. Leave one gauge out to get a spatial score for baseflow.
+5. Rerun KRU with the last missing elevation tile (N16 E075) in place; then upper Bhima and the other Krishna
    sub-basins, in drainage order.
-5. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
+6. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
 
 ## Appendix A. The MWS drainage graph and gauge matching
 
-![MWS drainage graph](figures/fig_connectivity.png)
+![MWS drainage graph](figures/fig_connectivity.png){width=85%}
 
 *Figure A1. (a) The raster walk: from the outlet of MWS U (its cell with the largest catchment value) the path steps
 to the neighbouring cell carrying more water, across any gap between polygons, until it enters MWS V; V is U's
@@ -833,7 +874,7 @@ the other 5% are MWS that merely clip a large river: their largest cell is on th
 river's area, but only their own land drains through them. They are routed correctly but are kept out of gauge
 matching.
 
-![Gauge matching](figures/fig_gauge_matching.png)
+![Gauge matching](figures/fig_gauge_matching.png){width=85%}
 
 *Figure A2. (a) Snapping a gauge: the gauge's catchment is the largest raster value within 300 m, widened to 1 km and
 then 2.5 km while it is below 100 km² (a gauge placed off its river); the gauge is then matched to the MWS on the
