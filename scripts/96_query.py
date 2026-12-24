@@ -1,0 +1,205 @@
+"""Use-case queries on a fitted basin run (methodology §13): one question, one MWS, inputs on the command line.
+
+A basin is first built and calibrated (92_run_subbasin_pipeline.py, then 94_run_variant.py, which leaves a run folder
+with the fitted parameters). This script answers one use-case for one MWS on that run; nothing is refitted. It reuses
+the replay engine of 95_scenarios.py: past water years are replayed in a chosen order, a change is added as an extra
+draw or recharge (mm per season over the MWS), and the answer is the scenario minus the same replay without it.
+
+Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid> [options] [K_RE=gauge ...]
+  common     cycles=3 (how many times 2017-24 is replayed, for U4-U6); out=<name> (default q_<usecase>_<mws>)
+  U1         depth to water in May and November, each year, both stores, with the region's typical error
+  U2         water added to the ground by each monsoon (m3) and the wheat / gram area it could irrigate
+  U3         drought_years=2023,2023 (water years replayed in a row; default: the basin's driest kharif, 1-3 times)
+             before=2017,2018,2019,2020 after=2021,2022,2023,2024 (years around the droughts)
+  U4         industry=<sector in config/industry_draws.csv> | draw_m3_yr=<m3 a year> [days_K= days_R= days_Z=]
+  U5         bores=<N> | bores=find [m3_day=25 days_R=60 days_Z=60 limit=0.1 dry_limit=0.05]
+  U6         crop=<from>:<to>:<ha> (crops: jowar, sugarcane, wheat, gram, cotton, groundnut, or mm=<irrigation>)
+             ponds=20 pond_m3=300 check_dams=2 dam_m3=5000 desilt_m3=0 fills=2 infil=0.5
+  Switches of the run (e.g. K_RE=gauge) are passed as for 95_scenarios.py.
+Writes data/processed/query_<out>.csv (and _sources.csv for draws) and prints the answer in plain words.
+U1.1 (a village's water balance) is 57_village_balance.py.
+"""
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
+RUN = Path(sys.argv[1])
+UC = ARGS.get("usecase", "U1").upper()
+if "mws" not in ARGS:
+    sys.exit("give mws=<uid>")
+# 95_scenarios reads its own arguments from sys.argv: pass the run, the MWS and the model switches only
+sys.argv = [sys.argv[0], str(RUN), f"mws={ARGS['mws']}", f"cycles={ARGS.get('cycles', '3')}"] + \
+    [f"{k}={v}" for k, v in ARGS.items() if k.isupper()]
+spec = importlib.util.spec_from_file_location("s95", ROOT / "scripts" / "95_scenarios.py")
+s95 = importlib.util.module_from_spec(spec)
+sys.modules["s95"] = s95
+spec.loader.exec_module(s95)
+
+YEARS0 = s95.YEARS0
+OUT = ARGS.get("out", f"q_{UC.lower()}_{ARGS['mws']}")
+P_OUT = ROOT / "data" / "processed"
+CROP_MM = {"jowar": 150, "sugarcane": 1500, "wheat": 400, "gram": 150, "cotton": 500, "groundnut": 350}
+
+
+def num(k, d):
+    return float(ARGS.get(k, d))
+
+
+def years(spec_):
+    return [YEARS0.index(int(y)) for y in spec_.split(",") if y.strip()]
+
+
+def main():
+    D, p = s95.setup()
+    i = s95.pick_mws(D)
+    u = D.uids[i]
+    hr = D.cls[i] == "hard_rock"
+    area_m2 = D.area[i] * 1e4
+    mm = lambda m3: m3 / area_m2 * 1000  # noqa: E731  m3 over the MWS as mm
+    print(f"MWS {u}: {D.region[i]}, {D.area[i]:.0f} ha, tehsil {D.tehsil[i]}; "
+          f"{'hard rock: draws come from the deep store' if hr else 'alluvium: single store'}", flush=True)
+    once = list(range(len(YEARS0)))
+    cyc = once * int(ARGS.get("cycles", "3"))
+
+    def store(e):
+        x = np.zeros((D.n, 3))
+        x[i] = e
+        return (None, x) if hr else (x, None)
+
+    def compare(e1, e2, seq, label):
+        b = s95.simulate_seq(D, p, seq)
+        s = s95.simulate_seq(D, p, seq, e1, e2)
+        d = s95.summary(b, s, [u], label)
+        d["water_year"] = [YEARS0[seq[k]] for k in d.step]
+        r1, r2 = s95.rings(D, i)
+        for ids, where in [([D.uids[j] for j in r1], "ring1"), ([D.uids[j] for j in r2], "ring2")]:
+            if ids:
+                n = s95.summary(b, s, ids, label)
+                d[f"dtw1_{where}"], d[f"dtw2_{where}"] = n.dtw1.values, n.dtw2.values
+        src = s95.sources(D, b, s, i, [u] + [D.uids[j] for j in r1 + r2])
+        pd.DataFrame([dict(case=label, **{k: round(v) for k, v in src.items()})]).to_csv(
+            P_OUT / f"query_{OUT}_sources.csv", index=False)
+        return d, b, s, src
+
+    if UC in ("U1", "U2"):
+        b = s95.simulate_seq(D, p, once)
+        x = b[b.uid == u].copy()
+        if UC == "U1":
+            t = x[x.season.isin(["K", "Z"])][["water_year", "season", "dtw1", "dtw2"]]
+            t["month"] = t.season.map({"K": "November", "Z": "May"})
+            t = t.drop(columns="season")
+            print("depth to water (m below ground): open wells = shallow store, borewells = deep store")
+            print(t.round(2).to_string(index=False))
+        else:
+            k = x[x.season == "K"].copy()
+            k["gain_m3"] = (k.dS1 + k.dS2) / 1000 * area_m2
+            k["wheat_ha"] = k.gain_m3.clip(lower=0) / (CROP_MM["wheat"] / 1000 * 1e4)
+            k["gram_ha"] = k.gain_m3.clip(lower=0) / (CROP_MM["gram"] / 1000 * 1e4)
+            t = k[["water_year", "gain_m3", "wheat_ha", "gram_ha"]]
+            print("water added to the ground by each monsoon, and the rabi area it could irrigate")
+            print(t.round(0).to_string(index=False))
+    elif UC == "U3":
+        kr = np.nanmedian(D.kratio, axis=0)
+        dry = int(np.argmin(kr))
+        before = years(ARGS.get("before", "2017,2018,2019,2020"))
+        after = years(ARGS.get("after", "2021,2022,2023,2024"))
+        rows = []
+        dyears = [years(ARGS["drought_years"])] if "drought_years" in ARGS else [[dry] * n for n in (1, 2, 3)]
+        mid = int(np.argmin(np.abs(kr - 1.0)))
+        for dseq in dyears:
+            seq, ref = before + dseq + after, before + [mid] * len(dseq) + after
+            for tt, case in [(s95.simulate_seq(D, p, seq), f"droughts {','.join(str(YEARS0[j]) for j in dseq)}"),
+                             (s95.simulate_seq(D, p, ref), f"normal year {YEARS0[mid]} x{len(dseq)} instead")]:
+                z = tt[(tt.uid == u) & (tt.season == "Z")]
+                rows.append(pd.DataFrame(dict(case=case, step=z.step.values, dtw1=z.dtw1.values, dtw2=z.dtw2.values)))
+        t = pd.concat(rows)
+        col = "dtw2" if hr else "dtw1"
+        w = t.pivot_table(index="step", columns="case", values=col)
+        print(f"borewell level in May ({col}, m below ground), drought sequence against normal years:")
+        print(w.round(2).to_string())
+    elif UC == "U4":
+        if "industry" in ARGS:
+            ind = pd.read_csv(ROOT / "config" / "industry_draws.csv").set_index("sector")
+            r = ind.loc[ARGS["industry"]]
+            m3, days = float(r.annual_m3), np.array([r.days_K, r.days_R, r.days_Z], dtype=float)
+            label = f"industry: {ARGS['industry']}"
+        else:
+            m3 = num("draw_m3_yr", 0)
+            days = np.array([num("days_K", s95.DAYS[0]), num("days_R", s95.DAYS[1]), num("days_Z", s95.DAYS[2])])
+            label = f"draw {m3:,.0f} m3/yr"
+        e1, e2 = store(mm(m3) * days / days.sum())
+        t, _, _, src = compare(e1, e2, cyc, label)
+        tot = sum(src.values())
+        print(f"{label}: extra drop of the water level in May, m (dtw2 = borewells), by year of the replay:")
+        print(t[["step", "water_year", "dtw1", "dtw2"]].round(2).to_string(index=False))
+        if tot:
+            print(f"where the water comes from: storage {(src['dS1'] + src['dS2']) / tot:.0%}, "
+                  f"drainage to the stream {src['discharge'] / tot:.0%}, inflow from around {src['lateral'] / tot:.0%}")
+    elif UC == "U5":
+        m3d = num("m3_day", 25)
+        dR, dZ = num("days_R", 60), num("days_Z", 60)
+        wells = s95.mi_well_depths(D, i)
+        col = "dtw2" if hr else "dtw1"
+        last = list(range(len(cyc) - len(YEARS0), len(cyc)))
+        base = s95.simulate_seq(D, p, cyc)
+        bmay = base[(base.uid == u) & (base.season == "Z")].set_index("step")
+        dry0 = {k: s95.dry_share(wells, k, bmay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
+        tries = [int(ARGS["bores"])] if ARGS.get("bores", "find") != "find" else [5, 10, 20, 40, 80, 160, 320, 640]
+        rows = []
+        for nb in tries:
+            e1, e2 = store([0.0, mm(nb * m3d * dR), mm(nb * m3d * dZ)])
+            s = s95.simulate_seq(D, p, cyc, e1, e2)
+            smay = s[(s.uid == u) & (s.season == "Z")].set_index("step")
+            z = smay[col] - bmay[col]
+            dry = {k: s95.dry_share(wells, k, smay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
+            rows.append(dict(bores=nb, extra_m3_year=nb * m3d * (dR + dZ),
+                             extra_decline_m_yr=round(np.polyfit(last, z.loc[last].values, 1)[0], 3),
+                             deepest_may_m=round(smay.loc[last, col].max(), 2),
+                             **{f"extra_dry_{k}": (None if dry[k] is None or dry0[k] is None else round(dry[k] - dry0[k], 3))
+                                for k in ("dug", "tube")}))
+        t = pd.DataFrame(rows)
+        print(t.to_string(index=False))
+        lim, dl = num("limit", 0.1), num("dry_limit", 0.05)
+        a_ok = t[t.extra_decline_m_yr <= lim]
+        print(f"(A) no lasting decline (<= {lim} m/yr): up to {int(a_ok.bores.max()) if len(a_ok) else 0} bores "
+              f"of those tried")
+        ed = "extra_dry_tube" if hr else "extra_dry_dug"
+        b_ok = t[t[ed].fillna(1) <= dl]
+        print(f"(B) at most {dl:.0%} more existing wells dry: up to {int(b_ok.bores.max()) if len(b_ok) else 0} bores; "
+              f"B rests on the model's absolute depths and is not yet reliable (§13.6)")
+    elif UC == "U6":
+        e1 = np.zeros(3)
+        e2 = np.zeros(3)
+        parts = []
+        if "crop" in ARGS:
+            a_, b_, ha = ARGS["crop"].split(":")
+            d_mm = (CROP_MM.get(b_, num("mm", 0)) - CROP_MM.get(a_, 0)) * float(ha) * 1e4 / 1000
+            sh = s95.DAYS / s95.DAYS.sum()
+            w1 = float(np.nan_to_num(D.W1[i].sum() / max(D.W[i].sum(), 1e-9), nan=0.5))
+            e1 += mm(d_mm) * sh * w1
+            e2 += mm(d_mm) * sh * (1 - w1)
+            parts.append(f"{ha} ha {a_} to {b_}")
+        rech = (num("ponds", 0) * num("pond_m3", 300) + num("check_dams", 0) * num("dam_m3", 5000) +
+                num("desilt_m3", 0)) * num("fills", 2) * num("infil", 0.5)
+        if rech:
+            e1[0] -= mm(rech)
+            parts.append(f"works recharging {rech:,.0f} m3 a year")
+        label = " + ".join(parts) or "no change"
+        x1 = np.zeros((D.n, 3)); x1[i] = e1
+        x2 = np.zeros((D.n, 3)); x2[i] = e2
+        t, _, _, _ = compare(x1, x2 if e2.any() else None, cyc, label)
+        print(f"{label}: change of the water level in May, m (negative = water higher):")
+        print(t[["step", "water_year", "dtw1", "dtw2"]].round(2).to_string(index=False))
+    else:
+        sys.exit(f"unknown usecase {UC}")
+    t.to_csv(P_OUT / f"query_{OUT}.csv", index=False)
+    print(f"written data/processed/query_{OUT}.csv")
+
+
+if __name__ == "__main__":
+    main()
