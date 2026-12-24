@@ -116,8 +116,8 @@ for k, r in enumerate(gauges):
     a.set_yscale("log")
     a.set_ylim(FLOOR * 0.8, None)
     lab = str(getattr(r, ncol)).split("(")[0].strip()
-    tag = "; regulated, not fitted" if r.stationCode in REG else ""
-    a.set_title(f"{lab} ({A:,.0f} km², {r.share_above_dams:.0%} above dams{tag})", loc="left", fontsize=8)
+    tag = "; regulated" if r.stationCode in REG else ""
+    a.set_title(f"{lab} ({A:,.0f} km², {r.share_above_dams:.0%} above dams{tag})", loc="left", fontsize=7.5)
     if k % 2 == 0:
         a.set_ylabel("mm/day")
 for k in range(len(gauges), nr * 2):
