@@ -271,6 +271,38 @@ def deep_targets(D, exclude=None, quiet=False):
               {r: (round(o, 2), int(g.loc[r, "n"])) for r, o, _, _ in D.deep_t})
 
 
+# SHALLOW_TREND=1 (2026-12-25, plan A5): as DEEP_TREND, for the shallow store: per region, the model's mean yearly
+# change in shallow-store depth (median over the MWS with shallow wells) is held to the median trend of those wells'
+# May (pre-monsoon) depths over the fit years (Theil-Sen, wells with at least 5 Mays), standard error 0.5 m/yr /
+# sqrt(wells). Why: the wells are fitted as seasonal changes reset each May and November, so a steady drift in storage
+# costs them nothing; the model gained 70-160 mm a year of storage where GRACE shows 34 (E5scr, E7b-E7g).
+SHALLOW_TREND = __import__("os").environ.get("SHALLOW_TREND", "0") == "1"
+
+
+def shallow_targets(D, exclude=None, quiet=False):
+    from scipy.stats import theilslopes
+    o = D.lev_obs
+    o = o[(o.after == "Z") & (~o.deep.astype(bool)) & o.uid.isin(D.ix) & o.year_end.isin(b49.YEARS)]
+    ex = set([exclude] if isinstance(exclude, str) else (exclude or []))
+    rows = []
+    for (src, sid, u), x in o.groupby(["source", "station_id", "uid"]):
+        x = x.dropna(subset=["dtw_m"]).drop_duplicates("year_end")
+        if len(x) >= 5 and D.tehsil[D.ix[u]] not in ex:
+            rows.append(dict(uid=u, trend=theilslopes(x.dtw_m.values, x.year_end.values)[0]))
+    t = pd.DataFrame(rows)
+    D.shallow_t = []
+    if not len(t):
+        return
+    t["r"] = t.uid.map(lambda u: D.region[D.ix[u]])
+    g = t.groupby("r").agg(obs=("trend", "median"), n=("trend", "size"),
+                           idx=("uid", lambda u: sorted(set(D.ix[x] for x in u))))
+    g = g[g.n >= 5]
+    D.shallow_t = [(r, row.obs, np.sqrt(row.n) / 0.5, np.array(row.idx)) for r, row in g.iterrows()]
+    if not quiet:
+        print("shallow-trend targets (m/yr, + = deepening):",
+              {r: (round(o_, 2), int(g.loc[r, "n"])) for r, o_, _, _ in D.shallow_t})
+
+
 # STREAMFLOW=<w> (2026-12-24, methodology §12.3): river baseflow at CWC gauges as a second target. For each gauge with
 # at most GAUGE_MAX_DAMS of its catchment above dams (81), the modelled baseflow in a season is the area-weighted mean
 # drainage D of the model MWS upstream of it (86 graph, gauge MWS included); the observed one is the Lyne-Hollick
@@ -490,6 +522,9 @@ def resid(z, D, ob, A):
     if DEEP_TREND:
         yr = dd2.sum(axis=2).mean(axis=1)
         pen4 = [(np.median(yr[ix]) - obs) * w for _, obs, w, ix in D.deep_t]
+    if SHALLOW_TREND:
+        yr1 = dd1.sum(axis=2).mean(axis=1)
+        pen4 = list(pen4) + [(np.median(yr1[ix]) - obs) * w for _, obs, w, ix in getattr(D, "shallow_t", [])]
     return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4), sf_resid(D),
                            s1_resid(D), grace_resid(D, p, dd1, dd2)])
 
@@ -661,6 +696,8 @@ def main():
     ob = D.ob
     if DEEP_TREND:
         deep_targets(D)
+    if SHALLOW_TREND:
+        shallow_targets(D)
     print(f"switches: CLOSED {b49.CLOSED}, PUMP_YEAR {b49.PUMP_YEAR}, HOMES {b49.HOMES}, DEEP_TREND {DEEP_TREND}")
     W = well_covariates(D)
     print(f"amplification: region intercepts {AMP_REGION}, extra covariates {AMP_EXTRA}; k covariate {K_COV}")
@@ -735,6 +772,8 @@ def main():
         Atr = trn.well.map(am).values
         if DEEP_TREND:
             deep_targets(D, exclude=grp, quiet=True)
+        if SHALLOW_TREND:
+            shallow_targets(D, exclude=grp, quiet=True)
         zt = fit_phys(D, trn, Atr, kre_reset(D, z, grp))
         g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
         a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
@@ -746,6 +785,8 @@ def main():
         print(f"  left out {t if isinstance(t, str) else f'fold of {len(t)} tehsils'} ({time.time() - t0:.0f}s)", flush=True)
     if DEEP_TREND:
         deep_targets(D, quiet=True)
+    if SHALLOW_TREND:
+        shallow_targets(D, quiet=True)
     sp = pd.concat(preds)
     if "ddtw_raw" in sp:
         sp["ddtw"] = sp.ddtw_raw
