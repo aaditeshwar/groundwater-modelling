@@ -54,6 +54,17 @@ first["wy"] = [YEARS[s] for s in first.step]
 title_mws = f"Micro-watershed {uid} ({region.replace('|', ', ').replace('P', 'rain ')})"
 
 
+import textwrap
+
+SHORT = {"dairy": "dairy / food unit", "sugar_mill": "sugar mill (Nov-Apr)", "textile_unit": "textile dyeing unit",
+         "tannery": "tannery", "data_centre": "data centre", "bottling_kaladera": "bottling plant",
+         "textile_cluster": "textile cluster (10 units)"}
+
+
+def title(ax, text, width=70):
+    ax.set_title("\n".join(textwrap.wrap(text, width)), loc="left", fontsize=9)
+
+
 def save(fig, name):
     fig.tight_layout()
     fig.savefig(FIG / f"fig_uc_{name}_{TAG}.png", dpi=220)
@@ -76,8 +87,8 @@ for col, name, c in [("dtw1", "open wells (shallow layer)", SHALLOW), ("dtw2", "
         ax.fill_between(t, d - e / 2, d + e / 2, color=c, alpha=0.12, lw=0)
 ax.invert_yaxis()
 ax.set_ylabel("water below the ground (m)")
-ax.set_title(f"U1. How deep is the water? {title_mws}\nNovember (after the monsoon) and May (before it); "
-             "shaded: typical error", loc="left", fontsize=9)
+title(ax, f"U1. How deep is the water? {title_mws}. November (after the monsoon) and May (before it); "
+      "shaded: typical error of the model")
 ax.legend(frameon=False, fontsize=8)
 save(fig, "u1")
 
@@ -94,8 +105,8 @@ for r in k.itertuples():
                 va="bottom", fontsize=7)
 ax.axhline(0, color=GREY, lw=0.6)
 ax.set_ylabel("water added to the ground,\nmillion m³" if np.isfinite(area_ha) else "water added (mm)")
-ax.set_title(f"U2. Water stored by the monsoon, for the rabi crop. {title_mws}\n"
-             "Wheat needs about 400 mm of irrigation, gram (chickpea) about 150 mm", loc="left", fontsize=9)
+title(ax, f"U2. Water stored in the ground by the monsoon, for the rabi crop. {title_mws}. Wheat needs about "
+      "400 mm of irrigation, gram (chickpea) about 150 mm")
 save(fig, "u2")
 
 # U3: droughts in a row
@@ -115,8 +126,8 @@ ax.axvspan(4.5, 7.5, color="#fdd49e", alpha=0.35, lw=0)
 ax.invert_yaxis()
 ax.set_xlabel("year")
 ax.set_ylabel("water below the ground in May (m)")
-ax.set_title(f"U3. What droughts in a row do to the borewell water. {title_mws}\n"
-             "Shaded: the drought years (the driest kharif of 2017-24, repeated)", loc="left", fontsize=9)
+title(ax, f"U3. What droughts in a row do to the borewell water. {title_mws}. Shaded: the drought years "
+      "(the driest kharif of 2017-24, repeated)")
 ax.legend(frameon=False, fontsize=8)
 save(fig, "u3")
 
@@ -132,19 +143,26 @@ for c in cases:
                      y5=x.dtw2.get(4, np.nan), y10=x.dtw2.get(9, np.nan), y20=x.dtw2.get(19, np.nan),
                      stream=s.discharge / tot if tot else np.nan))
 T = pd.DataFrame(rows).sort_values("m3")
-fig, ax = plt.subplots(figsize=(7.2, 0.55 * len(T) + 1.6))
+big = T[T.sector == "textile_cluster"]
+T = T[T.sector != "textile_cluster"]
+fig, ax = plt.subplots(figsize=(7.2, 0.6 * len(T) + 1.9))
 yy = np.arange(len(T))
 for k_, (c_, lab) in enumerate([("y5", "after 5 years"), ("y10", "after 10 years"), ("y20", "after 20 years")]):
     ax.barh(yy + (k_ - 1) * 0.26, T[c_], height=0.25, color=["#fcbba1", "#fb6a4a", "#a50f15"][k_], label=lab)
 for j, r in enumerate(T.itertuples()):
-    ax.text(max(r.y20, 0) + 0.05, j + 0.26, f"{r.m3 / 1000:,.0f} thousand m³ a year; {r.stream:.0%} of it from the "
-            "stream", va="center", fontsize=7, color=GREY)
-ax.set_yticks(yy, [l.split(",")[0] for l in T.label])
+    ax.text(max(r.y20, 0) + 0.05, j + 0.26, f"{r.m3 / 1000:,.0f} thousand m³ a year; {r.stream:.0%} from the stream",
+            va="center", fontsize=7, color=GREY)
+ax.set_yticks(yy, [SHORT.get(sct, sct) for sct in T.sector])
 ax.set_xlabel("extra drop of the borewell water level in May (m)")
-ax.set_title(f"U4. If a new industry drew groundwater here. {title_mws}\nThe rest of the water comes out of the "
-             "ground store; the stream below dries earlier by the share shown", loc="left", fontsize=9)
+note = ""
+if len(big):
+    b0 = big.iloc[0]
+    note = (f" A textile cluster of 10 units ({b0.m3 / 1e6:.1f} million m³ a year) would lower it by {b0.y5:.0f} m in "
+            f"5 years and {b0.y20:.0f} m in 20.")
+title(ax, f"U4. If a new industry drew groundwater here. {title_mws}. The share \"from the stream\" is water that "
+      "would have flowed out in the stream; the rest comes out of the ground store." + note, 80)
 ax.legend(frameon=False, fontsize=8, loc="lower right")
-ax.set_xlim(0, max(T.y20.max() * 1.9, 1))
+ax.set_xlim(0, max(T.y20.max() * 2.6, 1))
 save(fig, "u4")
 
 # U5: more borewells, two ways of setting the limit
@@ -165,8 +183,8 @@ ax[1].set_xscale("log")
 ax[1].set_xlabel("new borewells")
 ax[1].set_ylabel("existing wells that go dry\nin the driest May (extra %)")
 ax[1].set_title("(b) existing wells run dry?", loc="left", fontsize=9)
-fig.suptitle(f"U5. How many more borewells? {title_mws}. Each new bore: 25 m³ a day for 120 days", fontsize=9,
-             x=0.01, ha="left")
+fig.suptitle("\n".join(textwrap.wrap(f"U5. How many more borewells? {title_mws}. Each new bore: 25 m³ a day for "
+                                     "120 days of rabi and summer", 95)), fontsize=9, x=0.01, ha="left")
 save(fig, "u5")
 
 # U6: works and crops compared, change in the May water level after 10 years
@@ -182,7 +200,7 @@ ax.barh(yy + 0.18, V.open, height=0.34, color=SHALLOW, label="open wells")
 ax.barh(yy - 0.18, V.bore, height=0.34, color=DEEP, label="borewells")
 ax.axvline(0, color=GREY, lw=0.6)
 ax.set_yticks(yy, [o.replace("+ tank desilting", "ponds, check dams + tank desilting") for o in V.option])
-ax.set_xlabel("change of the water level in May after 10 years (m; + = water higher)")
-ax.set_title(f"U6. Works and crops compared. {title_mws}", loc="left", fontsize=9)
+ax.set_xlabel("m (+ = water higher)")
+title(ax, f"U6. Works and crops compared. {title_mws}. Change of the water level in May after 10 years")
 ax.legend(frameon=False, fontsize=8)
 save(fig, "u6")
