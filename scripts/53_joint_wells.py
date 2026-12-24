@@ -381,6 +381,62 @@ def sf_model(D):
     return out
 
 
+# STAGE1=<file> (2026-12-25, plan A5, stage 2): a soft prior on the modelled drainage above large nodes, from the
+# stage-1 model (98_stage1.py, trained on the screened Krishna gauges outside the stage-2 set): one residual per node
+# and season, (log(modelled drainage above the node, mm/day + 0.01) - stage-1 mean) / sigma, times sqrt(STAGE1_W).
+# STAGE1_SIGMA overrides the file's sigma (the stage-1 errors at the KRU gauges were larger than its own leave-one-
+# gauge-out errors, 1.9 against 1.0-1.3, so 1.9 is the honest spread). STAGE1_SEASONS: default R,Z as the gauges.
+STAGE1 = _os.environ.get("STAGE1", "")
+STAGE1_W = float(_os.environ.get("STAGE1_W", "1") or 1)
+STAGE1_SIGMA = float(_os.environ.get("STAGE1_SIGMA", "0") or 0)
+STAGE1_SEASONS = ["KRZ".index(x) for x in _os.environ.get("STAGE1_SEASONS", "R,Z").split(",")]
+
+
+def setup_stage1(D):
+    D.s1 = None
+    if not STAGE1:
+        return D
+    f1 = Path(STAGE1) if Path(STAGE1).is_absolute() else I / STAGE1  # a bare name is read from data/interim
+    pr = pd.read_csv(f1, dtype={"uid": str})
+    pr = pr[pr.uid.isin(D.ix) & pr.year.isin(b49.YEARS)]
+    pr["s"] = pr.season.map({"K": 0, "R": 1, "Z": 2})
+    pr = pr[pr.s.isin(STAGE1_SEASONS)]
+    lk = pd.read_csv(I / "mws_connectivity.csv.gz", dtype=str, usecols=["uid", "downstream"]).fillna("")
+    ups = lk[lk.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
+
+    def upset(u):
+        out, st = {u}, [u]
+        while st:
+            for v in ups.get(st.pop(), []):
+                if v not in out:
+                    out.add(v)
+                    st.append(v)
+        return out
+    nodes = {}
+    for u in pr.uid.unique():
+        idx = np.array(sorted(D.ix[v] for v in upset(u) if v in D.ix))
+        nodes[u] = idx
+    sig = np.full(len(pr), STAGE1_SIGMA) if STAGE1_SIGMA > 0 else pr.sigma_log.values
+    D.s1 = dict(idx=[nodes[u] for u in pr.uid], yi=pr.year.map(b49.YEARS.index).values, s=pr.s.values,
+                mean=pr.mean_log.values, sig=sig)
+    if getattr(D, "dis_store", None) is None:
+        D.dis_store = np.zeros((D.n, len(b49.YEARS), 3))
+    print(f"stage-1 prior: {pr.uid.nunique()} nodes, {len(pr)} node-seasons, sigma {np.median(sig):.2f}, "
+          f"weight {STAGE1_W}", flush=True)
+    return D
+
+
+def s1_resid(D):
+    if getattr(D, "s1", None) is None:
+        return np.array([])
+    s1, out = D.s1, []
+    for idx, yi, s, mu, sg in zip(s1["idx"], s1["yi"], s1["s"], s1["mean"], s1["sig"]):
+        a = D.area[idx]
+        v = (D.dis_store[idx, yi, s] * a).sum() / a.sum() / b49.DAYS[s]  # mm/day over the node's catchment
+        out.append((np.log(max(v, 0.0) + 0.01) - mu) / sg * np.sqrt(STAGE1_W))
+    return np.array(out)
+
+
 def sf_resid(D):
     if SF_W <= 0 or not len(getattr(D, "sf_obs", [])):
         return np.array([])
@@ -402,7 +458,8 @@ def resid(z, D, ob, A):
     if DEEP_TREND:
         yr = dd2.sum(axis=2).mean(axis=1)
         pen4 = [(np.median(yr[ix]) - obs) * w for _, obs, w, ix in D.deep_t]
-    return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4), sf_resid(D)])
+    return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4), sf_resid(D),
+                           s1_resid(D)])
 
 
 def fit_phys(D, ob, A, z0):
@@ -568,7 +625,7 @@ def transfer(D, W, ob, src):
 
 def main():
     t0 = time.time()
-    D = setup_kre(setup_streamflow(setup_kcov(j52.setup(b49.load()))))
+    D = setup_kre(setup_stage1(setup_streamflow(setup_kcov(j52.setup(b49.load())))))
     ob = D.ob
     if DEEP_TREND:
         deep_targets(D)
