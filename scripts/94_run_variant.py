@@ -52,6 +52,8 @@ def main():
         k, v = kv.split("=", 1)
         env[k] = resolve(v, vd)
     print(f"variant {name} in {d}; switches on top of CLOSED5: {sys.argv[2:]}", flush=True)
+    import json
+    (d / "switches.json").write_text(json.dumps(dict(kv.split("=", 1) for kv in sys.argv[2:] if "=" in kv), indent=1))
     with open(d / "run.log", "w") as log:
         p = subprocess.Popen([sys.executable, "scripts/53_joint_wells.py", "."], cwd=d, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

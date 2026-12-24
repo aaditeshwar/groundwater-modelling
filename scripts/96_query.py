@@ -32,6 +32,14 @@ RUN = Path(sys.argv[1])
 UC = ARGS.get("usecase", "U1").upper()
 if "mws" not in ARGS:
     sys.exit("give mws=<uid>")
+# the run's own switches (94 writes switches.json; for older runs pass them, e.g. K_RE=gauge GAUGE_SCREEN=1)
+import json  # noqa: E402
+_sw = RUN / "switches.json"
+if _sw.exists():
+    for k, v in json.loads(_sw.read_text()).items():
+        ARGS.setdefault(k, v)
+else:
+    print(f"note: {_sw} not found; the run's switches must be given on the command line", flush=True)
 # 95_scenarios reads its own arguments from sys.argv: pass the run, the MWS and the model switches only
 sys.argv = [sys.argv[0], str(RUN), f"mws={ARGS['mws']}", f"cycles={ARGS.get('cycles', '3')}"] + \
     [f"{k}={v}" for k, v in ARGS.items() if k.isupper()]
