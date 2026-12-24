@@ -168,6 +168,9 @@ WELL_LIMIT = os.environ.get("WELL_LIMIT", "0") == "1"
 # SY_LAYERS=1 (plan A2b): specific yield of the hard-rock shallow store falls with depth: sy1 down to the split depth
 #   (halfway between d0 and the bottom), sy1 x m below it, m fitted per class (0.2-1, prior 0.5). Needs a bottom.
 SHALLOW_BOTTOM = os.environ.get("SHALLOW_BOTTOM", "0") == "1"
+# DEEPEN=1 (2026-12-25, for what-if queries with WELL_LIMIT): unmet dry-season demand on the shallow store moves to the
+#   deep store (wells deepened, new bores) in the share of deep wells still working; the rest stays unmet.
+DEEPEN = os.environ.get("DEEPEN", "0") == "1"
 SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
@@ -879,6 +882,11 @@ def simulate(D, p, keep=False):
                 sf1 = W1 * (1 - f1)
                 sf2 = (W2 - mv) * (1 - f2) + mv * (1 - f1)
                 W1, W2 = W1 - sf1, W2 - sf2
+                if DEEPEN and s > 0:
+                    # what-ifs only: farmers deepen dug wells or drill: unmet shallow demand moves to the deep store,
+                    # in the share of deep wells still working (hard rock; one store in alluvium)
+                    dp = np.where(hr, sf1 * f2, 0.0)
+                    sf1, W2 = sf1 - dp, W2 + dp
                 W = W * np.where(tot0 > 0, (W1 + W2) / np.maximum(tot0, 1e-9), 1.0)
             h = D.elev - d1
             dh = h[D.ib] - h[D.ia]

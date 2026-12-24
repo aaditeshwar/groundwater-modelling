@@ -17,6 +17,8 @@ Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid
              drip=<crop>:<ha>:<share saved>[+...]
              ponds=<n> pond_m3=300 | ponds=<v1,v2,...>; check_dams=<n> dam_m3=5000 | check_dams=<v1,v2,...>;
              desilt_m3=0 fills=2 infil=0.5 [works_at=<uid>]   (a crop may be a rotation: cotton/wheat)
+             WELL_LIMIT=1 (wells stop when dry; unmet pumping printed, also as area_crop= hectares, default wheat),
+             DEEPEN=1 with it (unmet shallow demand moves to the deep store, as wells are deepened)
              with SHALLOW_BOTTOM=1 the works' recharge is capped by the room left in the weathered zone at the end of
              the monsoon (baseline median); the rest is rejected and flows on
              (counts default to 0; works_at puts the works at another MWS, e.g. upstream)
@@ -134,6 +136,15 @@ def main():
             dsf = {c: (sl(s)[c].sum() - sl(b)[c].sum()) / len(last) * D.area[i] * 10 for c in ("shortfall1", "shortfall2")}
             print(f"pumping the wells can no longer deliver (unmet, m3/yr, last cycle): dug/shallow "
                   f"{dsf['shortfall1']:,.0f}, bore/deep {dsf['shortfall2']:,.0f}", flush=True)
+            # as irrigated area lost: unmet water / irrigation per hectare of a dry-season crop (area_crop=, default
+            # wheat; rabi + summer water from config/crop_water.csv)
+            cw_ = pd.read_csv(ROOT / "config" / "crop_water.csv").set_index("crop")
+            cr_ = ARGS.get("area_crop", "wheat")
+            if cr_ in cw_.index:
+                per_ha = float(cw_.loc[cr_, "R_mm"] + cw_.loc[cr_, "Z_mm"]) * 10  # m3/ha
+                if per_ha > 0:
+                    print(f"  as {cr_} area that can no longer be irrigated: "
+                          f"{(dsf['shortfall1'] + dsf['shortfall2']) / per_ha:,.1f} ha", flush=True)
         d = s95.summary(b, s, [u], label)
         d["water_year"] = [YEARS0[seq[k]] for k in d.step]
         r1, r2 = s95.rings(D, i)
