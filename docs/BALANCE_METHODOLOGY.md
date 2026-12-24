@@ -1315,6 +1315,13 @@ depth, since a structure adds little where the water table is already near the s
 
 ![U6 for a community: change of the water level in May after 10 years, open wells and borewells, for two crop changes and two sets of works at the example MWS. Structure sizes are illustrative.](figures/fig_uc_u6_kru.png){width=80%}
 
+*With the room cap (`SHALLOW_BOTTOM=1`, 25 Dec).* For the example MWS (18_44157), 20 ponds and 10 check dams catch
+112,000 m³ of monsoon runoff a year, but the weathered zone there has no room left at the end of the monsoon in the
+baseline in any year (median room 0 mm): none of the 56,000 m³ that would infiltrate can be stored, it is rejected and
+flows on, the water level does not change, and the works only cut the inflow to the MWS below by 56,000 m³ a year
+(the water evaporated from the ponds). The query now says so and points to demand-side measures first. Without the
+cap the same works showed a rise of 0.01–0.03 m and the same downstream loss.
+
 ### 13.8 Before these go to a Gram Sabha
 
 1. Match the seasonal swing (U1–U3): the channel cap removed the flooded stores, but the modelled swing is still a
