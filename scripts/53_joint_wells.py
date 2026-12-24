@@ -474,6 +474,8 @@ def intervals(D, z, ob, A, n_draw=40, seed=1):
         cols += ["shortfall1", "shortfall2"]
     if b49.DEEP_LAT:
         cols += ["lateral2"]
+    if b49.SHALLOW_BOTTOM or b49.SY_LAYERS:
+        cols += ["room1"]
     stack = []
     for zd in draws:
         zp, zl, zk = split(D, zd)

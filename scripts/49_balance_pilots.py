@@ -64,16 +64,16 @@ DAYS = np.array([153.0, 120.0, 92.0])
 B_CHANNEL = 0.05
 RET = np.array([0.30, 0.20, 0.20])
 YEARS = list(range(2017, 2025))
-NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2", "logT2"]
+NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2", "logT2", "sym"]
 # bounds and priors per class (hard-rock-only parameters unused on alluvium)
 BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5, 20.0), logT=(np.log(10), np.log(5000)),
                            sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
-                           sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500))),
+                           sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0)),
           "hard_rock": dict(a=(0.2, 5.0), sy1=(0.005, 0.08), k=(0.0, 0.8), d0=(0.5, 25.0), logT=(np.log(0.5), np.log(500)),
                             sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
-                            sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)))}
-PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20)),
-         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20))}
+                            sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0))}
+PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=1.0),
+         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=0.5)}
 USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
 if os.environ.get("CLOSED", "0") == "1":
     USED["alluvium"].append("s")
@@ -157,9 +157,20 @@ DEEP_LAT = os.environ.get("DEEP_LAT", "0") == "1"
 #   median of its tehsil's MWS of the same class that year) plus the model's change since; where no measurement
 #   exists in or before that year the model's own depth is used (flag well_anchor = model).
 WELL_LIMIT = os.environ.get("WELL_LIMIT", "0") == "1"
+# SHALLOW_BOTTOM=1 (2026-12-25, plan A2b): a bottom to the hard-rock shallow store (weathered zone) at the 75th
+#   percentile of the depths of its tehsil's dug and shallow tube wells (MI Census; these wells are dug or bored down to
+#   the base of the weathered zone). The anchored water table (November-reset, as under WELL_LIMIT) cannot fall below
+#   it: a loss the store cannot supply is unmet pumping (shortfall1). Writes the room left above d0 and the whole
+#   bucket (room1, bucket1, mm), which decide whether recharge works can add storage.
+# SY_LAYERS=1 (plan A2b): specific yield of the hard-rock shallow store falls with depth: sy1 down to the split depth
+#   (halfway between d0 and the bottom), sy1 x m below it, m fitted per class (0.2-1, prior 0.5). Needs a bottom.
+SHALLOW_BOTTOM = os.environ.get("SHALLOW_BOTTOM", "0") == "1"
+SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
     USED["hard_rock"].append("logT2")
+if os.environ.get("SY_LAYERS", "0") == "1":
+    USED["hard_rock"].append("sym")
 # REGIONS=finer (2026-12-22, methodology §13): read regions from mws_regions_pilots_finer.csv (regions split by
 #   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
 REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else "mws_regions_pilots.csv"
@@ -621,7 +632,7 @@ def load():
                 D.zprior[j] = D.z0[j] = logit(to_unit(c, nm, tv)) - zc[(c, nm)]
                 D.zsig[j] = SIG_T
     D.nobs = ob.groupby(ob.i.map(lambda i: D.region[i])).size()
-    if WELL_LIMIT:
+    if WELL_LIMIT or SHALLOW_BOTTOM or SY_LAYERS:
         setup_well_limit(D)
     return D
 
@@ -725,6 +736,13 @@ def setup_well_limit(D):
     miss = pd.Series(D.tehsil[~D.wl_has]).value_counts()
     if len(miss):
         print("WELL_LIMIT: no MI6 well depths for tehsils (MWS): " + ", ".join(f"{t} ({c})" for t, c in miss.items()))
+    # bottom of the hard-rock shallow store: depth where 75% of the dug and shallow tube wells are shallower
+    j75 = np.argmax(D.dry1 >= 0.75, axis=1)
+    D.bottom1 = np.where(hr & D.wl_has & (D.dry1[:, -1] >= 0.75), WL_GRID[j75], np.inf)
+    if SHALLOW_BOTTOM or SY_LAYERS:
+        b_ = D.bottom1[np.isfinite(D.bottom1)]
+        print(f"SHALLOW_BOTTOM: {len(b_)} hard-rock MWS with a bottom; depth m p10/p50/p90 "
+              f"{np.percentile(b_, 10):.1f}/{np.percentile(b_, 50):.1f}/{np.percentile(b_, 90):.1f}", flush=True)
     print(f"WELL_LIMIT: MI6 well depths for {D.wl_has.sum()} of {n} MWS; November anchors: "
           f"{pd.Series(D.well_anchor).value_counts().to_dict()}", flush=True)
 
@@ -807,11 +825,12 @@ def simulate(D, p, keep=False):
                 mv = np.where(hr, p["f"] * W1, 0.0)
                 W1, W2 = W1 - mv, W2 + mv
             sf1, sf2 = np.zeros(n), np.zeros(n)
+            if (WELL_LIMIT or SHALLOW_BOTTOM or SY_LAYERS) and s == 1:
+                # November: re-anchor where a measured depth exists this year
+                a1_, a2_ = D.anch1[:, yi], D.anch2[:, yi]
+                off1 = np.where(np.isfinite(a1_), a1_ - d1, off1)
+                off2 = np.where(np.isfinite(a2_), a2_ - d2, off2)
             if WELL_LIMIT:
-                if s == 1:  # November: re-anchor where a measured depth exists this year
-                    a1_, a2_ = D.anch1[:, yi], D.anch2[:, yi]
-                    off1 = np.where(np.isfinite(a1_), a1_ - d1, off1)
-                    off2 = np.where(np.isfinite(a2_), a2_ - d2, off2)
                 f1 = 1.0 - dry_at(D.dry1, d1 + off1)
                 f2 = 1.0 - np.where(hr, dry_at(D.dry2, d2 + off2), dry_at(D.dry1, d1 + off1))
                 tot0 = W1 + W2
@@ -867,6 +886,33 @@ def simulate(D, p, keep=False):
                 D.ind1[:, s] - D.pa1[:, yi, s]
             dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s] + lat2
             a1 = -dS1 / (p["sy1"] * 1000)
+            room1 = bucket1 = None
+            if SHALLOW_BOTTOM or SY_LAYERS:
+                # layered storage in the hard-rock shallow store, in model depth (anchored depth = model + off1)
+                bm = np.where(hr, D.bottom1 - off1, np.inf)  # bottom in model depth
+                has = np.isfinite(bm)
+                zs = np.where(has, 0.5 * (p["d0"] + np.maximum(bm, p["d0"])), np.inf)
+                m_ = np.where(has & SY_LAYERS, p["sym"], 1.0)
+                sy = p["sy1"] * 1000
+
+                def stor(z):  # water above depth z, measured down from the surface, mm (up to an additive constant)
+                    return -(sy * np.minimum(z, zs) + sy * m_ * np.maximum(z - zs, 0))
+
+                def depth(S_):
+                    z_up = -S_ / sy
+                    return np.where(z_up <= zs, z_up, zs + (-S_ - sy * zs) / (sy * m_))
+                tgt = stor(d1) + dS1
+                nz = depth(tgt)
+                if SHALLOW_BOTTOM:
+                    over = has & (nz > bm)
+                    lost = np.where(over, stor(bm) - tgt, 0.0)  # loss the store could not supply
+                    cut = np.minimum(lost, W1)  # pumping that the empty store cannot give (rarely, other outflows)
+                    sf1, W1 = sf1 + cut, W1 - cut
+                    dS1 = dS1 + lost
+                    nz = np.where(over, bm, nz)
+                a1 = np.where(hr, nz - d1, a1)
+                room1 = np.where(has, np.maximum(stor(p["d0"]) - stor(np.maximum(nz, p["d0"])), 0.0), np.nan)
+                bucket1 = np.where(has, stor(p["d0"]) - stor(np.maximum(bm, p["d0"])), np.nan)
             if SPILL:
                 # water that would raise the water table above the surface leaves as rejected recharge, to the stream:
                 # it is drainage, not storage (without this it vanished when the depth was clipped at 0)
@@ -893,7 +939,8 @@ def simulate(D, p, keep=False):
                                            "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
                                            "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
                                            "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"],
-                                           "dqin": dqin}))
+                                           "dqin": dqin,
+                                           **({"room1": room1, "bucket1": bucket1} if room1 is not None else {})}))
             d1, d2 = nd1, nd2
     return dd1, dd2, terms
 
