@@ -340,7 +340,7 @@ def figure(out, bores, drought, u, D, i, hr):
     for k, case in enumerate([c for c in out.case.unique() if c.startswith("industry")]):
         for where, ls in [("MWS", "-"), ("ring 1", "--"), ("ring 2", ":")]:
             x = out[(out.case == case) & (out["where"] == where)]
-            a.plot(x.step + 1, x[col], color=C[k], ls=ls, lw=1, label=f"{case}" if where == "MWS" else None)
+            a.plot(x.step + 1, x[col], color=C[k % len(C)], ls=ls, lw=1, label=f"{case}" if where == "MWS" else None)
     a.invert_yaxis()
     a.set_xlabel("year of replay (2017-24 repeated)")
     a.set_ylabel("extra depth to water in May (m)")
@@ -356,7 +356,7 @@ def figure(out, bores, drought, u, D, i, hr):
     a = ax[1, 0]
     for k, case in enumerate([c for c in out.case.unique() if not c.startswith(("industry",)) and "bores" not in c]):
         x = out[(out.case == case) & (out["where"] == "MWS")]
-        a.plot(x.step + 1, x[col] if "pond" not in case and "desilt" not in case else x.dtw1, color=C[k], lw=1,
+        a.plot(x.step + 1, x[col] if "pond" not in case and "desilt" not in case else x.dtw1, color=C[k % len(C)], lw=1,
                label=case)
     a.axhline(0, color="#6B6B6B", lw=0.5)
     a.invert_yaxis()
