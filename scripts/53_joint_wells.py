@@ -70,6 +70,12 @@ if "thickness" in EXTRA:
 LAND = ["log_drain", "valley", "ridge_slope", "hi_order", "forest", "canal"]
 if "landscape" in EXTRA:
     COV = COV + LAND
+# AMP_EXTRA=...,terrain (2026-12-25, plan A2b): the well's own CoRE terrain class (09t, mode of the 3 x 3 cells) as a
+# plain / not-plain indicator on the well factor: wells on ridges, slopes and valleys see a different swing from the
+# MWS average (WELL Labs, Jalna). 87% of KRU's wells are on plains, so one indicator, not one per group.
+if "terrain" in EXTRA:
+    COV = COV + ["non_plain"]
+# K_COV=terrain (2026-12-25, plan A2b): same, with the MWS's ridge + slope share from the CoRE terrain raster (09t).
 # K_COV=uztc (2026-12-21): same, with -log GloFAS v4 UZTC (mws_glofas_pilots.csv) as the covariate.
 # K_COV=drainage (2026-12-20): natural-discharge rate k varies within a region with drainage density,
 # k = k_region x exp(b[class] x z(log drainage density)), b fitted with prior N(0, 0.5), capped at k's bound.
@@ -132,6 +138,11 @@ def well_covariates(D):
         pc["well"] = pc.source + ":" + pc.station_id
         th = pd.Series(w.index.map(pc.drop_duplicates("well").set_index("well").thick_avg_m_3x3), index=w.index)
         w["log_thick"] = np.log(th.astype(float).clip(lower=0.5))
+    if "terrain" in EXTRA:
+        tc = pd.read_csv(I / "wells_terrain_class.csv", dtype={"station_id": str})
+        tc["well"] = tc.source + ":" + tc.station_id
+        cl = pd.Series(w.index.map(tc.drop_duplicates("well").set_index("well")["class"]), index=w.index)
+        w["non_plain"] = np.where(cl.isna() | (cl == 0), np.nan, (cl != 5).astype(float))
     for c in COV:
         w[c] = w[c].fillna(w.groupby("cls")[c].transform("median")).fillna(w[c].median())
     ref = w[w.source != "jaldoot"]
@@ -148,6 +159,13 @@ def setup_kcov(D):
     if K_COV == "drainage":
         mc = pd.read_csv(I / "mws_covariates_pilots.csv", dtype={"uid": str}).set_index("uid")
         v = np.log(mc.drain_density.reindex(D.uids).clip(lower=0.1)).values
+        D.zdd = np.nan_to_num((v - np.nanmean(v)) / np.nanstd(v))
+        D.z0_all = np.concatenate([D.z0_all, [0.0, 0.0]])
+    elif K_COV == "terrain":
+        # share of the MWS on ridges and slopes (CoRE terrain, 09t/09i): ridges drain faster (WELL Labs, Jalna)
+        tt = pd.read_csv(I / "mws_terrain_classes.csv", dtype={"uid": str}).set_index("uid")
+        rs = [f"share_{c}" for c in (3, 7, 10, 11, 6, 8)]
+        v = tt.reindex(D.uids)[rs].sum(axis=1).values
         D.zdd = np.nan_to_num((v - np.nanmean(v)) / np.nanstd(v))
         D.z0_all = np.concatenate([D.z0_all, [0.0, 0.0]])
     elif K_COV == "uztc":
