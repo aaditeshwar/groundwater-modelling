@@ -17,6 +17,8 @@ Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid
              drip=<crop>:<ha>:<share saved>[+...]
              ponds=<n> pond_m3=300 | ponds=<v1,v2,...>; check_dams=<n> dam_m3=5000 | check_dams=<v1,v2,...>;
              desilt_m3=0 fills=2 infil=0.5 [works_at=<uid>]   (a crop may be a rotation: cotton/wheat)
+             with SHALLOW_BOTTOM=1 the works' recharge is capped by the room left in the weathered zone at the end of
+             the monsoon (baseline median); the rest is rejected and flows on
              (counts default to 0; works_at puts the works at another MWS, e.g. upstream)
   Switches of the run (e.g. K_RE=gauge) are passed as for 95_scenarios.py.
 Writes data/processed/query_<out>.csv (and _sources.csv for draws) and prints the answer in plain words.
@@ -273,12 +275,31 @@ def main():
             a_w = D.area[jw] * 1e4
             c_mm = min(caught / a_w * 1000, float(np.mean(D.q[jw, :, 0])))
             rech = c_mm * num("infil", 0.5)
+            rejected, note_ = 0.0, ""
+            if ARGS.get("SHALLOW_BOTTOM") == "1" and D.cls[jw] == "hard_rock":
+                # room cap (plan A2b; WELL Labs, Jalna): the works can add no more recharge in the monsoon than the
+                # room left in the weathered zone at its end in the baseline (median over the years); the rest is
+                # rejected: it stays in the stream and flows on
+                b0 = s95.simulate_seq(D, p, once)
+                rk = b0[(b0.uid == D.uids[jw]) & (b0.season == "K")]
+                if "room1" in rk and rk.room1.notna().any():
+                    room = float(rk.room1.median())
+                    full = float((rk.room1 < 10).mean())
+                    rejected = max(rech - room, 0.0)
+                    note_ = (f"; room left after the monsoon (baseline median) {room:.0f} mm, full (< 10 mm) in "
+                             f"{full:.0%} of years")
+                    if full >= 0.5:
+                        note_ += ": the aquifer fills in most years, so recharge works add little; demand-side first"
+            rech -= rejected
             x1[jw, 0] -= rech
             cap = np.zeros((D.n, 3))
-            cap[jw, 0] = c_mm
+            cap[jw, 0] = c_mm - rejected
             where_ = "" if jw == i else f" at {D.uids[jw]}"
             parts.append(f"works{where_} catching {c_mm / 1000 * a_w:,.0f} m3 of monsoon runoff a year, "
-                         f"{rech / 1000 * a_w:,.0f} m3 of it recharging")
+                         f"{rech / 1000 * a_w:,.0f} m3 of it recharging"
+                         + (f", {rejected / 1000 * a_w:,.0f} m3 rejected (aquifer full)" if rejected > 0 else ""))
+            if note_:
+                print(f"works{where_}{note_}", flush=True)
         label = " + ".join(parts) or "no change"
         t, _, s_, _ = compare(x1, x2 if x2.any() else None, cyc, label, cap=cap)
         print(f"{label}: change of the water level in May, m (negative = water higher):")
