@@ -75,6 +75,11 @@ BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5
 PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=1.0),
          "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=0.5)}
 USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
+# A_MAX (2026-12-25, plan A5): upper bound of the rain-recharge factor a (default 5). With a freed (ANCHOR=none) the
+# wells pushed a to 3-4.5 in basalt and the model stored the extra water, against GRACE (E7b-E7f).
+if "A_MAX" in os.environ:
+    for _c in BOUNDS:
+        BOUNDS[_c]["a"] = (BOUNDS[_c]["a"][0], float(os.environ["A_MAX"]))
 if os.environ.get("CLOSED", "0") == "1":
     USED["alluvium"].append("s")
     USED["hard_rock"].append("s")
