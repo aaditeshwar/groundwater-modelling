@@ -777,6 +777,12 @@ season (gauges); skill is against predicting no change.
 | *E2w10s* | *E2w10 + SPILL* | 4.73 / 0.25 / −0.07 | 3.83 / 0.38 / 0.13 | 8.74 / 0.09 / −0.53 | 3.32 / 0.47 | 1.99 / +1.29 / −0.14 / −1.70 |
 | *E3g3s* | *E3g3 + SPILL* | 4.15 / 0.44 / 0.18 | 3.67 / 0.45 / 0.20 | 6.57 / 0.43 / 0.14 | 3.30 / 0.50 | 2.47 / +2.01 / −0.21 / −3.00 |
 | *E2w10sK* | *E2w10 + SPILL + monsoon in the gauge target (109 gauge-seasons)* | 4.32 / 0.35 / 0.11 | 3.69 / 0.43 / 0.19 | 7.34 / 0.22 / −0.08 | 3.29 / 0.48 | 1.74 / +0.54 / **0.72** / **0.49** |
+| *S1syd* | *E3g10c, hard-rock specific yield halved (`SY_HR_SCALE=0.5`)* | 4.27 / 0.38 / 0.13 | 3.80 / 0.40 / 0.14 | 6.70 / 0.34 / 0.10 | – | 0.75 / +0.13 / 0.69 / 0.37 |
+| *S2rchd* | *E3g10c, rain-recharge factor fitted (`ANCHOR=none`)* | **4.04** / **0.47** / **0.22** | **3.50** / **0.52** / **0.28** | 6.73 / 0.37 / 0.09 | – | 0.79 / +0.16 / 0.64 / 0.28 |
+| *S3shrd* | *E3g10c, well factor shrunk less (`K_SHRINK=2`)* | 4.17 / 0.41 / 0.17 | 3.67 / 0.44 / 0.20 | 6.69 / 0.39 / 0.10 | – | 0.80 / +0.12 / 0.61 / 0.30 |
+| *S4rchK* | *S2rchd + monsoon in the gauge target, $w_Q = 3$ (109 gauge-seasons)* | 4.21 / 0.42 / 0.15 | 3.53 / 0.51 / 0.26 | 7.41 / 0.31 / −0.10 | – | 2.51 / +0.36 / −0.12 / −0.37 |
+| E5scr | E3g10c with regulated gauges screened out (`GAUGE_SCREEN=1`; 4 gauges, 37 gauge-seasons): new KRU default | 4.08 / 0.45 / 0.21 | 3.59 / 0.48 / 0.24 | 6.56 / 0.39 / 0.14 | – | 0.84 / +0.08 / 0.39 / −0.01 |
+| *S2scr* | *E5scr, rain-recharge factor fitted* | 4.93 / 0.31 / −0.16 | 3.62 / 0.47 / 0.22 | 10.14 / 0.19 / −1.06 | – | 0.80 / +0.12 / 0.55 / 0.11 |
 
 **What the runs show.**
 
@@ -851,13 +857,43 @@ default run's (E3g10c) seasonal swing by region and store, Figures 10 and 11 its
   (Figure 8); E2w10 gets the level (2–3 mm) but not the peaks, which may be late recession after a wet monsoon or
   releases from small reservoirs not in GDW.
 
+**Screening regulated gauges (E5scr).** Two-thirds of the observed dry-season baseflow values (45 of 67
+gauge-seasons) are exactly zero. In the dry season much of that is real: rivers above the dams in this basin run dry
+by March. But the daily record shows that at some gauges the zeros are not natural. At Karad and Warunji the
+discharge is zero on 28% of August days and 61–74% of September–October days, and in August it is either exactly 0
+or at least 59 m³/s, with nothing in between: the mark of regulated releases switched on and off, or of low flows
+booked as zero, not of a river drying. The 31%-above-dams rule does not catch these gauges. `GAUGE_SCREEN=1` drops a
+gauge as regulated when more than 10% of its measured July–September days are zero and the 5th percentile of its
+non-zero July–September flows is above a tenth of their median, and at the gauges kept, counts runs of 3 or more zero
+days in July–September as missing. In KRU it drops 12 of the basin's gauges, among them three of the six inside the model
+(Karad, Warunji and Talikot); Samdoli, Sadalga and Targaon remain, with 37 gauge-seasons. The refit
+(E5scr) is slightly better on the wells (4.08 m, skill 0.21, against 4.12 m and 0.19) and becomes the KRU default.
+Its baseflow score is on fewer, harder gauge-seasons and is not comparable with the others. Freed from the regulated zeros, it also
+gives more baseflow at the screened gauges (Karad, Warunji, Talikot in Figure 12), closer to their observed seasonal means.
+
+**The seasonal swing (S1–S4).** The modelled swing is a third to a half of the wells' (Figure 9). Three levers were
+tested on E3g10c, each with districts left out:
+
+- *Smaller specific yield in hard rock* (S1, halved): the swing grows, but unevenly, overshooting badly in
+  schist-quartzite 750–1000 mm (9.7 m against 2.9 m in the wells), and the wells' error rises to 4.27 m. Rejected.
+- *Recharge fitted instead of held at the CGWB block estimate* (S2): the only lever that helps. The shallow wells'
+  error falls from 3.67 to 3.50 m and their correlation rises from 0.45 to 0.52; the modelled swing grows in most
+  shallow regions (basalt < 750 mm 1.3 → 2.1 m, granite-gneiss 750–1000 mm 1.35 → 2.15 m, schist-quartzite < 750 mm
+  0.05 → 1.0 m), still about half the wells'. The CGWB block recharge appears too low here. But the deep wells get
+  worse (6.73 m), and with the regulated gauges screened out (S2scr) the deep wells' error reaches 10.1 m: freed
+  recharge then has too little to hold it, and the deep store absorbs it. A freed recharge needs a constraint
+  other than the gauges, such as a prior from the daily soil balance (§12.6) or the CGWB figure with a looser prior.
+- *Less shrinkage of each well's own factor* (S3): no gain. Rejected.
+- *S2 plus the monsoon in the gauge target* (S4): the shallow wells hold (3.53 m) but the deep wells worsen (7.41 m);
+  fitted before the screen, it was pulled towards the regulated zeros, so it is to be rerun on the screened gauges.
+
 ![Upper Krishna (KRU), runs compared: RMSE of seasonal well changes per region and store with whole districts left out, each run against predicting no change (open circle); groups with 5 or more wells. E3g10c2 is E3g10c refitted on the rebuilt inputs (with the last elevation tile); its scores are the same.](figures/fig_basin_runs_regions_kru.png){width=85%}
 
-![KRU, baseflow per run. (a) Dry-season baseflow per gauge and water year, mm + 1 on a log scale: observed (black), each run's final fit (colours as in b), and total discharge (grey). (b) Observed against modelled baseflow for every gauge-season.](figures/fig_basin_runs_baseflow_kru.png){width=85%}
+![KRU, baseflow per run. (a) Baseflow of the dry season (November–May) per gauge and water year, mm over the gauge's catchment on a log scale (0 at the bottom): observed (black dots; open circles where the observed baseflow is 0, the river dry or the gauge regulated) and each run's final fit (coloured lines). (b) Observed against modelled baseflow for each gauge and dry season (November–February, March–May), log(mm + 1); the line is 1:1. E5scr is fitted and drawn only at the screened gauges (Samdoli, Sadalga, Targaon). E1, whose baseflow is off this scale (it is not fitted to the gauges), is left out.](figures/fig_basin_runs_baseflow_kru.png){width=95%}
 
-![KRU, E3g10c: mean seasonal swing by region and store, model (filled) against wells (open), districts left out. Groups with 5 or more wells. The error by region is in Figure 7.](figures/fig_perf_regions_kru.png){width=68%}
+![KRU, E5scr: mean seasonal swing by region and store, model (filled) against wells (open), districts left out. Groups with 5 or more wells. The error by region is in Figure 7.](figures/fig_perf_regions_kru.png){width=68%}
 
-![KRU, E3g10c: measured depth to water (points) and modelled depth (solid: final fit; dashed: district left out) at one typical well per aquifer type and store, chosen as in Figure 4.](figures/fig_well_timeseries_kru.png){width=72%}
+![KRU, E5scr: measured depth to water (points) and modelled depth (solid: final fit; dashed: district left out) at one typical well per aquifer type and store, chosen as in Figure 4.](figures/fig_well_timeseries_kru.png){width=72%}
 
 ![KRU, E3g10c: measured against predicted with districts left out: mean monsoon and dry-season change per well, net yearly change per well (6 or more changes), and deep-store trend per tehsil.](figures/fig_scatter_kru.png){width=80%}
 
@@ -886,7 +922,8 @@ table is below the drainage threshold $d_0$; the results of the capped runs are 
 *Why Figure 12 compares fortnights with seasons.* The soil and surface step runs by fortnight, but the groundwater
 step, and so the drainage to streams, runs by season (§3.3): the model has one drainage value for each of the three
 seasons. Figure 12 therefore shows the observed baseflow as fortnightly means, which keep its shape, against the
-model's seasonal steps. The comparison makes the main limit plain: the model does not track the peaks and troughs of
+model's seasonal steps; the black bars give the observed means over the same three seasons, which is the
+like-for-like comparison. The comparison makes the main limit plain: the model does not track the peaks and troughs of
 baseflow. In the default run (dry seasons fitted) the modelled drainage is 0.001–0.08 mm/day in every season, while
 the observed baseflow rises to 1–10 mm/day in the monsoon and falls to near zero by February; the monsoon is
 under-estimated a hundred times or more, and nothing can vary within a season. Tracking the hydrograph needs
@@ -895,21 +932,37 @@ wells), and a groundwater step by fortnight, so that recharge and drainage can r
 rain. The second is a change to the model (the stores, Darcy flow and the well factor are now seasonal) and is
 listed in §12.6.
 
-![KRU: observed daily discharge (grey) and baseflow as fortnightly means (black) at the gauges inside the model with at least 100 days of record, against the modelled drainage of all MWS upstream (steps, mean mm/day per season): E3g10 and E3g10c2 (channel seepage capped), dry seasons fitted. Log scale; values below 0.001 mm/day drawn at 0.001.](figures/fig_streamflow_kru.png){width=80%}
+![KRU: observed baseflow at the gauges inside the model with at least 100 days of record, as means over the model's seasons (black bars; June–October, November–February, March–May) and as fortnightly means (thin grey), with daily discharge faint behind; against the modelled drainage of all MWS upstream, as a mean per season (coloured steps): E3g10c2 and E5scr (regulated gauges screened out). "Regulated": dropped by the screen, not fitted. Log scale; values below 0.001 mm/day drawn at 0.001.](figures/fig_streamflow_kru.png){width=85%}
 
 ### 12.6 Next steps
 
 1. Finish E1t (one tehsil left out, for comparison with §10).
 2. The monsoon in the gauge target without losing the wells: monsoon baseflow includes interflow that the model
    does not carry, so fit the monsoon season with a lower weight or to the recession only.
-3. The seasonal swing: specific yield in basalt, the monsoon recharge prior and the well-factor shrinkage, tested
-   against the swing by region (Figure 9). Abstraction from rivers ($\hat E$, MI Census lift schemes), and
-   dry-season pumping from MI and CGWB as targets in their own right.
+3. The seasonal swing: of the three levers tried (S1–S3), only a fitted recharge helps, and it needs a constraint
+   other than the gauges. Rerun S4 on the screened gauges; abstraction from rivers ($\hat E$, MI Census lift
+   schemes), and dry-season pumping from MI and CGWB as targets in their own right.
 4. Leave one gauge out to get a spatial score for baseflow. A groundwater step by fortnight, so that drainage can
    follow the baseflow hydrograph (Figure 12).
 5. Rerun KRU with the last missing elevation tile (N16 E075) in place; then upper Bhima and the other Krishna
    sub-basins, in drainage order.
 6. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
+7. *Recharge timing from a daily soil balance (future task).* Rain recharge is fixed in amount at the CGWB block
+   estimate and spread over seasons and years by the spill of a monthly soil bucket (62), in which a month's ET is
+   taken out of its rain at once. CoRE's runoff is computed daily with the 5-day antecedent rainfall and published
+   as fortnightly sums, so P − runoff already carries the effect of intense against uniform rain; but the monthly
+   netting does not: in a month with one large storm the soil fills and drains below the roots within days, before
+   most of the ET, while the monthly bucket nets the month's ET first and shows little spill. Erratic years then look
+   drier than they were, which would blur the year-to-year anomalies (the weakest part of the fit) and may help
+   explain why the swing deficit is largest in the dry regions. *Quick check first:* from daily rainfall (IMD gridded
+   0.25°), an erratic-rain index per MWS and year (the share of monsoon rain in its 5 wettest days); if the wells'
+   anomaly errors follow it, *then the fix:* a daily soil bucket per MWS with daily rain, CoRE's fortnightly runoff
+   split over the days by a daily SCS-CN with the same 5-day antecedent rule (so the fortnightly sums still match),
+   MODIS ET from its 8-day composites capped by the soil water, and recharge timing (and, as a variant, its amount)
+   from the daily spill.
+8. *Query scripts for the use-cases.* `96_query.py` on a fitted run: U1, U1.1 and U2 for an MWS or village; U3 with
+   chosen drought years; U4 with an industry type or a draw; U5 with a number of bores or the largest sustainable;
+   U6 with crop changes and works, each writing a table and the community figure.
 
 ## 13. Use-cases: methods and sample results
 
