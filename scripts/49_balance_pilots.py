@@ -148,8 +148,9 @@ if DUAL_S2:
 #   (industry, borewells) then draws water from its neighbours' deep stores, not from its own alone.
 DEEP_LAT = os.environ.get("DEEP_LAT", "0") == "1"
 # WELL_LIMIT=1 (2026-12-24, plan A2): pumping stops where the wells run dry. Each MWS gets the depth distribution of its
-#   tehsil's in-use wells from the 6th MI Census (village medians and 75th percentiles as lognormals, weighted by wells
-#   in use; dug wells for the shallow store, tube wells for the deep; in alluvium both for the single store). Each
+#   tehsil's in-use wells from the 6th MI Census (village medians and 75th percentiles as lognormals, spread at least
+#   15%, weighted by water pumped (HP x hours) or else by wells in use; dug and shallow tube wells for the shallow
+#   store, medium and deep tube wells for the deep; in alluvium all for the single store). Each
 #   season the share of wells shallower than the water table cannot pump: pumping = demand x (1 - dry share), and the
 #   unmet part is reported as shortfall1/shortfall2 (lost to water users, not drawn from the aquifer). Return flow
 #   falls with it. The depth compared is anchored: the measured November depth of the MWS's own wells (else the
@@ -644,18 +645,25 @@ def _tehsil_dry_tables():
     parts = {"dug": [], "tube": []}
     for fpath in glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")):
         typ = Path(fpath).name.split("_")[2]
-        kind = "dug" if typ == "DGW" else "tube" if typ in ("STW", "MTW", "DTW") else None
+        # shallow tube wells (STW) tap the weathered zone like dug wells (5-12 m in western Maharashtra): they go with
+        # the shallow store; medium and deep tube wells with the deep store
+        kind = "dug" if typ in ("DGW", "STW") else "tube" if typ in ("MTW", "DTW") else None
         if kind is None:
             continue
         x = pd.read_csv(fpath, usecols=lambda c: c in ("state", "state_name", "block_tehsil", "block_tehsil_name",
-                                                       "n_in_use", "depth_median_m", "depth_p75_m"))
+                                                       "n_in_use", "hp_x_hours_kharif", "hp_x_hours_rabi",
+                                                       "depth_median_m", "depth_p75_m"))
         tcol = "block_tehsil" if "block_tehsil" in x else "block_tehsil_name"
         scol = "state" if "state" in x else "state_name"
         x = x[(x.depth_median_m > 0) & (x.n_in_use > 0)]
         st = x[scol].astype(str) if scol in x else pd.Series("", index=x.index)
+        # weight by the water pumped (horsepower x hours, kharif + rabi) where the census gives it, else by wells
+        hp = x.get("hp_x_hours_kharif", 0).fillna(0) + x.get("hp_x_hours_rabi", 0).fillna(0) \
+            if "hp_x_hours_kharif" in x else pd.Series(0.0, index=x.index)
+        w = np.where(hp > 0, hp, 0.0) if (hp > 0).mean() > 0.5 else x.n_in_use.astype(float).values
         parts[kind].append(pd.DataFrame({"t": [_norm(a) + "|" + _norm(b) for a, b in zip(st, x[tcol].astype(str))],
-                                         "med": x.depth_median_m,
-                                         "p75": x.depth_p75_m, "w": x.n_in_use.astype(float)}))
+                                         "med": x.depth_median_m.values,
+                                         "p75": x.depth_p75_m.values, "w": np.asarray(w, dtype=float)}))
     lg = np.log(np.maximum(WL_GRID, 1e-3))
     out = {}
     for kind, xs in parts.items():
@@ -664,7 +672,9 @@ def _tehsil_dry_tables():
         x = pd.concat(xs)
         for t, g in x.groupby("t"):
             mu = np.log(g.med.values)
-            sg = np.clip((np.log(np.maximum(g.p75.values, g.med.values)) - mu) / 0.6745, 0.05, None)
+            # many villages report one depth for all wells (p75 = median): at least 15% spread, so the share of
+            # dry wells rises over a range of depths rather than switching at one
+            sg = np.clip((np.log(np.maximum(g.p75.values, g.med.values)) - mu) / 0.6745, 0.15, None)
             cdf = norm.cdf((lg[:, None] - mu[None, :]) / sg[None, :])
             out.setdefault(t, {})[kind] = (cdf @ g.w.values / g.w.values.sum(), g.w.values.sum())
     return out
@@ -791,6 +801,7 @@ def simulate(D, p, keep=False):
             if PUMP_YEAR and s > 0:
                 fy = np.clip(np.exp(-p["e"] * (D.kratio[:, yi] - 1.0)), 0.5, 2.0)
                 W, W1, W2 = W * fy, W1 * fy, W2 * fy
+            mv = np.zeros(n)
             if SEMI:
                 mv = np.where(hr, p["f"] * W1, 0.0)
                 W1, W2 = W1 - mv, W2 + mv
@@ -803,7 +814,10 @@ def simulate(D, p, keep=False):
                 f1 = 1.0 - dry_at(D.dry1, d1 + off1)
                 f2 = 1.0 - np.where(hr, dry_at(D.dry2, d2 + off2), dry_at(D.dry1, d1 + off1))
                 tot0 = W1 + W2
-                sf1, sf2 = W1 * (1 - f1), W2 * (1 - f2)
+                # the share SEMI moved to the deep store is pumped by the shallow store's wells: it stops when they
+                # run dry, not when the tube wells do
+                sf1 = W1 * (1 - f1)
+                sf2 = (W2 - mv) * (1 - f2) + mv * (1 - f1)
                 W1, W2 = W1 - sf1, W2 - sf2
                 W = W * np.where(tot0 > 0, (W1 + W2) / np.maximum(tot0, 1e-9), 1.0)
             h = D.elev - d1
