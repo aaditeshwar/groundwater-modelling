@@ -926,6 +926,15 @@ exactly as E5scr: the three changed links are outside KRU. Adopted.
   shortfalls have no deep observation wells, so the limit is not tested by the wells where it bites most. **Adopted
   for the what-if queries (U4, U5: E6well3 settings), not for the default fit, which stays E5scr.**
 
+  *Where unmet demand goes.* Nowhere: it is water not withdrawn, a loss to the users, and return flow falls with it;
+  nothing is moved to the other store, to neighbours or to surface water, though leakage and lateral inflow grow on
+  their own as the water table falls. In the 2017–24 fit the pumping is an input (CGWB block extraction spread by
+  ET-based crop water use), so a shortfall there says the modelled levels could not have supplied it: the input is too
+  high locally, the well depths or bottom too shallow, or the water came from sources the model does not carry
+  (deepened bores, tankers, tanks, canals); this is part of why the limit does not improve the fit. Decided: unmet in
+  the calibration; in the what-ifs, a switch moves part of the unmet shallow demand to the deep store (wells deepened,
+  up to the share of deep wells still working), and the shortfall is also reported as irrigated area lost per MWS.
+
 **On $d_0$.** $d_0$ is the drainage level, fitted per region: drainage to streams is $k\,S_{y1}\,1000\,(d_0 - d_1)^{\beta}$
 when the water table is above it and zero below, and streams lose water to the aquifer only where the water table is
 below it. Making it seasonal or fortnightly was considered and not adopted: the stream beds do not move with the
