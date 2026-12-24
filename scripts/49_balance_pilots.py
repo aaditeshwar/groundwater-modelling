@@ -617,6 +617,13 @@ def params_per_mws(D, z):
     return out
 
 
+# SPILL=1 (2026-12-24, methodology §12.5): where the shallow store would rise above the surface, the excess leaves as
+# rejected recharge and is counted as drainage D (so it reaches the streamflow target). Before, the depth was clipped
+# at 0 and the excess was lost from the balance; in the KRU runs with small drainage coefficients many shallow stores
+# sat at the surface, so recharge, ponds and lateral flow had no effect there.
+SPILL = __import__("os").environ.get("SPILL", "0") == "1"
+
+
 def simulate(D, p, keep=False):
     n = D.n
     hr = D.cls == "hard_rock"
@@ -664,6 +671,12 @@ def simulate(D, p, keep=False):
                 D.ind1[:, s] - D.pa1[:, yi, s]
             dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s]
             a1 = -dS1 / (p["sy1"] * 1000)
+            if SPILL:
+                # water that would raise the water table above the surface leaves as rejected recharge, to the stream:
+                # it is drainage, not storage (without this it vanished when the depth was clipped at 0)
+                sp = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000
+                Dis, dS1 = Dis + sp, dS1 - sp
+                a1 = -dS1 / (p["sy1"] * 1000)
             a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
             nd1 = np.clip(d1 + a1, 0.0, 200.0)
             nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
