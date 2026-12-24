@@ -622,6 +622,11 @@ def params_per_mws(D, z):
 # at 0 and the excess was lost from the balance; in the KRU runs with small drainage coefficients many shallow stores
 # sat at the surface, so recharge, ponds and lateral flow had no effect there.
 SPILL = __import__("os").environ.get("SPILL", "0") == "1"
+# CHANNEL_CAP=<mm/day> (2026-12-24, methodology §12.5): channel seepage B_CHANNEL x upstream runoff grows with the
+# catchment, so in a basin an MWS on a main river got 100-300 mm a season and its shallow store filled to the surface.
+# With a cap, seepage is at most CHANNEL_CAP mm/day over the MWS and only where the water table is below the drainage
+# threshold d0 (a losing stream). 0 = off (pilot behaviour).
+CHANNEL_CAP = float(__import__("os").environ.get("CHANNEL_CAP", "0") or 0)
 
 
 def simulate(D, p, keep=False):
@@ -667,7 +672,12 @@ def simulate(D, p, keep=False):
             L = np.where(hr, p["c"] * (d2 - d1), 0.0)
             seep = p["s"] * D.wshare[:, yi, s] * DAYS[s]
             tg = D.treegw[:, yi, s]
-            dS1 = R + D.ro[:, s] + B_CHANNEL * D.qin[:, yi, s] + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
+            chan = B_CHANNEL * D.qin[:, yi, s]
+            if CHANNEL_CAP > 0:
+                # losing streams only: no seepage where the water table is above the drainage threshold, and at most
+                # CHANNEL_CAP mm/day over the MWS (wetted channel area limits it, whatever the upstream flow)
+                chan = np.where(d1 > p["d0"], np.minimum(chan, CHANNEL_CAP * DAYS[s]), 0.0)
+            dS1 = R + D.ro[:, s] + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                 D.ind1[:, s] - D.pa1[:, yi, s]
             dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s]
             a1 = -dS1 / (p["sy1"] * 1000)
@@ -691,7 +701,7 @@ def simulate(D, p, keep=False):
                 D.dis_store[:, yi, s] = Dis
             if keep:
                 terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "other_recharge": D.ro[:, s],
-                                           "channel": B_CHANNEL * D.qin[:, yi, s], "return": RET[s] * W,
+                                           "channel": chan, "return": RET[s] * W,
                                            "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
                                            "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
                                            "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
