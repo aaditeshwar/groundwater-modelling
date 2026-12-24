@@ -14,6 +14,10 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+# suffix=_kru (an argument) or FIG_SUFFIX is added to the figure file names, so a basin run does not overwrite the
+# pilot figures
+SUFFIX = next((a[7:] for a in sys.argv if a.startswith("suffix=")), __import__("os").environ.get("FIG_SUFFIX", ""))
+sys.argv = [a for a in sys.argv if not a.startswith("suffix=")]
 RUN = Path(sys.argv[1])
 try:
     apply_figure_style(sizes=(9, 8, 7))  # noqa: F821
@@ -84,4 +88,4 @@ fig.legend(h, ["shallow store (dug wells)", "deep store (bore, tube wells)"], lo
 # 1. Seasonal depth changes (May-Nov, Nov-May) at campaign wells 2017-24, predicted by the joint fit with each well's tehsil left out.
 # 2. RMSE over all changes in the group; "no change" = RMSE of the observed changes themselves.
 # 3. Swing = mean Nov-May change minus mean May-Nov change (positive: deeper in May than in November).
-fig.savefig(ROOT / "docs/figures/fig_perf_regions.png", dpi=300)
+fig.savefig(ROOT / f"docs/figures/fig_perf_regions{SUFFIX}.png", dpi=300)

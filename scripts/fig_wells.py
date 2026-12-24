@@ -18,6 +18,10 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+# suffix=_kru (an argument) or FIG_SUFFIX is added to the figure file names, so a basin run does not overwrite the
+# pilot figures
+SUFFIX = next((a[7:] for a in sys.argv if a.startswith("suffix=")), __import__("os").environ.get("FIG_SUFFIX", ""))
+sys.argv = [a for a in sys.argv if not a.startswith("suffix=")]
 RUN = Path(sys.argv[1])
 P = RUN / "data" / "processed"
 FIG = ROOT / "docs" / "figures"
@@ -110,7 +114,7 @@ fig.legend(h, l, loc="lower center", ncol=3, fontsize=7, frameon=False)
 # 2. Final fit: the closed-balance model's MWS depth at each season end, carried to the well by its fitted factor A from its first May reading.
 # 3. Tehsil left out: the seasonal changes predicted with the well's tehsil excluded from the fit, added up from the same start.
 # 4. Wells: per aquifer type and store, the well with 12+ seasonal changes (6+ where none has 12) whose tehsil-left-out error is closest to that group's median.
-fig.savefig(FIG / "fig_well_timeseries.png")
+fig.savefig(FIG / f"fig_well_timeseries{SUFFIX}.png")
 FIG_TS = fig
 
 # ---- scatter of summary quantities
@@ -171,5 +175,5 @@ fig2.tight_layout()
 # 1. Seasonal changes per well from the campaign wells (May, Nov), 2017-24; predictions from the joint fit with each well's tehsil left out.
 # 2. (a, b) means over each well's years (wells with 3+ changes in that span); (c) sum of changes / years, wells with 12+ changes.
 # 3. (d) Theil-Sen pre-monsoon trends of deep wells 2010-24 (56), median per tehsil (3+ wells), against the slope of the model's May deep-store depth 2017-24.
-fig2.savefig(FIG / "fig_scatter.png")
+fig2.savefig(FIG / f"fig_scatter{SUFFIX}.png")
 FIG_SC = fig2
