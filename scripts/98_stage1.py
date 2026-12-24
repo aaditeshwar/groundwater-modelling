@@ -109,7 +109,10 @@ def main():
     ap.add_argument("--basin", default="04")
     ap.add_argument("--sub", default="KRU")
     ap.add_argument("--node-km2", type=float, default=500.0)
-    ap.add_argument("--max-dams", type=float, default=0.31)
+    ap.add_argument("--max-dams", type=float, default=0.8,
+                    help="gauges with more of their catchment above dams are left out (the dam share is a feature)")
+    ap.add_argument("--exclude", default="", help="gauges left out of training (e.g. the stage-2 gauges, so their "
+                    "data are not used twice)")
     ap.add_argument("--store", default="", help="useful-water-datasets store root (for dline drainage density)")
     a = ap.parse_args()
     I = Path(a.root) / "data" / "interim"
@@ -148,7 +151,7 @@ def main():
     gm = gm[(gm.flag == "ok") & (gm.share_above_dams <= a.max_dams) & gm.uid.notna()].drop_duplicates("stationCode")
     b = pd.read_csv(I / f"{tag}_baseflow_daily.csv.gz", parse_dates=["date"])
     reg, b = screen(b)
-    gm = gm[~gm.stationCode.isin(reg)]
+    gm = gm[~gm.stationCode.isin(reg) & ~gm.stationCode.isin([x for x in a.exclude.split(",") if x])]
     b["s"], b["wy"] = season(b.date)
     rows = []
     for r in gm.itertuples():
@@ -207,6 +210,26 @@ def main():
             nodes.append((u, U, A))
     # keep only nodes whose upstream lies inside the sub-basin (stage 2 models only those MWS)
     nodes = [(u, U, A) for u, U, A in nodes if len(U - uids_sub) / len(U) < 0.05]
+    # thin the nodes along each river, which would otherwise count the same water many times: keep an MWS only where
+    # its drainage enters a new doubling class (500, 1,000, 2,000 ... km2) compared with its largest upstream neighbour
+    dra = {u: A for u, _, A in nodes}
+    allA = {}
+    ups1 = links[links.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
+
+    def drain(v):
+        if v not in allA:
+            allA[v] = area.reindex(list(up(v))).fillna(0).sum() / 100.0
+        return allA[v]
+    cls_ = lambda x: int(np.floor(np.log2(max(x, 1) / a.node_km2)))  # noqa: E731
+    keep = []
+    for u, U, A in nodes:
+        kids = ups1.get(u, [])
+        big = max((drain(v) for v in kids), default=0.0)
+        if big < a.node_km2 or cls_(big) < cls_(A):
+            keep.append((u, U, A))
+    print(f"nodes: {len(nodes)} MWS of {a.sub} drain >= {a.node_km2:.0f} km2; kept {len(keep)} where a new doubling "
+          f"class begins", flush=True)
+    nodes = keep
     out = []
     for u, U, A in nodes:
         F = features(U, wb, p, area, 0.0, dd)
@@ -216,7 +239,7 @@ def main():
             x.update({f"s_{SEAS[k]}": float(s == k) for k in range(3)})
             mu = float(fit(np.array([[x[c] for c in feats]]))[0])
             out.append(dict(uid=u, area_km2=round(A), year=wy, season=SEAS[s], mean_log=round(mu, 3),
-                            sigma_log=round(sig.get(s, rmse), 3), mm_day=round(np.exp(mu) - EPS, 4)))
+                            sigma_log=round(sig.get(s, rmse), 3), mm_day=round(max(np.exp(mu) - EPS, 0.0), 4)))
     P = pd.DataFrame(out)
     P.to_csv(I / f"stage1_prior_{a.sub}.csv", index=False)
     print(f"prior at {P.uid.nunique()} nodes of {a.sub} (>= {a.node_km2:.0f} km2, upstream inside {a.sub}); "
