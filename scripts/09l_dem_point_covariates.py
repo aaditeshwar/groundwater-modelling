@@ -144,9 +144,10 @@ def tile_name(lat, lon):
     return f"Copernicus_DSM_COG_10_{'N' if la >= 0 else 'S'}{abs(la):02d}_00_{'E' if lo >= 0 else 'W'}{abs(lo):03d}_00_DEM"
 
 
-def download_tile(requests, url, dest, deadline_s=600, tries=3):
+def download_tile(requests, url, dest, deadline_s=1800, tries=3):
     """Stream one tile to dest via a .part file, with (connect, read) timeouts and an overall deadline per try:
-    a proxy that holds a connection open without sending data would otherwise block for ever."""
+    a proxy that holds a connection open without sending data would otherwise block for ever. 30 minutes per try:
+    through the NFS machine's proxy a 50 MB tile comes at about 70 kB/s (12 minutes)."""
     part = dest.with_suffix(".part")
     for k in range(tries):
         t0 = time.time()
@@ -160,6 +161,9 @@ def download_tile(requests, url, dest, deadline_s=600, tries=3):
                         if time.time() - t0 > deadline_s:
                             raise TimeoutError(f"over {deadline_s} s")
             part.replace(dest)
+            mb = dest.stat().st_size / 1e6
+            print(f"  {dest.name}: {mb:.0f} MB in {time.time() - t0:.0f} s ({mb / max(time.time() - t0, 1) * 1000:.0f} kB/s)",
+                  flush=True)
             return 200
         except (requests.RequestException, TimeoutError) as e:
             print(f"  {dest.name}: try {k + 1} failed ({type(e).__name__}: {e})", flush=True)
