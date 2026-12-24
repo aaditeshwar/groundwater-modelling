@@ -1,10 +1,11 @@
 # A closed seasonal water balance for rural micro-watersheds: methodology
 
-Version 4, 2026-12-23 (adds §12, basin scale and streamflow; Appendix A, the MWS drainage graph and
-gauge matching; Appendix B, all datasets). Full description of the method, with notation, equations, estimation at each step and the
+Version 5, 2026-12-24 (adds §12.5, first basin runs on the upper Krishna with and without streamflow; long
+equations split over lines). Version 4 (2026-12-23) added §12, basin scale and streamflow; Appendix A, the MWS drainage
+graph and gauge matching; and Appendix B, all datasets. Full description of the method, with notation, equations, estimation at each step and the
 reasons for each choice. How to run it: `BALANCE_PROCESS_FLOW.md`. Term tables, audits and run-by-run results:
 `WATER_BALANCE.md`. Equations are written in LaTeX (`$…$`, `$$…$$`); the figures are embedded from `docs/figures/`.
-A typeset copy is `BALANCE_METHODOLOGY.pdf` (pandoc + XeLaTeX).
+A typeset copy is `BALANCE_METHODOLOGY.pdf` (pandoc + XeLaTeX; `sh build_pdf.sh` in `docs/`).
 
 ---
 
@@ -144,8 +145,10 @@ with $\omega$ from the LULC water classes (K: k+kr+krz, R: kr+krz, Z: krz).
 
 *Pumping:*
 
-$$W = \big(\lambda_{CGWB} W^{CGWB} + \lambda_{ET} W^{ET} + \lambda_{MI} W^{MI}\big)\,f_y,\qquad
-f_y = \exp\!\Big(-e\,\big(P_{K,y}/\bar P_K - 1\big)\Big)\ \text{in R and Z (clipped 0.5–2)}$$
+$$\begin{aligned}
+W &= \big(\lambda_{CGWB} W^{CGWB} + \lambda_{ET} W^{ET} + \lambda_{MI} W^{MI}\big)\,f_y,\\
+f_y &= \exp\!\Big(-e\,\big(P_{K,y}/\bar P_K - 1\big)\Big)\ \text{in R and Z (clipped 0.5–2)}
+\end{aligned}$$
 
 split into $W_1, W_2$ by the MI well-type shares, then a share $f$ of $W_1$ moved to $W_2$ in hard rock.
 
@@ -175,8 +178,10 @@ basin scale every neighbour is in the model (§12).
 **Observation equation.** A well sits at a point; the balance gives the MWS mean. The well's seasonal change is
 modelled as the MWS change scaled by a well factor:
 
-$$\Delta h_w(y, \text{span}) = A_w\,\Delta d_{i(w)}(y, \text{span}),\qquad \text{span} \in \{\text{May}\to\text{Nov},\ \text{Nov}\to\text{May}\},\qquad
-\log A_w = \alpha_{region} + \boldsymbol{\beta}^{\top}\mathbf{x}_w$$
+$$\begin{aligned}
+\Delta h_w(y, \text{span}) &= A_w\,\Delta d_{i(w)}(y, \text{span}),\qquad \text{span} \in \{\text{May}\to\text{Nov},\ \text{Nov}\to\text{May}\},\\
+\log A_w &= \alpha_{region} + \boldsymbol{\beta}^{\top}\mathbf{x}_w
+\end{aligned}$$
 
 with $\mathbf{x}_w$ = well type (dug), log well depth, position in the MWS, log upstream area and aquifer thickness.
 Deep wells (hard-rock tube wells, piezometers, wells deeper than 30 m) are compared with $d_2$, others with $d_1$.
@@ -282,10 +287,12 @@ the pumping weights λ (by class and state) and the well-factor coefficients (α
 transformed to the real line (logit within their bounds) and partially pooled: region value = class value + region
 deviation, with Gaussian priors on both. The objective is
 
-$$J(\boldsymbol{\theta}) = \sum_{o} w_o\big(A_w\,\widehat{\Delta d}_o - \Delta h_o\big)^2
-+ \sum_{p}\Big(\frac{z_p - z_p^{prior}}{\sigma_p}\Big)^2
-+ \sum_{\lambda}\Big(\frac{\lambda - \lambda^{prior}}{\sigma_\lambda}\Big)^2
-+ \sum_{r}\frac{n_r}{0.5^2}\big(\tilde\tau^{model}_r - \tilde\tau^{wells}_r\big)^2$$
+$$\begin{aligned}
+J(\boldsymbol{\theta}) ={}& \sum_{o} w_o\big(A_w\,\widehat{\Delta d}_o - \Delta h_o\big)^2
++ \sum_{p}\Big(\frac{z_p - z_p^{prior}}{\sigma_p}\Big)^2\\
+&+ \sum_{\lambda}\Big(\frac{\lambda - \lambda^{prior}}{\sigma_\lambda}\Big)^2
++ \sum_{r}\frac{n_r}{0.5^2}\big(\tilde\tau^{model}_r - \tilde\tau^{wells}_r\big)^2
+\end{aligned}$$
 
 where $\tilde\tau_r$ is the median deep-store trend (m/yr) of region $r$ and $n_r$ its number of deep wells; $w_o = 1$ (shallow wells) and 0.5 or 1 (deep wells). It is minimised by trust-region nonlinear least squares
 (scipy `least_squares`), alternating with a ridge regression for the well factor (slopes ridge 2, region intercepts
@@ -635,7 +642,9 @@ The well fit and its checkpoint (batch 4, commit `a0aea9f`) are kept; the basin 
 ### 12.2 Set-up
 
 **Unit.** One sub-basin of the CoRE basin table at a time. The Krishna (basin `04`, 21,007 MWS, 259,112 km²) has seven
-sub-basins; upper Bhima (`BHU`, 3,697 MWS, holding five pilot tehsils) comes first.
+sub-basins. Upper Bhima (`BHU`, holding five pilot tehsils) was planned first; upper Krishna (`KRU`) was run first
+instead, because six of its gauges have under 31% of their catchment above dams and can serve as baseflow targets
+(§12.5).
 
 | Sub-basin | MWS | Pilot tehsils (pilot MWS) |
 |---|---|---|
@@ -679,9 +688,10 @@ one more block of residuals,
 $$r^{Q}_{g,y,s} = w_Q\,\big(\log(\hat B_{g,y,s}+\epsilon) - \log(B_{g,y,s}+\epsilon)\big),$$
 
 on the log scale because baseflow ranges over three orders of magnitude between the Western Ghats and the dry
-interior; $\epsilon = 0.01$ mm per season and the weight $w_Q$ are set so that the gauges and the wells carry similar
-weight in total. Only gauges with less than 30% of their catchment above dams, and only water years with at least
-80% daily coverage, enter the fit; at regulated gauges dry-season flow is mostly reservoir release. The other gauges
+interior. $\epsilon = 1$ mm per season, so seasons with almost no flow do not dominate (the score is on
+$\log(\text{mm}+1)$); the weight $w_Q$ (`STREAMFLOW`) scales the gauge block against the wells, and 1, 3 and 10 were
+tried (§12.5). Only gauges with at most 31% of their catchment above dams (`GAUGE_MAX_DAMS`), and only water years
+with at least 80% daily coverage, enter the fit; at regulated gauges dry-season flow is mostly reservoir release. The other gauges
 serve as checks on the flood season and on the annual water balance.
 
 ### 12.4 Streamflow and dam data, first results (Krishna)
@@ -727,13 +737,62 @@ at undammed gauges (Mahishi 0.97, Kalmane 0.82 for mean flow). Chuphal & Mishra'
 its record is set aside until checked. Nandre (Yerala) matches no MWS: the raster gives 3,024 km² at the gauge, the
 Yerala's area just above its mouth, while the lowest Yerala MWS has its outlet on the Krishna.
 
-### 12.5 Next steps
+### 12.5 First basin runs: upper Krishna (KRU)
 
-1. Build the upper-Bhima (BHU) model: extract its layers from the mount, run the balance on all 3,697 MWS, route $D$
-   down the graph, and add the baseflow block to the joint fit; compare leave-one-tehsil-out well errors with B4.
-2. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
-3. Abstraction from rivers ($\hat E$) from the MI Census lift schemes.
-4. Then the other Krishna sub-basins, in drainage order.
+**Set-up.** All 4,515 MWS of KRU are simulated together, with every neighbour in the model and drainage routed down
+the graph. The targets are 3,307 seasonal changes at 449 wells in 60 tehsils (2,894 at shallow-store wells, 413 at
+deep-store wells), and 67 dry-season baseflow values at six gauges with at most 31% of their catchment above dams:
+Karad (Krishna, 29%), Warunji (Koyna, 18%), Samdoli (Warna, 30%), Sadalga (Dudhganga, 12%), Targaon (Krishna, 20%) and
+Talikot (Doni, 0%). A seventh, Navalgund, has no season with enough daily coverage. Each run starts from CLOSED5.
+
+The spatial test is harsher than in §10: each of the 13 districts is left out in turn (`LOO_GROUP=district`), not one
+tehsil, because neighbouring tehsils in a basin share flows and would leak information to each other. The temporal test
+fits 2017–21 and predicts the later years. Baseflow is scored on the temporal fit at the gauges themselves (a gauge's
+catchment spans several districts, so it has no spatial score). Errors in m (wells) and in $\log(\text{mm}+1)$ per
+season (gauges); skill is against predicting no change.
+
+| Run | Change | All wells, spatial: RMSE / r / skill | Shallow | Deep | All wells, temporal | Baseflow: RMSE / bias / r / KGE |
+|-------|------------------|------------------|----------------|----------------|-----------|--------------------|
+| E0 | B4 parameters transferred, no refit | 4.83 / 0.29 / −0.11 | 4.11 / 0.37 / 0.00 | 8.25 / 0.10 / −0.37 | – | 3.22 / +3.09 / 0.46 / −4.93 |
+| E1 | refit on KRU wells, gauges scored only | 4.16 / 0.43 / 0.18 | **3.51** / **0.51** / **0.27** | 7.20 / 0.31 / −0.04 | **3.16** / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
+| E2 | + baseflow block, $w_Q = 1$ (`STREAMFLOW=1`) | **4.05** / **0.47** / **0.22** | 3.53 / 0.51 / 0.26 | **6.66** / **0.41** / **0.11** | 3.19 / 0.54 | 2.65 / +2.44 / 0.36 / −3.68 |
+| *E2w3* | *+ $w_Q = 3$ (final fit still running)* | 4.24 / 0.40 / 0.15 | 3.67 / 0.45 / 0.20 | 7.03 / 0.40 / 0.01 | 3.32 / 0.46 | **1.01** / **+0.25** / 0.17 / **−0.21** |
+| *E1t* | *E1 with single tehsils left out* | running | | | | |
+| *E2w10* | *$w_Q = 10$* | running | | | | |
+
+**What the runs show.**
+
+- *B4's parameters do not carry over.* Transferred unchanged (E0), they predict the KRU wells worse than no change
+  (skill −0.11; deep-store wells −0.37), and they put several times too much baseflow in the rivers: a bias of +3.1 in
+  $\log(\text{mm}+1)$, so modelled (mm + 1) is about 22 times the observed. Parameters fitted on scattered tehsils in other
+  basins describe those tehsils, not a region.
+- *Refitting on the basin's own wells helps a lot (E1).* Spatial RMSE falls from 4.83 to 4.16 m and r rises from 0.29
+  to 0.43, even with whole districts left out. But fitting wells alone leaves the baseflow bias where it was (+3.10):
+  the wells cannot tell how much of the dry-season fall in head is drainage to rivers and how much is pumping (§6.1).
+- *Streamflow at weight 1 helps the wells too (E2).* The gauges lower the drainage coefficient $k$ in 12 of 13
+  regions (e.g. basalt 750–1000 mm 0.63 → 0.10, granite-gneiss < 750 mm 0.44 → 0.16) and raise the threshold $d_0$
+  (10 regions) and the exponent $\beta$ (12 regions) a little. Less drainage means more of the dry-season fall is pumping, and the left-out wells
+  improve: all wells 4.16 → 4.05 m, deep-store wells most (7.20 → 6.66 m, skill −0.04 → 0.11). Baseflow bias falls
+  from +3.10 to +2.44, still far too much flow. Temporal skill is unchanged (3.16 vs 3.19 m).
+- *A heavier weight fixes the baseflow but costs the wells (E2w3).* At $w_Q = 3$ the baseflow bias almost vanishes
+  (+0.25; KGE −4.93 → −0.21), but left-out wells get worse (4.24 m, r 0.40) and so do temporal ones (3.32 m). The
+  wells and the gauges pull the drainage terms apart: with the regional structure of §6.2, no single set of drainage
+  parameters matches both. The baseflow correlation also drops (0.36 → 0.17), so at this weight the fit matches the
+  level of baseflow without matching its pattern across gauges and years.
+
+This is the trade-off the basin set-up was built to expose (§12.1). E2 is the working default for KRU. Whether a
+weight between 1 and 3 is better, and whether E2w10 confirms the trend, will be added when the runs finish.
+
+### 12.6 Next steps
+
+1. Finish E1t (one tehsil left out, for comparison with §10) and E2w10; choose $w_Q$.
+2. Loosen the conflict between wells and gauges rather than trade it: drainage parameters per tehsil or per gauge
+   catchment around the regional value (random effects), abstraction from rivers ($\hat E$, MI Census lift schemes),
+   and dry-season pumping from MI and CGWB as targets in their own right.
+3. Leave one gauge out to get a spatial score for baseflow.
+4. Rerun KRU with the last missing elevation tile (N16 E075) in place; then upper Bhima and the other Krishna
+   sub-basins, in drainage order.
+5. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
 
 ## Appendix A. The MWS drainage graph and gauge matching
 
