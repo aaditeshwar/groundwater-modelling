@@ -676,7 +676,8 @@ def _tehsil_dry_tables():
             # dry wells rises over a range of depths rather than switching at one
             sg = np.clip((np.log(np.maximum(g.p75.values, g.med.values)) - mu) / 0.6745, 0.15, None)
             cdf = norm.cdf((lg[:, None] - mu[None, :]) / sg[None, :])
-            out.setdefault(t, {})[kind] = (cdf @ g.w.values / g.w.values.sum(), g.w.values.sum())
+            w = g.w.values if g.w.values.sum() > 0 else np.ones(len(g))  # no pump-hours in the tehsil: count wells
+            out.setdefault(t, {})[kind] = (cdf @ w / w.sum(), w.sum())
     return out
 
 
