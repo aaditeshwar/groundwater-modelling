@@ -1,0 +1,227 @@
+"""Stage 1 of the two-stage prior (plan A5): seasonal baseflow at catchment scale from coarse inputs, trained on the
+screened gauges of the whole Krishna basin, scored leaving one gauge out, predicted at large nodes of a sub-basin.
+
+Why: the micro-watershed model (stage 2, 53) has only a few clean gauges inside KRU (4 after the screen, 37
+gauge-seasons), too few to pin down drainage and recharge. Gauges across the whole basin carry information on how
+much baseflow a catchment of a given climate, geology, size and regulation gives in each season. A coarse model of
+that, fitted on all of them and scored on gauges it has not seen, gives a mean and a spread (sigma) at nodes inside
+KRU: a soft prior on the modelled drainage above each node, weighted 1/sigma^2 in stage 2. If its skill on unseen
+gauges is weak, sigma is large and the prior pulls little.
+
+Target: log(seasonal mean baseflow, mm/day over the catchment + 0.01), Lyne-Hollick baseflow (87), seasons with at
+least 90% of days measured, water years 2017-24, gauges kept by the regulation screen (as 53 GAUGE_SCREEN=1), with a
+matching flag of ok and at most --max-dams of the catchment above dams.
+Features per gauge catchment and season (MWS of the catchment from the graph in mws_connectivity.csv.gz):
+  wb0, wb1, wb2   season's P - runoff - ET (mm/day, CoRE fortnightly, area-weighted) and the two seasons before
+  p0              season's rain (mm/day)
+  log_area        log catchment area (km2)
+  dams            share of the catchment above dams
+  ddens           drainage density (km/km2, useful-water-datasets dline store; --store), when given
+  season          K, R, Z (indicators)
+Model: ridge regression on standardised features (alpha by leave-one-gauge-out) plus a gauge effect shrunk to 0
+(n_g / (n_g + 5)); the left-out gauge gets no effect. sigma = leave-one-gauge-out RMSE per season.
+Outputs: data/interim/stage1_scores.csv (per gauge LOGO error), data/interim/stage1_prior_<sub>.csv (node uid, year,
+         season, mean_log, sigma_log, mm_day), printed summary.
+Usage  : python scripts/98_stage1.py [repo_root] [--basin 04] [--sub KRU] [--node-km2 500] [--store PATH]
+"""
+import argparse
+import glob
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+SEAS = ["K", "R", "Z"]
+DAYS = np.array([153.0, 120.0, 92.0])
+YEARS = list(range(2017, 2025))
+EPS = 0.01
+
+
+def season(d):
+    m = d.dt.month
+    s = np.where(m.between(6, 10), 0, np.where((m >= 11) | (m <= 2), 1, 2))
+    wy = np.where(m >= 6, d.dt.year, d.dt.year - 1)
+    return s, wy
+
+
+def screen(b):
+    reg = set()
+    mon = b.date.dt.month.between(7, 9) & b.q_m3s.notna()
+    for g, x in b[mon].groupby("gauge"):
+        nz = x.q_m3s[x.q_m3s > 0]
+        if len(x) >= 30 and (x.q_m3s == 0).mean() > 0.10 and len(nz) >= 10 and nz.quantile(0.05) > 0.1 * nz.median():
+            reg.add(g)
+    b = b.sort_values(["gauge", "date"]).copy()
+    z = (b.q_m3s == 0) & b.date.dt.month.between(7, 9)
+    rid = (z != z.shift()).cumsum()
+    rl = z.groupby([b.gauge, rid]).transform("sum")
+    b.loc[z & (rl >= 3), "bf_lh"] = np.nan
+    return reg, b
+
+
+def upsets(links):
+    ups = links[links.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
+    memo = {}
+
+    def up(u):
+        if u in memo:
+            return memo[u]
+        out, st = {u}, [u]
+        while st:
+            for v in ups.get(st.pop(), []):
+                if v not in out:
+                    out.add(v)
+                    st.append(v)
+        memo[u] = out
+        return out
+    return up
+
+
+def features(U, wb, p, area, dams, dd):
+    """per (year, season) for a catchment U (set of uids): area-weighted wb and rain, and static terms"""
+    a = area.reindex(list(U)).fillna(0)
+    A = a.sum()
+    w = (wb.reindex(columns=a.index).fillna(0) * a.values).sum(axis=1) / max(A, 1e-9)
+    pr = (p.reindex(columns=a.index).fillna(0) * a.values).sum(axis=1) / max(A, 1e-9)
+    f = pd.DataFrame({"wb0": w, "p0": pr})
+    f["wb1"], f["wb2"] = f.wb0.shift(1), f.wb0.shift(2)
+    f["log_area"] = np.log(max(A / 100.0, 1.0))  # ha -> km2
+    f["dams"] = dams
+    if dd is not None:
+        f["ddens"] = float(np.nansum(dd.reindex(a.index).values * a.values) / max(A, 1e-9))
+    return f
+
+
+def ridge_fit(X, y, alpha):
+    mu, sd = X.mean(0), X.std(0) + 1e-9
+    Z = (X - mu) / sd
+    Z1 = np.column_stack([np.ones(len(Z)), Z])
+    R = np.eye(Z1.shape[1]) * alpha
+    R[0, 0] = 0
+    b = np.linalg.solve(Z1.T @ Z1 + R, Z1.T @ y)
+    return lambda Xn: np.column_stack([np.ones(len(Xn)), (Xn - mu) / sd]) @ b
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root", nargs="?", default=str(Path(__file__).resolve().parents[1]))
+    ap.add_argument("--basin", default="04")
+    ap.add_argument("--sub", default="KRU")
+    ap.add_argument("--node-km2", type=float, default=500.0)
+    ap.add_argument("--max-dams", type=float, default=0.31)
+    ap.add_argument("--store", default="", help="useful-water-datasets store root (for dline drainage density)")
+    a = ap.parse_args()
+    I = Path(a.root) / "data" / "interim"
+    tag = f"basin_{a.basin}"
+    # inputs: fortnightly hydrology for every MWS of the basin, seasonal mm/day
+    f = pd.read_csv(I / f"mws_fortnight_{tag}.csv.gz", dtype={"uid": str},
+                    usecols=["uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"])
+    f = f.drop_duplicates(["uid", "date"])
+    f["d"] = pd.to_datetime(f.date)
+    f["s"], f["wy"] = season(f.d)
+    f = f[f.wy.isin([YEARS[0] - 1] + YEARS)]
+    f["wb"] = f.precip_mm - f.runoff_mm - f.et_mm
+    g_ = f.groupby(["uid", "wy", "s"])[["wb", "precip_mm"]].sum().reset_index()
+    g_["days"] = DAYS[g_.s.values]
+    g_["wb"], g_["p"] = g_.wb / g_.days, g_.precip_mm / g_.days
+    g_["key"] = list(zip(g_.wy, g_.s))
+    wb = g_.pivot_table(index="key", columns="uid", values="wb")
+    p = g_.pivot_table(index="key", columns="uid", values="p")
+    wb, p = wb.sort_index(), p.sort_index()
+    area = f.drop_duplicates("uid").set_index("uid").area_ha
+    print(f"hydrology: {wb.shape[1]} MWS, {len(wb)} seasons", flush=True)
+    dd = None
+    if a.store:
+        parts = []
+        for fp in glob.glob(str(Path(a.store) / "mws" / "static" / "state=*" / "district=*" / "*.parquet")):
+            x = pd.read_parquet(fp)
+            if "dline__drainage_density_km_km2" in x:
+                parts.append(x[["mws_id", "dline__drainage_density_km_km2"]])
+        if parts:
+            dd = pd.concat(parts).drop_duplicates("mws_id").set_index("mws_id").iloc[:, 0]
+            print(f"drainage density for {len(dd)} MWS", flush=True)
+    links = pd.read_csv(I / "mws_connectivity.csv.gz", dtype=str, usecols=["uid", "downstream"]).fillna("")
+    up = upsets(links)
+    # targets
+    gm = pd.read_csv(I / f"{tag}_gauges_mws.csv", dtype={"uid": str})
+    gm = gm[(gm.flag == "ok") & (gm.share_above_dams <= a.max_dams) & gm.uid.notna()].drop_duplicates("stationCode")
+    b = pd.read_csv(I / f"{tag}_baseflow_daily.csv.gz", parse_dates=["date"])
+    reg, b = screen(b)
+    gm = gm[~gm.stationCode.isin(reg)]
+    b["s"], b["wy"] = season(b.date)
+    rows = []
+    for r in gm.itertuples():
+        A = r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2
+        U = up(r.uid)
+        F = features(U, wb, p, area, r.share_above_dams, dd)
+        bb = b[b.gauge == r.stationCode]
+        for (wy, s), x in bb.groupby(["wy", "s"]):
+            if wy not in YEARS:
+                continue
+            ok = x.bf_lh.notna()
+            if ok.sum() < 0.9 * DAYS[s] or (wy, s) not in F.index:
+                continue
+            mmd = x.bf_lh[ok].mean() * 86.4 / A
+            rows.append(dict(gauge=r.stationCode, wy=wy, s=s, y=np.log(mmd + EPS), **F.loc[[(wy, s)]].iloc[0].to_dict()))
+    T = pd.DataFrame(rows).dropna()
+    for k in range(3):
+        T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
+    feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
+    print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
+    X, y, gs = T[feats].values, T.y.values, T.gauge.values
+    # leave one gauge out, choosing alpha
+    best = None
+    for alpha in [0.1, 1.0, 3.0, 10.0, 30.0, 100.0]:
+        pred = np.empty(len(y))
+        for gname in np.unique(gs):
+            m = gs == gname
+            pred[m] = ridge_fit(X[~m], y[~m], alpha)(X[m])
+        rmse = np.sqrt(np.mean((pred - y) ** 2))
+        if best is None or rmse < best[0]:
+            best = (rmse, alpha, pred.copy())
+    rmse, alpha, pred = best
+    clim = np.empty(len(y))  # baseline: each season's mean over the other gauges
+    for gname in np.unique(gs):
+        m = gs == gname
+        for k in range(3):
+            mk = m & (T.s.values == k)
+            clim[mk] = y[~m & (T.s.values == k)].mean()
+    T["pred_logo"] = pred
+    sig = {k: float(np.sqrt(np.mean((pred - y)[T.s.values == k] ** 2))) for k in range(3) if (T.s.values == k).any()}
+    r = np.corrcoef(pred, y)[0, 1]
+    skill = 1 - np.sum((pred - y) ** 2) / np.sum((clim - y) ** 2)
+    print(f"leave one gauge out: RMSE {rmse:.2f} (log), r {r:.2f}, skill against the seasonal mean of the other "
+          f"gauges {skill:.2f}; alpha {alpha}; sigma by season " + ", ".join(f"{SEAS[k]} {v:.2f}" for k, v in sig.items()))
+    T.groupby("gauge").apply(lambda x: pd.Series({"n": len(x), "rmse": np.sqrt(np.mean((x.pred_logo - x.y) ** 2)),
+                                                   "bias": (x.pred_logo - x.y).mean()})).round(3).to_csv(
+        I / "stage1_scores.csv")
+    # fit on all and predict at the nodes of the sub-basin
+    fit = ridge_fit(X, y, alpha)
+    uids_sub = set(pd.read_csv(I / "mws_fortnight_pilots.csv.gz", usecols=["uid"], dtype={"uid": str}).uid)
+    nodes = []
+    for u in uids_sub:
+        U = up(u)
+        A = area.reindex(list(U)).fillna(0).sum() / 100.0
+        if A >= a.node_km2:
+            nodes.append((u, U, A))
+    # keep only nodes whose upstream lies inside the sub-basin (stage 2 models only those MWS)
+    nodes = [(u, U, A) for u, U, A in nodes if len(U - uids_sub) / len(U) < 0.05]
+    out = []
+    for u, U, A in nodes:
+        F = features(U, wb, p, area, 0.0, dd)
+        F = F[F.index.map(lambda k: k[0] in YEARS)].dropna()
+        for (wy, s), row in F.iterrows():
+            x = row.to_dict()
+            x.update({f"s_{SEAS[k]}": float(s == k) for k in range(3)})
+            mu = float(fit(np.array([[x[c] for c in feats]]))[0])
+            out.append(dict(uid=u, area_km2=round(A), year=wy, season=SEAS[s], mean_log=round(mu, 3),
+                            sigma_log=round(sig.get(s, rmse), 3), mm_day=round(np.exp(mu) - EPS, 4)))
+    P = pd.DataFrame(out)
+    P.to_csv(I / f"stage1_prior_{a.sub}.csv", index=False)
+    print(f"prior at {P.uid.nunique()} nodes of {a.sub} (>= {a.node_km2:.0f} km2, upstream inside {a.sub}); "
+          f"note: dam share set to 0 at nodes (natural baseflow); written stage1_prior_{a.sub}.csv")
+
+
+if __name__ == "__main__":
+    main()
