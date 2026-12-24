@@ -1216,6 +1216,8 @@ depth, since a structure adds little where the water table is already near the s
 6. Local crop water needs as a table in `config/`, as the industrial draws now are (`config/industry_draws.csv`),
    so that a facilitator picks a crop rather than a number; draws scaled by an industry's capacity.
 7. U5 method B from each area's measured November depth, with pumping that stops when a well goes dry.
+8. *Later:* read a Commons Connect plan (structures and volumes per MWS) as U6's input. The queries themselves
+   are run with `scripts/96_query.py` (parameters and examples: `docs/USE_CASES.md`).
 
 ![Technical summary of the what-if scenarios at the example MWS (18\_44157, basalt < 750 mm, 1,684 ha, Ramdurg), 2017–24 replayed three times. (a) New industries of each sector: extra May depth to water in the MWS (solid) and its neighbours (dashed, dotted). (b) New borewells: extra decline over the last eight years against the number of bores. (c) Crop changes and supply-side works. (d) One, two or three drought years in a row (solid) against normal years (dotted). E3g10c parameters (channel seepage capped).](figures/fig_scenarios_kru.png){width=85%}
 

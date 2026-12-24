@@ -8,3 +8,6 @@ groundnut,0,50,300,summer groundnut
 paddy,500,0,0,kharif paddy (supplemental irrigation)
 vegetables,100,150,150,mixed vegetables
 fallow,0,0,0,no crop
+soybean,50,0,0,"kharif soybean, protective irrigation"
+maize,100,0,0,"kharif maize, protective irrigation"
+onion,0,300,150,rabi onion

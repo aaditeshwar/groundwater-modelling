@@ -15,7 +15,8 @@ Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid
   U5         bores=<N> | bores=find [m3_day=25 days_R=60 days_Z=60 limit=0.1 dry_limit=0.05]
   U6         crop=<from>:<to>:<ha>[+<from>:<to>:<ha>...]  (seasonal irrigation per crop: config/crop_water.csv)
              drip=<crop>:<ha>:<share saved>[+...]
-             ponds=<n> pond_m3=300 check_dams=<n> dam_m3=5000 desilt_m3=0 fills=2 infil=0.5 [works_at=<uid>]
+             ponds=<n> pond_m3=300 | ponds=<v1,v2,...>; check_dams=<n> dam_m3=5000 | check_dams=<v1,v2,...>;
+             desilt_m3=0 fills=2 infil=0.5 [works_at=<uid>]   (a crop may be a rotation: cotton/wheat)
              (counts default to 0; works_at puts the works at another MWS, e.g. upstream)
   Switches of the run (e.g. K_RE=gauge) are passed as for 95_scenarios.py.
 Writes data/processed/query_<out>.csv (and _sources.csv for draws) and prints the answer in plain words.
@@ -232,9 +233,14 @@ def main():
         w1 = float(np.nan_to_num(D.W1[i].sum() / max(D.W[i].sum(), 1e-9), nan=0.5))
 
         def irrigation_mm(crop_):
-            if crop_ not in cw.index:
-                sys.exit(f"crop {crop_} not in config/crop_water.csv (add it there)")
-            return cw.loc[crop_].values.astype(float)
+            """a crop, or a rotation on the same land written kharif/rabi/summer (e.g. cotton/wheat, fallow/gram):
+            the seasonal irrigation of each crop in it, added up"""
+            tot = np.zeros(3)
+            for c1 in crop_.split("/"):
+                if c1 not in cw.index:
+                    sys.exit(f"crop {c1} not in config/crop_water.csv (add it there)")
+                tot += cw.loc[c1].values.astype(float)
+            return tot
         # crop changes: crop=from:to:ha, several joined by '+'; drawn in the seasons each crop is irrigated, from the
         # stores in the MWS's current shares of pumping
         for c_ in filter(None, ARGS.get("crop", "").split("+")):
@@ -250,7 +256,13 @@ def main():
             x1[i] += mm(d_) * w1
             x2[i] += mm(d_) * (1 - w1)
             parts.append(f"drip on {ha} ha of {cr} saving {float(sh):.0%}")
-        caught = (num("ponds", 0) * num("pond_m3", 300) + num("check_dams", 0) * num("dam_m3", 5000) +
+        def volume(count_key, size_key, size_default):
+            """ponds=20 pond_m3=300 (20 of 300 m3), or ponds=300,450,600 (one pond of each volume, m3)"""
+            v_ = ARGS.get(count_key, "0")
+            if "," in v_:
+                return sum(float(x) for x in v_.split(",") if x)
+            return float(v_) * num(size_key, size_default)
+        caught = (volume("ponds", "pond_m3", 300) + volume("check_dams", "dam_m3", 5000) +
                   num("desilt_m3", 0)) * num("fills", 2)
         if caught:
             # works at works_at (default: the queried MWS) catch monsoon runoff, at most that MWS's mean monsoon

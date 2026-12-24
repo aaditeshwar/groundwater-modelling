@@ -1,0 +1,201 @@
+# Use-case queries: parameters and examples
+
+`scripts/96_query.py` answers one planning question (a *use-case*) for one micro-watershed (MWS) on a basin model
+that has already been built and calibrated. Nothing is refitted: a query replays the calibrated model over past
+years, with or without a change, and reports the difference. The method behind each use-case, its assessment and
+sample results are in `BALANCE_METHODOLOGY.md` §13.
+
+## 1. Workflow
+
+1. **Build the basin inputs** (once per basin): `scripts/92_run_subbasin_pipeline.py`.
+2. **Calibrate** (once, or when inputs change): `scripts/94_run_variant.py <run name> <switches>`. The run folder
+   (`gw-var/<run name>`) keeps the fitted parameters and a `switches.json` with the run's settings. The current
+   upper Krishna (KRU) default is `E5scr` (`K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
+   GAUGE_SCREEN=1`).
+3. **Query**: `python scripts/96_query.py gw-var/<run> usecase=<U1..U6> mws=<uid> [parameters]`.
+
+The query reads the run's `switches.json`, so the model is simulated with the settings it was fitted with. For a
+run made before `switches.json` existed, give the switches on the command line (e.g. `K_RE=gauge GAUGE_SCREEN=1`).
+
+**Timing** (KRU, 4,515 MWS, on the NFS machine): about 6 s to load the basin and the fitted parameters, then about
+1 s per replay; U5 with `bores=find` tries 8 sizes in about 2 s more. Every replay simulates the whole basin, so
+changes reach neighbours (lateral groundwater flow) and the MWS downstream (stream flow).
+
+## 2. Common parameters
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `usecase` | `U1` … `U6` | `U1` |
+| `mws` | the MWS asked about (CoRE uid, e.g. `18_44157`) | required |
+| `cycles` | how many times the years 2017–24 are replayed for U4–U6 (16 years with 2) | 3 |
+| `out` | name of the output files | `q_<usecase>_<mws>` |
+
+**Outputs** go to `data/processed/`:
+
+- `query_<out>.csv`: the answer table;
+- `query_<out>_sources.csv`: for draws, where the water comes from (storage, stream, neighbours);
+- `query_<out>_downstream.csv`: for U4–U6, the 12 MWS below on the drainage graph.
+
+The answer is also printed in plain words, with the time taken.
+
+**Water levels** are depths below the ground in metres. `dtw1` is the shallow store (open wells); `dtw2` is the deep
+store (borewells; in alluvium the two are one). In what-if results, + means the water is deeper than without the
+change, and − means it is higher.
+
+## 3. The use-cases
+
+### U1: How deep is the water?
+
+Depth to water in May (before the monsoon) and November (after it), each year, for both stores.
+
+```
+python scripts/96_query.py gw-var/E5scr usecase=U1 mws=18_44157
+```
+
+*Note:* U1 currently replays the model. The calibrated run already holds these values for every MWS, with
+uncertainty ranges for the fluxes, and U1 will be changed to read them from there.
+
+### U1.1: Village water balance
+
+Not in this script: `scripts/57_village_balance.py` (rain, runoff, recharge, pumping and storage for a village, from
+the MWS it lies in).
+
+### U2: Water stored by the monsoon, for the rabi crop
+
+The water added to the ground by each monsoon (m³), and the area of wheat (400 mm of irrigation) or gram (150 mm) it
+could irrigate.
+
+```
+python scripts/96_query.py gw-var/E5scr usecase=U2 mws=18_44157
+```
+
+### U3: Droughts in a row
+
+The water level in May through a run of drought years, against the same years with normal years in their place.
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `drought_years` | water years replayed in a row as the droughts (a water year runs June–May) | the basin's driest kharif, 1, 2 and 3 times |
+| `before` | years replayed before the droughts | `2017,2018,2019,2020` |
+| `after` | years replayed after them | `2021,2022,2023,2024` |
+
+`drought_years=2023,2023` replays water year 2023 (June 2023 – May 2024, the driest kharif of 2017–24 in KRU, about
+0.57 of the mean monsoon rain) twice in a row: two droughts like 2023 back to back. It is compared with the same
+sequence where those two years are the most normal year.
+
+```
+# two droughts like 2023
+python scripts/96_query.py gw-var/E5scr usecase=U3 mws=18_44157 drought_years=2023,2023
+# a 2018-type drought followed by a 2023-type drought
+python scripts/96_query.py gw-var/E5scr usecase=U3 mws=18_44157 drought_years=2018,2023
+# the default: the driest year once, twice and three times
+python scripts/96_query.py gw-var/E5scr usecase=U3 mws=18_44157
+```
+
+### U4: A new industry
+
+A new groundwater draw at the MWS: from the deep store in hard rock, from the single store in alluvium.
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `industry` | a sector of `config/industry_draws.csv` (`dairy`, `sugar_mill`, `textile_unit`, `tannery`, `data_centre`, `bottling_kaladera`, `textile_cluster`) | – |
+| `draw_m3_yr` | or a draw of your own, m³ a year | – |
+| `days_K`, `days_R`, `days_Z` | with `draw_m3_yr`: days of drawing in the monsoon (Jun–Oct), Nov–Feb and Mar–May | the season lengths (all year) |
+
+```
+python scripts/96_query.py gw-var/E5scr usecase=U4 mws=18_44157 industry=textile_unit
+python scripts/96_query.py gw-var/E5scr usecase=U4 mws=18_44157 industry=sugar_mill cycles=2
+# a 300 m3/day unit working only in the dry season (Nov-May, 212 days)
+python scripts/96_query.py gw-var/E5scr usecase=U4 mws=18_44157 draw_m3_yr=63600 days_K=0 days_R=120 days_Z=92
+```
+
+The answer gives the extra drop each year in the MWS and its two rings of neighbours, where the water comes from
+(storage, water that would have drained to the stream, inflow from around), and the change in stream flow
+downstream.
+
+### U5: How many more borewells?
+
+N new borewells, each pumping a set volume in the dry season, as an extra draw.
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `bores` | a number of new bores, or `find` to try 5, 10, 20, 40, 80, 160, 320, 640 | `find` |
+| `m3_day` | pumping per bore per day | 25 |
+| `days_R`, `days_Z` | pumping days in Nov–Feb and Mar–May (none in the monsoon) | 60, 60 |
+| `limit` | method A: largest acceptable extra fall of the water level, m a year, over the last cycle | 0.1 |
+| `dry_limit` | method B: largest acceptable extra share of existing wells (MI Census, tehsil) that run dry in the driest May | 0.05 |
+
+```
+python scripts/96_query.py gw-var/E5scr usecase=U5 mws=18_44157
+python scripts/96_query.py gw-var/E5scr usecase=U5 mws=18_44157 bores=80
+# bigger bores pumping longer
+python scripts/96_query.py gw-var/E5scr usecase=U5 mws=18_44157 bores=find m3_day=40 days_R=90 days_Z=60
+```
+
+Method A (no lasting decline) is usable now as a range. Method B rests on the model's absolute depths, which are not
+yet reliable (§13.6): treat it as a question for the community ("how many of today's wells can we accept going dry
+in a bad year?").
+
+### U6: Works and crops
+
+Supply-side works and demand-side changes at one MWS, alone or together in one query.
+
+**Crops.** The seasonal irrigation of each crop is in `config/crop_water.csv` (mm over the cropped area in the
+monsoon, Nov–Feb and Mar–May; the values are illustrative and should be replaced by local ones). A crop change draws
+water only in the seasons each crop is irrigated, from open wells and borewells in the MWS's current shares.
+
+| Parameter | Meaning |
+|---|---|
+| `crop=<from>:<to>:<ha>` | change `<ha>` hectares from one crop to another; several changes joined by `+` |
+| rotations | a crop may be a rotation on the same land, kharif/rabi/summer: `fallow/wheat`, `cotton/gram`, `soybean/onion` |
+| `drip=<crop>:<ha>:<share>` | drip or sprinkler on `<ha>` of a crop, saving `<share>` of its irrigation; several joined by `+` |
+
+Crops in the table: jowar (rabi), wheat, gram, sugarcane, cotton, groundnut (summer), paddy, vegetables, soybean,
+maize, onion, fallow. Add a row to the table for another crop.
+
+**Works.** Works catch monsoon runoff (at most the MWS's mean monsoon runoff). A share infiltrates to the shallow
+store, and the rest evaporates. What they catch no longer flows downstream: the loss is routed down the drainage
+graph, together with the extra drainage that the recharge feeds back to the stream later in the year.
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `ponds` | number of farm ponds, or their volumes in m³ (`ponds=300,450,600`) | 0 |
+| `pond_m3` | volume of each pond, with a number of ponds | 300 |
+| `check_dams` | number of check dams, or their capacities in m³ (`check_dams=5000,8000`) | 0 |
+| `dam_m3` | capacity of each check dam, with a number of dams | 5000 |
+| `desilt_m3` | extra tank capacity from desilting, m³ | 0 |
+| `fills` | times the works fill in a monsoon | 2 |
+| `infil` | share of the caught water that recharges | 0.5 |
+| `works_at` | put the works at another MWS (e.g. upstream) and see the effect at `mws` | the queried MWS |
+
+```
+# demand side
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=jowar:sugarcane:20
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=jowar:wheat:20+jowar:sugarcane:10 drip=sugarcane:10:0.3
+# a second (rabi) crop on 30 ha of kharif-only soybean
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=soybean/fallow:soybean/gram:30
+# supply side
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 ponds=20 check_dams=2
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 ponds=300,300,500 check_dams=5000,12000 desilt_m3=10000
+# both
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=jowar:sugarcane:20 ponds=20 check_dams=2
+# check dams upstream: what reaches the MWS below?
+python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_16580 check_dams=10 works_at=18_44157
+```
+
+**Reading the downstream table.** For the MWS below, it gives the change in the stream flow coming in (m³) in each
+season, in the seepage from the stream to the ground, and in the May water level. Works upstream typically take
+water from the stream in the monsoon and return part of it in the dry season (drainage of the extra recharge).
+Seepage changes only where the stream loses water to the ground: in the model, where the water table is below the
+drainage threshold, so mostly in the dry season.
+
+## 4. Planned (not yet in the script)
+
+- U1 and U2 for past years read from the calibrated run, with uncertainty ranges; depth ranges to be saved by the
+  run.
+- A `years=` sequence for U2, U4, U5 and U6, so that any change can be tried under a chosen run of years (e.g. a
+  textile unit through two droughts like 2023).
+- A nowcast mode: step the calibrated run forward with a new year's inputs, without refitting (U1 and U2 for the
+  current year).
+- Community figures from a query, as in §13 (`fig_usecases.py` draws them from the scenario script today).
+- Later: reading a Commons Connect plan (the planned structures and their volumes per MWS) as U6's input.
