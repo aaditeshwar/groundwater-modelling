@@ -1143,7 +1143,12 @@ the depths differ by about 47 mm a year in E5scr (68 in E7g): when a season's ga
 the ground, the depth is clipped at 0 and the excess is lost from the books (`SPILL`, which sends it to the stream as
 drainage, is off; it worsened the baseflow in E3g10cs). The table is at the surface at the end of 18% of MWS-seasons
 in E5scr (27% of monsoons), most in schist 750–1,000 mm (45%), basalt 750–1,000 mm (36%) and sedimentary > 1,000 mm
-(31%). Three alluvium MWS drop about 9,800 mm a year each, which needs its own check. The deep store has no such leak.
+(31%). Three alluvium MWS in Gokak (Belagavi; region alluvium < 750 mm, no wells to hold its transmissivity) drop
+about 9,800 mm a year each: lateral flow is computed once a season from the starting levels, and with the fitted
+$T$ of 2,078 m²/day across a 9.9 km shared border it moves four to five times the water that would level the pair,
+so their tables swap between the surface and the 200 m floor every season (±56,000 mm). `LAT_CAP=1` limits each
+pair's flow in a season to half the volume that would level their tables (E7k: E7g with the cap; E7j: E7g with
+`SPILL=1`, which sends the water reaching the surface to the stream). The deep store has no such leak.
 Comparisons of the balance terms with GRACE are therefore made with the storage from the depths, which the GRACE term
 in the fit also uses:
 
