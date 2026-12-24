@@ -1,0 +1,97 @@
+"""Paper figure (methodology §12.5): observed and modelled streamflow at the baseflow gauges, as time series.
+
+Usage: python scripts/fig_streamflow.py <run_dir> [<run_dir> ...] [suffix=_kru] [basin=04]
+       (writes docs/figures/fig_streamflow<suffix>.png)
+
+For each gauge used as a baseflow target (at most 31% of its catchment above dams): observed daily discharge (grey)
+and its Lyne-Hollick baseflow (black), in mm/day over the gauge's catchment; and each run's modelled drainage D of all
+MWS upstream of the gauge (final fit, area-weighted), as a mean mm/day over each season (steps: Jun-Oct, Nov-Feb,
+Mar-May). The model gives seasonal totals only, so it is compared with the observed baseflow's seasonal mean, not
+with daily peaks. Log scale, values below 0.001 mm/day drawn at 0.001.
+"""
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+ARGS = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+RUNS = [Path(a) for a in sys.argv[1:] if "=" not in a]
+SUFFIX, BASIN = ARGS.get("suffix", ""), ARGS.get("basin", "04")
+I = ROOT / "data" / "interim"
+plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.right": False})
+FLOOR = 1e-3
+SEAS = {"K": (6, 0, 153), "R": (11, 0, 120), "Z": (3, 1, 92)}  # start month, year offset, days
+COL = ["#2171b5", "#b2182b", "#238b45", "#e08214"]
+
+g = pd.read_csv(I / f"basin_{BASIN}_gauges_mws.csv", dtype={"uid": str})
+g = g[(g.share_above_dams <= 0.31) & (g.flag == "ok")]
+lk = pd.read_csv(I / f"basin_{BASIN}_mws_links_rw.csv", dtype=str).fillna("")
+ups = lk[lk.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
+b = pd.read_csv(I / f"basin_{BASIN}_baseflow_daily.csv.gz", parse_dates=["date"])
+qcol = next((c for c in ["q", "discharge", "Q", "flow", "q_m3s", "discharge_m3s", "value"] if c in b.columns), None)
+print("baseflow file columns:", list(b.columns), "; discharge column:", qcol)
+b = b[(b.date >= "2017-06-01") & (b.date <= "2025-05-31")]
+ncol = next((c for c in g.columns if c.lower() in ("stationname", "station", "name")), "stationCode")
+
+
+def upset(u):
+    out, st = {u}, [u]
+    while st:
+        for v in ups.get(st.pop(), []):
+            if v not in out:
+                out.add(v)
+                st.append(v)
+    return out
+
+
+J = {}
+for run in RUNS:
+    t = pd.read_csv(run / "data/processed/jointw_pilots_mws.csv.gz", dtype={"uid": str},
+                    usecols=lambda c: c in ("uid", "year", "season", "discharge"))
+    J[run.name] = t
+area = pd.read_csv(I / "mws_regions_pilots.csv", dtype={"uid": str})
+acol = next((c for c in ["area_ha", "area_in_ha", "area"] if c in area.columns), None)
+
+gauges = [r for r in g.itertuples() if (b.gauge == r.stationCode).any()]
+nr = int(np.ceil(len(gauges) / 2))
+fig, ax = plt.subplots(nr, 2, figsize=(7.2, 2.1 * nr), sharex=True)
+ax = np.atleast_2d(ax)
+for k, r in enumerate(gauges):
+    a = ax[k // 2, k % 2]
+    A = r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2
+    bb = b[b.gauge == r.stationCode].sort_values("date")
+    if qcol:
+        a.plot(bb.date, np.maximum(bb[qcol] * 86.4 / A, FLOOR), color="#bbbbbb", lw=0.5, label="discharge")
+    a.plot(bb.date, np.maximum(bb.bf_lh * 86.4 / A, FLOOR), color="black", lw=0.7, label="baseflow (observed)")
+    U = upset(r.uid)
+    for j, (name, t) in enumerate(J.items()):
+        x = t[t.uid.isin(U)]
+        if acol:
+            w = x.uid.map(area.set_index("uid")[acol]).fillna(0)
+        else:
+            w = pd.Series(1.0, index=x.index)
+        m = (x.discharge * w).groupby([x.year, x.season]).sum() / w.groupby([x.year, x.season]).sum()
+        xs, ys = [], []
+        for (y, s), v in m.items():
+            mo, off, days = SEAS[s]
+            t0 = pd.Timestamp(year=int(y) + off, month=mo, day=1)
+            xs += [t0, t0 + pd.Timedelta(days=days)]
+            ys += [max(v / days, FLOOR)] * 2
+        order = np.argsort(np.array(xs, dtype="datetime64[ns]"), kind="stable")
+        a.plot(np.array(xs)[order], np.array(ys)[order], color=COL[j % 4], lw=1.1, label=f"model, {name}")
+    a.set_yscale("log")
+    a.set_ylim(FLOOR * 0.8, None)
+    lab = str(getattr(r, ncol)).split("(")[0].strip()
+    a.set_title(f"{lab} ({A:,.0f} km², {r.share_above_dams:.0%} above dams)", loc="left", fontsize=8)
+    if k % 2 == 0:
+        a.set_ylabel("mm/day")
+for k in range(len(gauges), nr * 2):
+    ax[k // 2, k % 2].axis("off")
+h, l = ax[0, 0].get_legend_handles_labels()
+fig.legend(h, l, loc="lower center", ncols=len(l), frameon=False, bbox_to_anchor=(0.5, 0.0))
+fig.tight_layout(rect=(0, 0.04, 1, 1))
+fig.savefig(ROOT / f"docs/figures/fig_streamflow{SUFFIX}.png", dpi=250)
+print("written", f"docs/figures/fig_streamflow{SUFFIX}.png")
