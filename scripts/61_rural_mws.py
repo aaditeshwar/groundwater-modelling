@@ -37,6 +37,12 @@ def land_shares():
     # CoRE leaves plantation_area blank (not 0) for a third of Bhilwara's MWS in every year; blank = none
     lu[[c for c in lu.columns if c.endswith("_area")]] = lu[[c for c in lu.columns if c.endswith("_area")]].fillna(0)
     g = lu.groupby("uid").mean(numeric_only=True)
+    # a class CoRE has no pixels of in the whole fetch (e.g. plantation in the Krishna districts) has no column
+    for c in ["single_kharif_cropped_area", "single_non_kharif_cropped_area", "doubly_cropped_area",
+              "triply_cropped_area", "cropland_area", "plantation_area", "k_water_area", "kr_water_area",
+              "krz_water_area", "tree_forest_area", "shrub_scrub_area", "barrenlands_area", "built-up_area"]:
+        if c not in g:
+            g[c] = 0.0
     crop = (g.single_kharif_cropped_area + g.single_non_kharif_cropped_area + g.doubly_cropped_area +
             g.triply_cropped_area + g.cropland_area + g.plantation_area)
     water = g.k_water_area + g.kr_water_area + g.krz_water_area
