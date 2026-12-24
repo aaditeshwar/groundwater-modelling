@@ -795,6 +795,7 @@ season (gauges); skill is against predicting no change.
 | *E6b1b* | *E6b1 on the current code (shallow tube wells assigned per tehsil by depth; return flow cut with pumping)* | 4.07 / 0.46 / 0.21 | 3.58 / 0.49 / 0.24 | 6.55 / 0.43 / 0.14 | 3.24 / 0.52 | 0.85 / +0.09 / 0.39 / −0.02 |
 | *E7a* | *E5scr + stage-1 prior on node drainage (σ 1.9)* | 4.10 / 0.44 / 0.20 | 3.59 / 0.48 / 0.24 | 6.67 / 0.40 / 0.11 | 3.17 / 0.54 | 0.85 / +0.10 / 0.40 / −0.02 |
 | *E7b* | *E7a + rain-recharge factor fitted (`ANCHOR=none`)* | **3.89** / **0.52** / **0.28** | **3.49** / **0.53** / **0.28** | **5.99** / **0.53** / **0.28** | 3.19 / 0.54 | 0.80 / +0.13 / 0.55 / 0.10 |
+| *E7d* | *E7b + GRACE (weight 1)* | 3.92 / 0.51 / 0.27 | 3.48 / 0.53 / 0.28 | 6.16 / 0.48 / 0.24 | 3.17 / 0.55 | 0.80 / +0.15 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
 | *E7e* | *E5scr + GRACE (weight 100)* | 4.09 / 0.45 / 0.20 | 3.58 / 0.49 / 0.24 | 6.62 / 0.40 / 0.12 | 3.20 / 0.53 | 0.83 / +0.10 / 0.43 / 0.01 |
 | *E6b3* | *E5scr + terrain: plain/non-plain indicator on the well factor (`AMP_EXTRA=thickness,terrain`) and ridge + slope share on $k$ (`K_COV=terrain`)* | 4.15 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.45 / 0.42 / 0.17 | 3.29 / 0.49 | 0.78 / +0.12 / 0.60 / 0.14 |
@@ -1153,7 +1154,8 @@ baseflow r 0.39 → 0.55. Without the prior the same freedom sent the deep wells
 is high (factor: median 1.79 in hard rock, 3.0–4.5 in the basalt regions) and its storage gains 157 mm a year on
 average against GRACE's 34 (243 mm in 2019, 154 mm in 2022 where GRACE shows −27): the extra recharge is stored, not
 drained. E7d (prior + GRACE weight 1 + freed recharge) and E7f (the same with GRACE at weight 100) test whether
-GRACE can hold the storage while keeping the wells' gain.
+GRACE can hold the storage while keeping the wells' gain. GRACE at weight 1 (E7d) trims the gain only to 149 mm a year;
+the extra recharge (163 mm a year against 57 in E5scr) mostly stays in storage, drainage rising only from 34 to 44 mm.
 
 | Water year (mm) | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mean |
 |---|---|---|---|---|---|---|---|
@@ -1163,6 +1165,7 @@ GRACE can hold the storage while keeping the wells' gain.
 | E7b | +243 | +260 | +184 | +154 | +7 | +91 | +157 |
 | E7c | +110 | +108 | +79 | +64 | +3 | +53 | +70 |
 | E7e | +113 | +110 | +80 | +65 | +3 | +54 | +71 |
+| E7d | +233 | +245 | +174 | +143 | +10 | +89 | +149 |
 
 ## 13. Use-cases: methods and sample results
 
