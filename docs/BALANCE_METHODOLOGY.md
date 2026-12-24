@@ -783,6 +783,12 @@ season (gauges); skill is against predicting no change.
 | *S4rchK* | *S2rchd + monsoon in the gauge target, $w_Q = 3$ (109 gauge-seasons)* | 4.21 / 0.42 / 0.15 | 3.53 / 0.51 / 0.26 | 7.41 / 0.31 / −0.10 | – | 2.51 / +0.36 / −0.12 / −0.37 |
 | E5scr | E3g10c with regulated gauges screened out (`GAUGE_SCREEN=1`; 4 gauges, 37 gauge-seasons): new KRU default | 4.08 / 0.45 / 0.21 | 3.59 / 0.48 / 0.24 | 6.56 / 0.39 / 0.14 | – | 0.84 / +0.08 / 0.39 / −0.01 |
 | *S2scr* | *E5scr, rain-recharge factor fitted* | 4.93 / 0.31 / −0.16 | 3.62 / 0.47 / 0.22 | 10.14 / 0.19 / −1.06 | – | 0.80 / +0.12 / 0.55 / 0.11 |
+| E5scrA1 | E5scr on the dataset's MWS links (`91 --dataset`; plan A1) | 4.08 / 0.45 / 0.21 | 3.59 / 0.48 / 0.24 | 6.56 / 0.39 / 0.14 | 3.20 / 0.53 | 0.84 / +0.08 / 0.39 / −0.01 |
+| *E6lat* | *E5scr + deep-store lateral flow (`DEEP_LAT=1`)* | 4.06 / 0.46 / 0.21 | 3.55 / 0.50 / 0.25 | 6.61 / 0.39 / 0.12 | 3.20 / 0.53 | 0.85 / +0.07 / 0.37 / −0.04 |
+| *E6well* | *E5scr + pumping limited by well depth (`WELL_LIMIT=1`), MI6 matched by tehsil name only* | 4.05 / 0.46 / 0.22 | 3.60 / 0.48 / 0.23 | 6.35 / 0.44 / 0.19 | 3.25 / 0.51 | 0.85 / +0.07 / 0.34 / −0.04 |
+| *E6* | *both, name-only matching* | 4.07 / 0.45 / 0.21 | 3.57 / 0.49 / 0.24 | 6.58 / 0.39 / 0.13 | 3.21 / 0.53 | 0.86 / +0.07 / 0.32 / −0.07 |
+| *E6well2* | *E6well, MI6 matched by state and tehsil with spelling aliases* | 4.09 / 0.44 / 0.20 | 3.58 / 0.49 / 0.24 | 6.64 / 0.34 / 0.11 | 3.23 / 0.52 | 0.85 / +0.10 / 0.38 / −0.02 |
+| *E62* | *both, corrected matching* | 4.38 / 0.35 / 0.09 | 3.85 / 0.39 / 0.12 | 7.05 / 0.26 / 0.00 | 3.26 / 0.51 | 0.86 / +0.08 / 0.34 / −0.05 |
 
 **What the runs show.**
 
@@ -870,6 +876,60 @@ days in July–September as missing. In KRU it drops 12 of the basin's gauges, a
 (E5scr) is slightly better on the wells (4.08 m, skill 0.21, against 4.12 m and 0.19) and becomes the KRU default.
 Its baseflow score is on fewer, harder gauge-seasons and is not comparable with the others. Freed from the regulated zeros, it also
 gives more baseflow at the screened gauges (Karad, Warunji, Talikot in Figure 12), closer to their observed seasonal means.
+
+**Inputs refreshed on the dataset's graph (A1, E5scrA1).** KRU's MWS links now come from the pan-India graph in
+useful-water-datasets (`derived/mws_connectivity`, the graph CoRE is to receive) instead of KRU's own raster walk;
+the two are built by the same method and agree on 21,004 of 21,007 basin-04 MWS (the dataset adds a downstream link
+for three MWS that ended in pits). Gauge catchments in the joint fit (53) use the same graph. Gauge 042 (Upper Krishna
+Division, Pune) sits on a tributary matched to the main river's MWS (raster catchment 3,024 km² against 9,652 km² on
+the graph); it was already out of the fit, which takes only gauges whose match is flagged `ok`. The other 58 gauges'
+raster and graph areas agree within 7%, so the planned switch to graph areas for the mm conversion changed nothing in
+KRU and was not made; where the two differ, the gauge is dropped (stage 1 will apply the same rule). E5scrA1 scores
+exactly as E5scr: the three changed links are outside KRU. Adopted.
+
+**Deep lateral flow and pumping limited by well depth (A2, E6).** Two features, each a switch:
+
+- *Deep lateral flow* (`DEEP_LAT=1`): Darcy flow between neighbouring hard-rock deep stores, as between shallow
+  stores, with its own transmissivity $T_2$ per region (0.5–500 m²/day, prior the sub-type's CGWB exploratory
+  value). Alone (E6lat) it helps the shallow wells slightly (3.55 m) and not the deep ones. The fitted $T_2$ is poorly
+  constrained: in one region it moved from 127 to 16 m²/day between E6lat and E6. Kept as a switch, off by default,
+  until the stage-1 prior or bounds on storage give it something to fit.
+- *Pumping limited by well depth* (`WELL_LIMIT=1`): each season, the share of an MWS's wells shallower than the
+  water table cannot pump; pumping = demand × (1 − dry share), the rest reported as shortfall (lost to users, not
+  drawn from the aquifer), return flow reduced with it. Well depths: the 6th MI Census village medians and 75th
+  percentiles of the MWS's tehsil, as lognormals weighted by wells in use (dug wells for the shallow store, tube wells
+  for the deep; both in alluvium). The water depth compared is anchored, because the model's absolute depths are
+  weak (§13.6): each November it is reset to the measured depth (the MWS's own wells for 366 MWS, the median of its
+  tehsil's MWS of the same class for 4,056, the model's own for 93), and the model's change is added after that.
+  The first runs matched MI tehsils by name alone, which left 842 MWS unmatched (spellings such as Savadatti/Soundatti,
+  Belagavi/Belgaum) and mixed same-name tehsils across states (Khanapur, Ron, Shahpur, Patan); with matching by
+  state and tehsil and an alias table (`config/mi6_tehsil_alias.csv`) 4,471 of 4,515 MWS have depths. E6well's
+  apparent gain on the deep wells (6.35 m) did not survive the corrected matching (E6well2: 6.64 m against E5scr's
+  6.56 m); 9% of pumping demand goes unmet, almost all of it from tube wells, and with deep lateral flow added
+  (E62) the wells' error rises to 4.38 m. **E5scr stays the KRU default.** The limit stays a switch for the
+  what-if queries (U4, U5), where wells going dry is the answer asked for; its anchoring on tehsil medians is the
+  first suspect and is being checked.
+
+**On $d_0$.** $d_0$ is the drainage level, fitted per region: drainage to streams is $k\,S_{y1}\,1000\,(d_0 - d_1)^{\beta}$
+when the water table is above it and zero below, and streams lose water to the aquifer only where the water table is
+below it. Making it seasonal or fortnightly was considered and not adopted: the stream beds do not move with the
+seasons, two well readings a year cannot separate a seasonal $d_0$ from $k$, $\beta$ and recharge, and the seasonal
+change in how much of the network meets the water table is what $\beta > 1$ already gives. If baseflow asks for a
+seasonal term, it goes on $k$ (or $k$ tied to drainage density), tested against the gauges.
+
+**Aquifer storage (A2b, agreed, not yet run).** The model has no aquifer bottom or thickness, so it cannot say how
+much room an aquifer has, which is what decides whether recharge works can add storage. WELL Labs' monitoring of
+recharge pits in Jalna (Marathwada, 2024–25) found the weathered basalt thin, with $S_y$ about 0.02, filling early in
+the monsoon (waterlogging from lack of storage, not from impermeable black soil), ridges draining faster than
+valleys, and no measurable effect of the pits on water levels. Planned: a bottom to the shallow store at the 75th
+percentile of the MI dug-well depths (dug wells reach the base of the weathered zone), checked against Pelletier
+regolith thickness; specific yield falling with depth in two layers; the room left at the end of the monsoon and the
+whole bucket per MWS; recharge from U6 works capped by that room, the rest reported as rejected and routed as
+baseflow; a map of room and of how often the aquifer fills; and ridge, slope and valley groups of CoRE's 11 terrain
+classes, at each observation well (a swing factor per group) and as MWS shares (covariates on $k$ and $d_0$). CGWB
+"dry" readings were ruled out earlier as poor data. NAQUIM aquifer thickness (district reports for all states, one
+aquifer table per district with ranges only, plus per-well annexures; partly scrambled when extracted) is left for
+later. The fill timing within the monsoon waits for the fortnightly step and the daily-rainfall check.
 
 **The seasonal swing (S1–S4).** The modelled swing is a third to a half of the wells' (Figure 9). Three levers were
 tested on E3g10c, each with districts left out:
