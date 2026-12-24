@@ -78,8 +78,8 @@ ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False, ncols=nr
 fig.savefig(ROOT / f"docs/figures/fig_basin_runs_regions{SUFFIX}.png", dpi=250, bbox_inches="tight")
 print("written", f"docs/figures/fig_basin_runs_regions{SUFFIX}.png")
 plt.close(fig)
-fig = plt.figure(figsize=(7.2, 3.6))
-gs = fig.add_gridspec(1, 2, width_ratios=[1.5, 1], wspace=0.32)
+fig = plt.figure(figsize=(7.2, 7.4))
+gs = fig.add_gridspec(2, 1, height_ratios=[1.35, 1], hspace=0.32)
 
 if sfs:
     S = pd.concat(sfs)
@@ -93,35 +93,47 @@ if sfs:
         ncol = next((c for c in gm.columns if c.lower() in ("stationname", "station", "name")), None)
         if ncol:
             gname = dict(zip(gm.stationCode, gm[ncol].str.replace(r"\s*\(.*\)", "", regex=True)))
-    sub = gs[0, 0].subgridspec(2, int(np.ceil(len(gauges) / 2)), hspace=0.55, wspace=0.35)
+    ncols = min(4, len(gauges))
+    sub = gs[0].subgridspec(int(np.ceil(len(gauges) / ncols)), ncols, hspace=0.6, wspace=0.3)
     for j, gg in enumerate(gauges):
-        a = fig.add_subplot(sub[j % 2, j // 2])
+        a = fig.add_subplot(sub[j // ncols, j % ncols])
         ob = dry[(dry.gauge == gg) & (dry.run == RUNS[0].name)]
-        a.plot(ob.year, ob.obs_mm + 1, "k.-", lw=0.8, ms=4)
+        a.plot(ob.year, ob.obs_mm + 1, "-", color="black", lw=0.8, zorder=3)
+        z = ob.obs_mm <= 0
+        a.scatter(ob.year[~z], ob.obs_mm[~z] + 1, s=14, color="black", zorder=4)
+        a.scatter(ob.year[z], np.ones(z.sum()), s=16, facecolor="white", edgecolor="black", lw=0.9, zorder=4)
         for k, run in enumerate(RUNS):
             m = dry[(dry.gauge == gg) & (dry.run == run.name)]
-            a.plot(m.year, np.maximum(m.model_mm, 0) + 1, color=COL[k % 6], lw=0.9)
+            a.plot(m.year, np.maximum(m.model_mm, 0) + 1, color=COL[k % 6], lw=1.0)
         a.set_yscale("log")
+        a.set_ylim(0.9, None)
         a.yaxis.set_minor_formatter(plt.NullFormatter())
-        a.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:g}"))
-        a.set_title(gname.get(gg, gg), fontsize=7, loc="left")
-        a.tick_params(labelsize=6)
-        a.set_xticks([2018, 2022], ["2018", "2022"])
+        a.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: "0" if v == 1 else f"{v - 1:g}"))
+        a.set_title(gname.get(gg, gg), fontsize=8, loc="left")
+        a.tick_params(labelsize=7)
+        a.set_xticks([2018, 2020, 2022, 2024], ["18", "20", "22", "24"])
+        if j % ncols == 0:
+            a.set_ylabel("baseflow, Nov-May (mm)", fontsize=7)
         if j == 0:
-            a.text(-0.45, 1.25, "a", transform=a.transAxes, fontweight="bold", ha="right", fontsize=9)
-    fig.text(0.0, 0.5, "dry-season baseflow + 1 (mm, log)", rotation=90, va="center", fontsize=7)
-    a = fig.add_subplot(gs[0, 1])
+            a.text(-0.32, 1.2, "a", transform=a.transAxes, fontweight="bold", ha="right", fontsize=9)
+    a = fig.add_subplot(gs[1].subgridspec(1, 2, width_ratios=[1, 0.9], wspace=0.05)[0, 0])
     for k, run in enumerate(RUNS):
         x = S[S.run == run.name]
-        a.scatter(np.log(x.obs_mm + 1), np.log(np.maximum(x.model_mm, 0) + 1), s=8, color=COL[k % 6],
-                  marker=MRK[k % 6], alpha=0.7, label=run.name)
+        a.scatter(np.log(x.obs_mm + 1), np.log(np.maximum(x.model_mm, 0) + 1), s=12, color=COL[k % 6],
+                  marker=MRK[k % 6], alpha=0.75, label=run.name)
     lim = [0, max(a.get_xlim()[1], a.get_ylim()[1])]
     a.plot(lim, lim, color="#6B6B6B", lw=0.6)
     a.set_xlim(lim), a.set_ylim(lim)
-    a.set_xlabel("observed, log(mm + 1)")
+    a.set_xlabel("observed baseflow, log(mm + 1)")
     a.set_ylabel("modelled, log(mm + 1)")
-    a.set_title("baseflow per gauge-season", fontsize=7, loc="left")
-    a.text(-0.2, 1.02, "b", transform=a.transAxes, fontweight="bold", ha="right")
-    a.legend(frameon=False, fontsize=6)
+    a.set_title("each gauge and dry season (Nov-Feb, Mar-May)", fontsize=8, loc="left")
+    a.text(-0.16, 1.03, "b", transform=a.transAxes, fontweight="bold", ha="right", fontsize=9)
+    from matplotlib.lines import Line2D
+    hh = [Line2D([], [], color="black", marker="o", ms=4, lw=0.8, label="observed"),
+          Line2D([], [], color="black", marker="o", ms=4, mfc="white", lw=0, label="observed: 0 (river dry)")]
+    hh += [Line2D([], [], color=COL[k % 6], marker=MRK[k % 6], lw=1.0, ms=4, label=run.name)
+           for k, run in enumerate(RUNS)]
+    fig.legend(handles=hh, loc="center left", bbox_to_anchor=(0.6, 0.24), frameon=False, fontsize=7,
+               title="lines in (a), points in (b)", title_fontsize=7)
 fig.savefig(ROOT / f"docs/figures/fig_basin_runs_baseflow{SUFFIX}.png", dpi=250, bbox_inches="tight")
 print("written", f"docs/figures/fig_basin_runs_baseflow{SUFFIX}.png")
