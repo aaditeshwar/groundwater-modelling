@@ -34,13 +34,14 @@ ups = lk[lk.downstream != ""].groupby("downstream").uid.apply(list).to_dict()
 b = pd.read_csv(I / f"basin_{BASIN}_baseflow_daily.csv.gz", parse_dates=["date"])
 qcol = next((c for c in ["q", "discharge", "Q", "flow", "q_m3s", "discharge_m3s", "value"] if c in b.columns), None)
 print("baseflow file columns:", list(b.columns), "; discharge column:", qcol)
+B_ALL = b.copy()  # the regulated-gauge screen uses the whole record, as 53 does
 b = b[(b.date >= "2017-06-01") & (b.date <= "2025-05-31")]
 ncol = next((c for c in g.columns if c.lower() in ("stationname", "station", "name")), "stationCode")
 # the same screen as 53 (GAUGE_SCREEN): on/off monsoon flows mark a regulated gauge
 REG = set()
 if qcol:
-    mon = b.date.dt.month.between(7, 9) & b[qcol].notna()
-    for gname_, x in b[mon].groupby("gauge"):
+    mon = B_ALL.date.dt.month.between(7, 9) & B_ALL[qcol].notna()
+    for gname_, x in B_ALL[mon].groupby("gauge"):
         nz = x[qcol][x[qcol] > 0]
         if len(x) >= 30 and (x[qcol] == 0).mean() > 0.10 and len(nz) >= 10 and nz.quantile(0.05) > 0.1 * nz.median():
             REG.add(gname_)
