@@ -6,6 +6,10 @@ only to the CoRE Stack API host in the X-API-Key header. It is never printed or 
     python scripts/07_fetch_mws_fortnight.py --key-file C:/path/to/core_key.txt
     python scripts/07_fetch_mws_fortnight.py --key-file ... --only Baramati,Pehowa     # a subset
     python scripts/07_fetch_mws_fortnight.py --combine-only                          # just rebuild the table
+    # a whole basin (plan A5 stage-1 inputs), kept apart from the model's own table (2026-12-24):
+    python scripts/07_fetch_mws_fortnight.py --key-file ... --pilots config/local/ALL_tehsils.csv \
+        --uids config/local/ALL_uids.txt --out-dir data/raw/core_stack/mws_fortnight_basin04 \
+        --combine-out data/interim/mws_fortnight_basin04.csv.gz --reuse-from data/raw/core_stack/mws_fortnight
 
 Steps, per row of config/pilot_tehsils.csv:
   1. resolve the exact SOI state/district/tehsil names with list_tehsils (case and spelling tolerant);
@@ -106,8 +110,12 @@ def list_mws(st, di, te, key_file):
         off = pg["next_offset"]
 
 
+COMBINE_OUT = ROOT / "data" / "interim" / "mws_fortnight_pilots.csv.gz"
+REUSE = None
+
+
 def combine():
-    out = ROOT / "data" / "interim" / "mws_fortnight_pilots.csv.gz"
+    out = COMBINE_OUT
     out.parent.mkdir(parents=True, exist_ok=True)
     n = 0
     with gzip.open(out, "wt", newline="") as fh:
@@ -134,7 +142,24 @@ def main():
     ap.add_argument("--only", default="", help="comma-separated tehsil names from the pilot list")
     ap.add_argument("--sleep", type=float, default=0.3)
     ap.add_argument("--combine-only", action="store_true")
+    ap.add_argument("--pilots", help="tehsil list (overrides PILOTS_FILE)")
+    ap.add_argument("--uids", help="file of MWS uids to fetch (overrides SUBBASIN_UIDS)")
+    ap.add_argument("--out-dir", help="raw reply folder (default data/raw/core_stack/mws_fortnight)")
+    ap.add_argument("--combine-out", help="combined table (default data/interim/mws_fortnight_pilots.csv.gz)")
+    ap.add_argument("--reuse-from", help="another raw reply folder: a reply already there is copied, not fetched")
     a = ap.parse_args()
+    global PILOTS, KEEP_UIDS, OUT, COMBINE_OUT, REUSE
+    if a.pilots:
+        PILOTS = Path(a.pilots)
+    if a.uids:
+        KEEP_UIDS = set(Path(a.uids).read_text().split())
+    if a.out_dir:
+        OUT = ROOT / a.out_dir if not Path(a.out_dir).is_absolute() else Path(a.out_dir)
+    if a.combine_out:
+        COMBINE_OUT = ROOT / a.combine_out if not Path(a.combine_out).is_absolute() else Path(a.combine_out)
+    if a.reuse_from:
+        REUSE = {f.name: f for f in (ROOT / a.reuse_from).glob("*/*__*/*.json") if not f.name.startswith("_")}
+        print(f"reusable replies: {len(REUSE)}")
     if a.combine_only:
         return combine()
     if not a.key_file:
@@ -172,6 +197,10 @@ def main():
                 continue
             f = d / f"{m['uid']}.json"
             if f.exists():
+                done += 1
+                continue
+            if REUSE and f.name in REUSE:
+                f.write_bytes(REUSE[f.name].read_bytes())
                 done += 1
                 continue
             body, err = get("get_mws_data", {"state": st, "district": di, "tehsil": te, "mws_id": m["uid"],

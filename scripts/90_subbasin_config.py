@@ -5,6 +5,7 @@ tehsil with at least one MWS in it, and the fetch is limited to the sub-basin's 
 model's MWS are exactly the sub-basin's.
 
     python3 scripts/90_subbasin_config.py --basin 04 --sub KRU
+    python3 scripts/90_subbasin_config.py --basin 04 --sub ALL     # every sub-basin of the basin
 Output (config/local/, not in git):
   <SUB>_tehsils.csv   columns as config/pilot_tehsils.csv (state, district, tehsil as title-cased slugs; n_mws = MWS of
                       the sub-basin in the tehsil); point PILOTS_FILE in .env at it
@@ -34,8 +35,12 @@ def main():
     ap.add_argument("--sub", default="KRU")
     a = ap.parse_args()
     con = sqlite3.connect(f"file:{Path(a.root) / 'base_layers/basins/pan_india_basins.gpkg'}?mode=ro", uri=True)
-    t = pd.read_sql("select state_slug, district_slug, tehsil_slug, mws_uid from tehsil_subbasin_mws "
-                    "where bacode = ? and sbcode = ?", con, params=(a.basin, a.sub))
+    if a.sub == "ALL":  # the whole basin (plan A5 stage-1 inputs)
+        t = pd.read_sql("select state_slug, district_slug, tehsil_slug, mws_uid from tehsil_subbasin_mws "
+                        "where bacode = ?", con, params=(a.basin,))
+    else:
+        t = pd.read_sql("select state_slug, district_slug, tehsil_slug, mws_uid from tehsil_subbasin_mws "
+                        "where bacode = ? and sbcode = ?", con, params=(a.basin, a.sub))
     con.close()
     t["mws_uid"] = t.mws_uid.astype(str)
     out = ROOT / "config" / "local"
