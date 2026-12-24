@@ -797,6 +797,7 @@ season (gauges); skill is against predicting no change.
 | *E7b* | *E7a + rain-recharge factor fitted (`ANCHOR=none`)* | **3.89** / **0.52** / **0.28** | **3.49** / **0.53** / **0.28** | **5.99** / **0.53** / **0.28** | 3.19 / 0.54 | 0.80 / +0.13 / 0.55 / 0.10 |
 | *E7d* | *E7b + GRACE (weight 1)* | 3.92 / 0.51 / 0.27 | 3.48 / 0.53 / 0.28 | 6.16 / 0.48 / 0.24 | 3.17 / 0.55 | 0.80 / +0.15 / 0.56 / 0.09 |
 | *E7f* | *E7b + GRACE (weight 100)* | 3.96 / 0.50 / 0.25 | 3.53 / 0.51 / 0.26 | 6.18 / 0.48 / 0.23 | 3.21 / 0.53 | 0.80 / +0.14 / 0.56 / 0.10 |
+| *E7g* | *E7f with the recharge factor capped at 2 (`A_MAX=2`)* | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
 | *E7e* | *E5scr + GRACE (weight 100)* | 4.09 / 0.45 / 0.20 | 3.58 / 0.49 / 0.24 | 6.62 / 0.40 / 0.12 | 3.20 / 0.53 | 0.83 / +0.10 / 0.43 / 0.01 |
 | *E6b3* | *E5scr + terrain: plain/non-plain indicator on the well factor (`AMP_EXTRA=thickness,terrain`) and ridge + slope share on $k$ (`K_COV=terrain`)* | 4.15 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.45 / 0.42 / 0.17 | 3.29 / 0.49 | 0.78 / +0.12 / 0.60 / 0.14 |
@@ -1164,7 +1165,14 @@ times CGWB between E7d and E7f with little change in fit. Since the wells are fi
 May and November, a steady gain in storage costs them nothing; the remedies to test are a bounded recharge factor
 (0.5–2, prior 1), the wells' multi-year trends as a target for the shallow store too (as `DEEP_TREND` does for the
 deep store), and a look at why the wells want the extra water (the fixed hard-rock specific yield: the wells see
-recharge divided by $S_y$).
+recharge divided by $S_y$). Capping the factor at 2 (E7g) halves the extra storage (+104 mm a year, recharge 103 against 57) and keeps
+most of the gain on the wells (all 4.00 m, deep 6.29 m, baseflow r 0.56); all three basalt regions sit at the cap,
+so their value is set by it, not by the data. Still three times GRACE's storage. Next: `SHALLOW_TREND=1`, the shallow
+wells' May trends as a target per region (as `DEEP_TREND` for the deep store), alone (E7h) and with E7g's settings
+(E7i). Only two regions have at least five shallow wells with five Mays (basalt < 750 mm: −0.16 m/yr, 39 wells;
+basalt > 1,000 mm: −0.38 m/yr, 22 wells: rising), so the other regions can still drift. The targets use the May levels
+of all years, so the temporal test (fit 2017–21) sees a little of the test years through them; the district-left-out
+test does not (the left-out district's wells are dropped from the targets).
 
 | Water year (mm) | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mean |
 |---|---|---|---|---|---|---|---|
@@ -1176,6 +1184,7 @@ recharge divided by $S_y$).
 | E7e | +113 | +110 | +80 | +65 | +3 | +54 | +71 |
 | E7d | +233 | +245 | +174 | +143 | +10 | +89 | +149 |
 | E7f | +208 | +226 | +158 | +139 | +6 | +83 | +137 |
+| E7g | +166 | +164 | +121 | +92 | +10 | +72 | +104 |
 
 ## 13. Use-cases: methods and sample results
 
