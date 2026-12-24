@@ -1,7 +1,8 @@
 # A closed seasonal water balance for rural micro-watersheds: methodology
 
-Version 5, 2026-12-24 (adds §12.5, first basin runs on the upper Krishna with and without streamflow; long
-equations split over lines). Version 4 (2026-12-23) added §12, basin scale and streamflow; Appendix A, the MWS drainage
+Version 6, 2026-12-24 (adds §13, all use-cases with methods and sample results, including the what-if use-cases
+U4–U6; streamflow time series and the depth-clip finding in §12.5). Version 5 added §12.5, the first basin runs on the
+upper Krishna. Version 4 (2026-12-23) added §12, basin scale and streamflow; Appendix A, the MWS drainage
 graph and gauge matching; and Appendix B, all datasets. Full description of the method, with notation, equations, estimation at each step and the
 reasons for each choice. How to run it: `BALANCE_PROCESS_FLOW.md`. Term tables, audits and run-by-run results:
 `WATER_BALANCE.md`. Equations are written in LaTeX (`$…$`, `$$…$$`); the figures are embedded from `docs/figures/`.
@@ -20,6 +21,11 @@ watershed (MWS, typically 1,000-3,000 ha) and per village. They need four things
 | U1.1 | Village water balance | where each village's water comes from and goes, by use and by store, per season |
 | U2 | Rabi crop choice | groundwater available after the monsoon, as a guide to the rabi crop area it can carry |
 | U3 | Drought | how the dry season and the deep store respond to a poor monsoon and to years of pumping |
+| U4 | A new industry | how a new groundwater draw changes the water table of the MWS and its neighbours, and how fast |
+| U5 | More borewells | how many more bores an MWS can carry without a lasting decline |
+| U6 | Works and crops | what new structures (ponds, check dams, desilting, trenches) or a change of crops would do |
+
+U4–U6 are what-if questions: once the model is calibrated they are new simulations with changed inputs (§13).
 
 The method is a **closed water balance**: every flow into and out of each store of an MWS is accounted for, each
 season, subject to conservation of mass and physical limits. Terms are first classed as known (measured, with an
@@ -757,10 +763,11 @@ season (gauges); skill is against predicting no change.
 | E1 | refit on KRU wells, gauges scored only | 4.16 / 0.43 / 0.18 | **3.51** / **0.51** / **0.27** | 7.20 / 0.31 / −0.04 | **3.16** / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
 | E2 | + baseflow block, $w_Q = 1$ (`STREAMFLOW=1`) | **4.05** / **0.47** / **0.22** | 3.53 / 0.51 / 0.26 | **6.66** / **0.41** / **0.11** | 3.19 / 0.54 | 2.65 / +2.44 / 0.36 / −3.68 |
 | E2w3 | + $w_Q = 3$ | 4.24 / 0.40 / 0.15 | 3.67 / 0.45 / 0.20 | 7.03 / 0.40 / 0.01 | 3.32 / 0.46 | 1.01 / +0.25 / 0.17 / −0.21 |
-| E2w10 | + $w_Q = 10$: KRU default | 4.15 / 0.42 / 0.18 | 3.67 / 0.45 / 0.20 | **6.61** / **0.44** / **0.13** | 3.29 / 0.48 | **0.92** / **+0.06** / **0.45** / **0.03** |
+| E2w10 | + $w_Q = 10$: KRU default | 4.15 / 0.42 / 0.18 | 3.67 / 0.45 / 0.20 | 6.61 / 0.44 / 0.13 | 3.29 / 0.48 | **0.92** / **+0.06** / **0.45** / **0.03** |
 | *E1t* | *E1 with single tehsils left out* | running | | | | |
-| *E3g* | *E2 + $k$ per gauge catchment (`K_RE=gauge`)* | running | | | | |
-| *E3t* | *E2 + $k$ per tehsil (`K_RE=tehsil`)* | running | | | | |
+| *E3g* | *E2 + $k$ per gauge catchment (`K_RE=gauge`)* | 4.29 / 0.39 / 0.12 | 3.59 / 0.48 / 0.24 | 7.54 / 0.26 / −0.14 | 3.19 / 0.54 | 2.18 / +1.84 / 0.22 / −2.58 |
+| *E3t* | *E2 + $k$ per tehsil (`K_RE=tehsil`)* | 4.27 / 0.38 / 0.13 | 3.61 / 0.48 / 0.23 | 7.40 / 0.28 / −0.10 | 3.25 / 0.51 | 2.71 / +2.53 / 0.26 / −3.91 |
+| E3g3 | *$k$ per gauge catchment, $w_Q = 3$* | **4.10** / **0.45** / **0.20** | 3.66 / 0.45 / 0.21 | **6.36** / **0.48** / **0.19** | 3.30 / 0.49 | 0.96 / +0.34 / 0.44 / −0.12 |
 
 **What the runs show.**
 
@@ -787,6 +794,14 @@ season (gauges); skill is against predicting no change.
   $d_0$ and then rises fast. No parameter sits at a bound, though $k$ in wet basalt (0.005) is close to zero. So the conflict at $w_Q = 3$ was a local compromise, not
   a contradiction between the targets; with the gauges given enough weight the fit moves to a different shape of
   recession that both accept. E2w10 is the working default for KRU.
+
+- *Drainage by group (E3).* At $w_Q = 1$, letting $k$ vary by tehsil or by gauge catchment makes the left-out wells
+  worse (4.27–4.29 m): with the wells dominating the fit, the group effects soak up well errors rather than real
+  differences, and a left-out district gets the regional value back. At $w_Q = 3$ the gauge effects help (E3g3):
+  the best left-out wells so far (4.10 m, r 0.45) and the best deep-store wells (6.36 m, skill 0.19), with baseflow
+  nearly unbiased (+0.34, r 0.44). Its gauge multipliers are all small (×0.02 to ×0.07), which says again that the
+  regional $k$ is too large everywhere rather than that catchments differ. The tehsil effects range from ×0.05
+  (Ramdurg) to ×5.6 (Gokak).
 
 **Where the model works.** Figure 7 compares the runs region by region and gauge by gauge; Figure 8 gives E2w10's
 error by region and store, Figures 9 and 10 its well series and summaries.
@@ -821,6 +836,19 @@ error by region and store, Figures 9 and 10 its well series and summaries.
 
 ![KRU, E2w10: measured against predicted with districts left out: mean monsoon and dry-season change per well, net yearly change per well (6 or more changes), and deep-store trend per tehsil.](figures/fig_scatter_kru.png){width=80%}
 
+**Streamflow over time (Figure 11).** Observed baseflow at the target gauges is strongly seasonal: 1–10 mm/day
+through the monsoon and the weeks after, close to zero by February. The modelled drainage is nearly flat across the
+seasons: about 0.3 mm/day in E1, all year, and about 0.01 mm/day in E2w10. Only the dry seasons are fitted
+(`SF_SEASONS=R,Z`), so the gauges can only push drainage down, and E2w10 met them by making drainage tiny everywhere.
+That has a cost the scores do not show: with almost no drainage, the shallow store of many MWS fills to the surface
+in the monsoon, and the simulation clipped the depth at zero, so the excess water left the balance unaccounted for
+(at the U4–U6 example MWS, up to 160 mm in a season). This also flattens the monsoon rise at the wells. Two changes
+follow: water above the surface now leaves as rejected recharge and is counted as drainage (`SPILL=1`), and the
+monsoon season is added to the gauge target, so that the rejected recharge has to appear as monsoon baseflow.
+Runs E1s, E2w10s, E3g3s and E2w10sK (with the monsoon) are running.
+
+![KRU: observed daily discharge (grey) and baseflow (black) at the gauges inside the model, against the modelled drainage of all MWS upstream (steps, mean mm/day per season), E1 and E2w10. Log scale; values below 0.001 mm/day drawn at 0.001.](figures/fig_streamflow_kru.png){width=80%}
+
 ### 12.6 Next steps
 
 1. Finish E1t (one tehsil left out, for comparison with §10).
@@ -834,6 +862,177 @@ error by region and store, Figures 9 and 10 its well series and summaries.
 5. Rerun KRU with the last missing elevation tile (N16 E075) in place; then upper Bhima and the other Krishna
    sub-basins, in drainage order.
 6. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
+
+## 13. Use-cases: methods and sample results
+
+The model is built for the questions of §1. They fall into three kinds. U1 and U1.1 *read* the fitted balance: the
+state and the flows of each MWS and village in the years already past. U2 and U3 *predict* the next season from what
+is known at its start. U4–U6 are *what-if* questions: the calibrated model is run again over past years with a
+changed input (an extra draw, extra recharge, a different crop, a different order of wet and dry years), and the
+answer is the difference from the same run without the change. This section gives, for each, the question, the
+method, the output for a community and a sample result, with an assessment of how far it can be trusted now.
+
+| | Question | Method | Output | Status (24 Dec 2026) |
+|---|---|---|---|---|
+| U1 | How deep is the water, in each store, where there is no well? | the fitted balance, carried to a well by its factor $A_w$ (§6.2); hybrid correction where wells exist (§6.6) | depth per MWS and season, with an interval (§6.4) | usable for the seasonal change (skill 0.2), not yet for the size of the swing |
+| U1.1 | Where does a village's water come from and go? | MWS terms per village by overlap; homes and animals per village (§9) | village sheet: rain, uses, sources, groundwater account | built on the pilot fit (40 tehsils); KRU after the SPILL refit |
+| U2 | How much rabi crop can the groundwater carry this year? | storage gained over the monsoon (November minus May) | storage gain per MWS, as crop area at a crop's water need | not better than kharif rain alone yet |
+| U3 | How bad will this dry season be, and how do droughts add up? | the dry season from the November state; replays of drought sequences | dry-season fall; depth after 1, 2, 3 drought years | weak year to year; sequences run |
+| U4 | What will a new industry do to the water around it? | replay with an extra draw at the industry's MWS | extra depth over time, in the MWS and its neighbours; where the water comes from | engine built; neighbours need the SPILL refit |
+| U5 | How many more borewells can the area carry? | replays with N extra bores; largest N without a lasting extra decline | the number of bores and the decline it brings | engine built; criterion to settle |
+| U6 | What would works or a crop change do? | replays with extra recharge (structures) or a changed irrigation draw (crops) | change in depth and in the balance | engine built; structures need the SPILL refit |
+
+### 13.1 U1: water table where there is no well
+
+*Method.* The balance gives, per MWS and season, the change in depth of the shallow and the deep store (§3.3). A well
+sees the change of its store times its factor $A_w$, which follows from the well's type, depth and position (§3.3);
+an MWS without wells gets the factor of a typical well from the covariates alone. The interval comes from 40
+parameter sets drawn from the fit (§6.4).
+
+*Results.* On the pilot tehsils, each left out in turn, the seasonal change is predicted with an RMSE of 5.01 m
+(CLOSED5, §10); the hybrid correction brings unmonitored wells to 4.03 m. In
+the upper Krishna with whole districts left out, 4.15 m (E2w10) to 4.10 m (E3g3), skill about 0.2 (§12.5, Figures
+8–10). Basalt does best (wet basalt shallow wells: skill 0.18, r 0.59); granite-gneiss and schist groups with few wells
+have almost no skill.
+
+*Assessment.* The direction and timing of the seasonal change are right in most MWS (r 0.4–0.6), so U1 can already
+say which MWS rise and fall most and in which years. The size of the swing is too small by a factor of two to four
+(Figure 8b), so absolute depths in May should not yet be given to a village as a number; a range (from the interval
+and from the nearest wells) is the honest output until the swing is fixed.
+
+### 13.2 U1.1: village water balance
+
+*Method.* §9: every MWS term is carried to the villages by overlap area (mm × ha × 10 = m³); homes (per person) and
+animals (per large and small animal) are computed for each village from its census counts. A sheet gives, per year
+and season, rain (run off, recharged, held in the soil), the uses (crops, trees, shrubs and grass on rain; irrigation;
+homes; animals; ponds), the sources (soil, shallow and deep groundwater, surface water, piped scheme), and the
+groundwater account. The sheets close by construction: the closure of Konheri's groundwater account is under 0.0001
+million m³ in every year.
+
+*Sample (Figure 12, Konheri, Mohol tehsil, 2017–24).* Of about 15 million m³ of rain a year, 12.3 million m³ are held
+in the soil and used where they fall, 9.0 million m³ by crops; 1.5 million m³ run off and 1.2 million m³ recharge the
+aquifer. Irrigation pumping takes 1.1–3.0 million m³ a year (1.1 million m³ in 2020–21, 3.0 million in 2017–18),
+against 1.7–4.4 million m³ coming in; groundwater storage fell in four of the seven years. Homes and animals
+take 0.14 million m³ a year, 5–13% of pumping.
+
+*Assessment.* This is the use-case closest to ready: the sheet is a closed account built from measured rain, ET and
+population, so most of it does not depend on the fitted parameters. The fitted part (how pumping splits between the
+stores, how much drains to streams) carries the uncertainty of U1. The KRU sheets will be rebuilt once the SPILL refit
+is chosen.
+
+![U1.1 sample: Konheri (Mohol), water balance from the closed model. (a) Where the rain goes, million m³ a year (2017–24 average). (b) The groundwater account per water year: in (up), out (down), change in storage (diamond).](figures/konheri_closed_balance.png){width=80%}
+
+### 13.3 U2: rabi crop choice
+
+*Method.* The groundwater a village can draw on for the rabi crop is the storage gained over the monsoon (the
+November state against May), less what drains to streams before the crop needs it. Divided by a crop's irrigation
+need (e.g. wheat 350–450 mm, chickpea 100–150 mm), it gives the area the gain can carry; the model is scored by how
+well the storage gain ranks the rabi area actually grown (from the LULC rabi share).
+
+*Results.* On the pilots, the modelled storage gain ranks the rabi area with a correlation of 0.17–0.20, below the
+0.30 of kharif rain alone (§10, §11). The dry-season fall follows the preceding monsoon rise (r −0.43) more than that
+year's rain.
+
+*Assessment.* Not yet useful as a prediction: a farmer gets as much from the kharif rain total. Two things block it:
+the monsoon rise is too small in the model (§12.5), so the storage gain is too small and too even; and the rabi area
+depends on canal water and prices as well as groundwater. Once the swing is fixed, U2 should be re-scored on KRU
+against the rabi area, with canal MWS kept apart.
+
+### 13.4 U3: drought
+
+*Method.* Two questions. (i) Given the state in November, how far will the water table fall by May? This is the
+model's dry season, scored against the wells' dry-season change as an anomaly from each well's own mean (§6.3).
+(ii) How does an area respond to droughts in a row? The calibrated model replays a sequence of past years in which the
+driest kharif of the record is inserted one, two or three times running, and is compared with the same sequence with
+a normal year in its place, as in a social-hydrology study of repeated drought years.
+
+*Results.* (i) The dry-season anomaly correlation is 0.11 (CLOSED5); the deep-store long-term trend is matched in the
+mean (bias +0.17 m/yr) but poorly ranked across tehsils. (ii) At the example MWS (basalt < 750 mm, Ramdurg; the
+basin's driest kharif is 2023, at 0.57 of the mean), each drought year leaves the deep store about 0.12 m lower in May
+than a normal year would; two droughts in a row 0.24 m, three 0.34 m, and the deficit is recovered only slowly (by
+about 0.01–0.02 m a year) after the run of droughts ends (Figure 13d).
+
+*Assessment.* (ii) is the more useful output: it ranks MWS by how much a run of droughts costs them and how long they
+take to recover, which is what a drought plan needs. The size of the effect is too small for the same reason as U1's
+swing, and the example MWS receives large channel inflow from upstream (up to 300 mm in a season), which damps it; the replay should be run for every MWS and
+reported as a ranking, not a depth.
+
+### 13.5 U4: a new industry
+
+*Method.* An industry's draw (m³/day, from its type and capacity; the per-sector water draws of the industrial
+water-use analysis plug in here) is added at its MWS as an extra draw from the deep store in hard rock, or from the
+single store in alluvium, every season. The past years are replayed three times (24 years), with and without the draw.
+The outputs for the Gram Sabhas of the MWS and its neighbours are: (a) the extra depth to water in May, year by year,
+in the MWS, its neighbours (ring 1) and theirs (ring 2): how much and how soon; (b) where the water comes from: storage
+(the water table falls), drainage to streams (rivers and springs lose it), lateral inflow (the neighbours lose it);
+(c) the same under a drought sequence (U3), when the draw competes with irrigation most.
+
+*Sample (Figure 13a, E2w10 parameters).* At the example MWS (1,684 ha), a draw of 500 m³/day leaves the May water
+table 0.95 m deeper after 24 years, 2,000 m³/day 3.8 m and 5,000 m³/day 9.6 m; none reaches a new balance within the 24
+years (the extra depth still grows by 0.02–0.2 m a year at the end). Almost all the water comes from storage; drainage
+to streams falls by about 2% of the draw. The neighbours show no change.
+
+*Assessment.* The local result (how much and how fast) is plausible in size: 5,000 m³/day is about 108 mm a year
+over the MWS, against a few hundred mm of irrigation pumping. The neighbour result is wrong, for two reasons that are
+being fixed: (1) the draw is taken from the deep store, but lateral flow is computed only between shallow stores, so a
+deep draw cannot spread; (2) at this MWS the shallow store sat at the surface in most monsoons, and the excess was
+lost at the depth clip (§12.5). With SPILL and a lateral term for the deep store, the replay will show the cone of
+depression reaching the neighbours, and the share of the draw that comes from them. A back-test against a known case
+(an industrial area that opened during 2017–24 in a monitored tehsil) is needed before this is shown to a Gram Sabha.
+
+### 13.6 U5: how many more borewells
+
+*Method.* N new bores, each pumping a set volume (25 m³/day for 120 days of rabi and summer, about 3,000 m³ a year),
+are added as an extra deep draw, and the 24-year replay is repeated for increasing N. The number the area can carry is
+the largest N whose extra decline over the last eight years stays under a set rate (0.1 m/yr here), so that the
+water table settles rather than keeps falling.
+
+*Sample (Figure 13b).* Each new bore leaves the May water table about 0.02 m deeper after 24 years; the extra decline
+over the last cycle grows in proportion to N (0.002 m/yr for 5 bores, 0.07 m/yr for 160). Up to 160 bores stayed under
+0.1 m/yr, so the limit was not reached in the range tried.
+
+*Assessment.* The criterion is the weak point. In the model, recharge does not depend on depth and drainage is small,
+so a draw is met almost entirely from storage and the water table never settles: any extra bore gives a lasting
+decline, and the "number the area can carry" depends on the tolerance chosen. A better criterion is physical: the
+extra draw the MWS can meet from water that would otherwise leave it (drainage to streams in the monsoon, lateral
+outflow) without lowering the dry-season level below the existing wells' depth. That needs the SPILL refit (so that
+rejected recharge exists to be captured) and a rule for wells going dry (pumping stops when the level passes a well's
+depth), which also turns a falling water table into what users would actually lose.
+
+### 13.7 U6: supply-side works and crop changes
+
+*Method.* Demand side: a change of crop on an area is a change of irrigation draw (area × difference in irrigation
+need), split between the stores as the MWS's current pumping is. Supply side: a structure adds recharge to the
+shallow store in the monsoon: storage × fills a season × the share that infiltrates (farm ponds, check dams), or the
+capacity regained (desilting a tank), or the runoff intercepted (trenches and bunds). The defaults used here are
+illustrative (a 300 m³ farm pond, a 5,000 m³ check dam, two fills, half infiltrating) and are to be replaced by
+measured values; the per-structure effect can also be learned from the record, as the social-hydrology study did,
+by relating the works of each MWS (MGNREGA asset layer) to the change in its wells and its dry-season ET.
+
+*Sample (Figure 13c).* Moving 20 ha from rabi jowar (about 150 mm of irrigation) to sugarcane (about 1,500 mm a year)
+draws 270,000 m³ more a year and leaves the May water table 1.0 m deeper after 24 years; the reverse raises it by the
+same. Twenty farm ponds and two check dams (16,000 m³ of recharge a year) show no effect, nor does desilting.
+
+*Assessment.* The crop result is usable as a comparison between options (it is linear in the area, so a village can
+read "each hectare of cane costs about 5 cm of water table over 24 years here"). The structures result is an artefact:
+their recharge went into a shallow store that was at the surface and was lost at the depth clip. With SPILL it will
+leave as drainage instead, which is the right answer for an MWS whose water table is already at the surface (a new
+structure there adds little), and the structures will matter where the water table is deep. U6 should be reported
+for MWS grouped by their dry-season depth.
+
+### 13.8 Before these go to a Gram Sabha
+
+1. Refit with SPILL and the monsoon in the gauge target (running), so that no water leaves the balance unaccounted for
+   and the seasonal swing can be matched.
+2. Lateral flow in the deep store, so that a deep draw (industry, bores) reaches the neighbours.
+3. Pumping that stops when the water table passes a well's depth, so that a draw shows as water lost to users.
+4. Every what-if run over the 40 parameter sets (§6.4), so that each answer is a range.
+5. Back-tests: an industry or a cluster of new bores that started in 2017–24 in a monitored area; MWS with many
+   MGNREGA structures against similar ones without.
+6. The per-sector industrial draws and the local crop water needs as tables in `config/`, so that a facilitator
+   picks an industry type and a capacity rather than a number.
+
+![What-if scenarios at the example MWS (18\_44157, basalt < 750 mm, 1,684 ha, Ramdurg), E2w10 parameters, 2017–24 replayed three times. (a) A new industry drawing 500, 2,000 or 5,000 m³/day: extra May depth to water in the MWS (solid) and its neighbours (dashed, dotted). (b) New borewells: extra decline over the last eight years against the number of bores. (c) Crop changes and supply-side works. (d) One, two or three drought years in a row (solid) against normal years (dotted). The neighbour and structure results are affected by the depth clip described in §12.5.](figures/fig_scenarios_kru.png){width=85%}
 
 ## Appendix A. The MWS drainage graph and gauge matching
 
