@@ -176,6 +176,9 @@ SHALLOW_BOTTOM = os.environ.get("SHALLOW_BOTTOM", "0") == "1"
 # DEEPEN=1 (2026-12-25, for what-if queries with WELL_LIMIT): unmet dry-season demand on the shallow store moves to the
 #   deep store (wells deepened, new bores) in the share of deep wells still working; the rest stays unmet.
 DEEPEN = os.environ.get("DEEPEN", "0") == "1"
+# LAT_CAP=1 (2026-12-25): lateral flow between a pair of MWS in a season at most half the volume that would level
+#   their water tables (no overshoot when T is high; see the cap in simulate)
+LAT_CAP = os.environ.get("LAT_CAP", "0") == "1"
 SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
@@ -897,6 +900,13 @@ def simulate(D, p, keep=False):
             dh = h[D.ib] - h[D.ia]
             tpair = np.sqrt(T[D.ia] * T[D.ib])  # geometric mean transmissivity
             qv = tpair * dh * D.cond * DAYS[s]  # m3 into a
+            if LAT_CAP:
+                # a season is one step: with a high T the pair's flow can overshoot and the two tables swap sides
+                # (Gokak alluvium, T 2,078 m2/day: +-56,000 mm a season). Cap the flow at half the volume that would
+                # level the two water tables (each MWS has several neighbours)
+                sya, syb = p["sy1"][D.ia] * A[D.ia], p["sy1"][D.ib] * A[D.ib]
+                qeq = np.abs(dh) / (1.0 / sya + 1.0 / syb)
+                qv = np.sign(qv) * np.minimum(np.abs(qv), 0.5 * qeq)
             lat = np.zeros(n)
             np.add.at(lat, D.ia, qv / A[D.ia] * 1000)
             np.add.at(lat, D.ib, -qv / A[D.ib] * 1000)
@@ -907,6 +917,10 @@ def simulate(D, p, keep=False):
                 both = hr[D.ia] & hr[D.ib]
                 t2 = np.sqrt(np.exp(p["logT2"][D.ia]) * np.exp(p["logT2"][D.ib]))
                 qv2 = np.where(both, t2 * (h2[D.ib] - h2[D.ia]) * D.cond * DAYS[s], 0.0)
+                if LAT_CAP:
+                    s2a, s2b = p["sy2"][D.ia] * A[D.ia], p["sy2"][D.ib] * A[D.ib]
+                    q2eq = np.abs(h2[D.ib] - h2[D.ia]) / (1.0 / s2a + 1.0 / s2b)
+                    qv2 = np.sign(qv2) * np.minimum(np.abs(qv2), 0.5 * q2eq)
                 np.add.at(lat2, D.ia, qv2 / A[D.ia] * 1000)
                 np.add.at(lat2, D.ib, -qv2 / A[D.ib] * 1000)
                 lat2 = np.nan_to_num(lat2)
