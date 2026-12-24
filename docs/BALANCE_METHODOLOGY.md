@@ -1058,6 +1058,9 @@ listed in §12.6.
 
 ## 13. Use-cases: methods and sample results
 
+Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
+`docs/USE_CASES.md` (§1a), updated whenever a run is adopted or rejected (§12.5).
+
 The model is built for the questions of §1. They fall into three kinds. U1 and U1.1 *read* the fitted balance: the
 state and the flows of each MWS and village in the years already past. U2 and U3 *predict* the next season from what
 is known at its start. U4–U6 are *what-if* questions: the calibrated model is run again over past years with a

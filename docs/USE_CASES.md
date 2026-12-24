@@ -21,6 +21,28 @@ run made before `switches.json` existed, give the switches on the command line (
 1 s per replay; U5 with `bores=find` tries 8 sizes in about 2 s more. Every replay simulates the whole basin, so
 changes reach neighbours (lateral groundwater flow) and the MWS downstream (stream flow).
 
+## 1a. Which run and switches for each use-case, and why
+
+The calibrated run sets the parameters; a few switches change only how the model is replayed and can be added on the
+command line of a query (they take precedence over the run's `switches.json`) without refitting, because they add no
+fitted parameters: `WELL_LIMIT=1` (pumping stops where wells run dry) and, once adopted, `SHALLOW_BOTTOM=1` (a
+bottom to the weathered zone). Switches that add parameters (`DEEP_LAT`, `SY_LAYERS`) need a run fitted with them.
+Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md` §12.5.
+
+| Use-case | Run | Switches at query time | Why |
+|---|---|---|---|
+| U1 water table, U1.1 village balance (past years) | E5scr | none | best wells score with districts left out (4.08 m); the well limit and deep lateral flow did not improve it (E6lat, E6well2, E6well3, E62) |
+| U2 rabi water (past years; future with `years=`) | E5scr | none | as U1; pumping is an input for past years, so a limit adds nothing there |
+| U3 droughts in a row | E5scr | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
+| U4 a new industry | E5scr | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
+| U5 how many more borewells | E5scr | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
+| U6 works and crops | E5scr | none now; `SHALLOW_BOTTOM=1` once E6b is scored | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); until then works' recharge is not capped |
+
+Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
+`SY_LAYERS` (being tested, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
+planned for the what-ifs: a switch moving part of the unmet shallow demand to the deep store (wells deepened), and
+the shortfall reported as irrigated area lost.
+
 ## 2. Common parameters
 
 | Parameter | Meaning | Default |
