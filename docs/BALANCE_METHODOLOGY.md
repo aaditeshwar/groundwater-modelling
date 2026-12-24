@@ -789,6 +789,7 @@ season (gauges); skill is against predicting no change.
 | *E6* | *both, name-only matching* | 4.07 / 0.45 / 0.21 | 3.57 / 0.49 / 0.24 | 6.58 / 0.39 / 0.13 | 3.21 / 0.53 | 0.86 / +0.07 / 0.32 / −0.07 |
 | *E6well2* | *E6well, MI6 matched by state and tehsil with spelling aliases* | 4.09 / 0.44 / 0.20 | 3.58 / 0.49 / 0.24 | 6.64 / 0.34 / 0.11 | 3.23 / 0.52 | 0.85 / +0.10 / 0.38 / −0.02 |
 | *E62* | *both, corrected matching* | 4.38 / 0.35 / 0.09 | 3.85 / 0.39 / 0.12 | 7.05 / 0.26 / 0.00 | 3.26 / 0.51 | 0.86 / +0.08 / 0.34 / −0.05 |
+| *E6well3* | *E6well2, shallow tube wells with the shallow store, wells weighted by water pumped, depth spread at least 15%* | 4.11 / 0.43 / 0.19 | 3.61 / 0.47 / 0.23 | 6.65 / 0.35 / 0.11 | 3.23 / 0.52 | 0.85 / +0.09 / 0.37 / −0.03 |
 
 **What the runs show.**
 
@@ -909,6 +910,21 @@ exactly as E5scr: the three changed links are outside KRU. Adopted.
   (E62) the wells' error rises to 4.38 m. **E5scr stays the KRU default.** The limit stays a switch for the
   what-if queries (U4, U5), where wells going dry is the answer asked for; its anchoring on tehsil medians is the
   first suspect and is being checked.
+
+  *Why E6well2's shortfall was too large, and the fix (E6well3).* In E6well2, 12 tehsils held 81% of the unmet
+  pumping and Koregaon, Khatav, Wai (Satara) and Kagal (Kolhapur) lost 44–53% of their demand. There, 55–64% of the
+  MI Census tube wells are *shallow* tube wells, 5–12 m deep (dug wells 9–11 m; medium tube wells 40–50 m, deep ones
+  about 100 m), and all tube wells had been pooled into the deep store's depth curve, so the deep store's wells
+  counted as dry once its water table passed about 15 m. The share of shallow pumping that the model moves to the
+  deep store (`SEMI`) was also limited by those tube wells, not by the dug wells that pump it. Many villages report
+  one depth for all their wells (75th percentile equal to the median), which made the dry share jump at one depth.
+  E6well3 puts shallow tube wells with the dug wells (shallow store), weights wells by the water they pump
+  (horsepower × hours, from the MI Census) instead of by number, gives each village's depths at least a 15% spread,
+  and limits the moved share by the shallow wells. The unmet share falls from 8.4% to 2.0% of demand (area-weighted;
+  Koregaon 47% → 9%, Wai 53% → 4%, Kagal 45% → 3%), now led by Jath and Khatav, the driest tehsils. The wells'
+  scores barely move (all 4.11 m, deep 6.65 m), still a little worse than E5scr. The tehsils with the large
+  shortfalls have no deep observation wells, so the limit is not tested by the wells where it bites most. **Adopted
+  for the what-if queries (U4, U5: E6well3 settings), not for the default fit, which stays E5scr.**
 
 **On $d_0$.** $d_0$ is the drainage level, fitted per region: drainage to streams is $k\,S_{y1}\,1000\,(d_0 - d_1)^{\beta}$
 when the water table is above it and zero below, and streams lose water to the aquifer only where the water table is
