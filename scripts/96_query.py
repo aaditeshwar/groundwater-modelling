@@ -128,6 +128,12 @@ def main():
         own = s[(s.uid == u) & s.step.isin(last)]
         print("stream flow coming into this MWS from upstream, change (m3, mean over the last cycle): " + ", ".join(
             f"{se} {own[own.season == se].dqin.sum() / len(last) * D.area[i] * 10:,.0f}" for se in "KRZ"))
+        if "shortfall1" in s:
+            # pumping the wells could not deliver (WELL_LIMIT / SHALLOW_BOTTOM): the change over the last cycle, m3/yr
+            sl = lambda t_: t_[(t_.uid == u) & t_.step.isin(last)]  # noqa: E731
+            dsf = {c: (sl(s)[c].sum() - sl(b)[c].sum()) / len(last) * D.area[i] * 10 for c in ("shortfall1", "shortfall2")}
+            print(f"pumping the wells can no longer deliver (unmet, m3/yr, last cycle): dug/shallow "
+                  f"{dsf['shortfall1']:,.0f}, bore/deep {dsf['shortfall2']:,.0f}", flush=True)
         d = s95.summary(b, s, [u], label)
         d["water_year"] = [YEARS0[seq[k]] for k in d.step]
         r1, r2 = s95.rings(D, i)

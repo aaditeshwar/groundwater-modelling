@@ -653,11 +653,33 @@ def _mi6_key(state, tehsil, alias):
 
 
 def _tehsil_dry_tables():
-    """{tehsil (lower case): {"dug": share dry on WL_GRID, "tube": ...}} from the MI6 village tables"""
+    """{tehsil (lower case): {"dug": share dry on WL_GRID, "tube": ...}} from the MI6 village tables (cached in
+    data/interim/_mi6_dry_tables.pkl, rebuilt when an MI6 file or this rule changes)"""
     import glob
+    import hashlib
+    import pickle
+    files = sorted(glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")))
+    key = hashlib.md5(("v3|" + "|".join(f"{f}:{os.path.getmtime(f)}" for f in files)).encode()).hexdigest()
+    cache = I / "_mi6_dry_tables.pkl"
+    if cache.exists():
+        try:
+            k_, out_ = pickle.loads(cache.read_bytes())
+            if k_ == key:
+                return out_
+        except Exception:
+            pass
+    out_ = _tehsil_dry_tables_build(files)
+    try:
+        cache.write_bytes(pickle.dumps((key, out_)))
+    except OSError:
+        pass
+    return out_
+
+
+def _tehsil_dry_tables_build(files):
     from scipy.stats import norm
     parts = {"dug": [], "stw": [], "tube": []}
-    for fpath in glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")):
+    for fpath in files:
         typ = Path(fpath).name.split("_")[2]
         # shallow tube wells (STW) are kept apart and assigned per tehsil below: in western Maharashtra they are
         # 5-12 m, like dug wells (shallow store); in north Karnataka about 35 m, into the fractured zone (deep store)
