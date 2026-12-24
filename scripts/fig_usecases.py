@@ -174,11 +174,17 @@ ax[0].set_xscale("log")
 ax[0].set_xlabel("new borewells")
 ax[0].set_ylabel("extra fall of the water level (m/yr)")
 ax[0].set_title("(a) keeps falling, year after year?", loc="left", fontsize=9)
-ed = "extra_dry_tube" if bores.extra_dry_tube.notna().any() else "extra_dry_dug"
-if bores[ed].notna().any():
-    ax[1].plot(bores.bores, 100 * bores[ed], "o-", color=SHALLOW)
-    ax[1].axhline(5, color=GREY, ls="--", lw=0.8)
-    ax[1].text(bores.bores.min(), 5.3, "limit: 5% more wells dry", fontsize=7, color=GREY)
+for col, lab, colr, mk in [("extra_dry_dug", "open (dug) wells", SHALLOW, "o-"),
+                           ("extra_dry_tube", "borewells", DEEP, "s--")]:
+    if col in bores and bores[col].notna().any():
+        ax[1].plot(bores.bores, 100 * bores[col], mk, color=colr, label=lab)
+ax[1].axhline(5, color=GREY, ls="--", lw=0.8)
+ax[1].text(bores.bores.max(), 4.7, "limit: 5% more wells dry", fontsize=7, color=GREY, ha="right", va="top")
+ax[1].set_ylim(-0.3, 6)
+ax[1].legend(frameon=False, fontsize=7, loc="center left")
+if "deepest_may_m" in bores:
+    ax[1].text(0.02, 0.62, f"with {bores.bores.max():.0f} new bores the water is\nstill {bores.deepest_may_m.max():.0f} m down in the driest May;"
+               "\nmost borewells here are far deeper", transform=ax[1].transAxes, fontsize=7, color=GREY)
 ax[1].set_xscale("log")
 ax[1].set_xlabel("new borewells")
 ax[1].set_ylabel("existing wells that go dry\nin the driest May (extra %)")
@@ -201,6 +207,7 @@ ax.barh(yy - 0.18, V.bore, height=0.34, color=DEEP, label="borewells")
 ax.axvline(0, color=GREY, lw=0.6)
 ax.set_yticks(yy, [o.replace("+ tank desilting", "ponds, check dams + tank desilting") for o in V.option])
 ax.set_xlabel("m (+ = water higher)")
-title(ax, f"U6. Works and crops compared. {title_mws}. Change of the water level in May after 10 years")
+fig.suptitle("\n".join(textwrap.wrap(f"U6. Works and crops compared. {title_mws}. Change of the water level in "
+                                     "May after 10 years", 95)), fontsize=9, x=0.01, ha="left")
 ax.legend(frameon=False, fontsize=8)
 save(fig, "u6")
