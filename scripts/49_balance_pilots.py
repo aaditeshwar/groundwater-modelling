@@ -149,8 +149,9 @@ if DUAL_S2:
 DEEP_LAT = os.environ.get("DEEP_LAT", "0") == "1"
 # WELL_LIMIT=1 (2026-12-24, plan A2): pumping stops where the wells run dry. Each MWS gets the depth distribution of its
 #   tehsil's in-use wells from the 6th MI Census (village medians and 75th percentiles as lognormals, spread at least
-#   15%, weighted by water pumped (HP x hours) or else by wells in use; dug and shallow tube wells for the shallow
-#   store, medium and deep tube wells for the deep; in alluvium all for the single store). Each
+#   15%, weighted by water pumped (HP x hours) or else by wells in use; dug wells for the shallow store, medium and
+#   deep tube wells for the deep, shallow tube wells with whichever they resemble in the tehsil (median within 1.5 x
+#   the dug wells' 75th percentile: shallow); in alluvium all for the single store). Each
 #   season the share of wells shallower than the water table cannot pump: pumping = demand x (1 - dry share), and the
 #   unmet part is reported as shortfall1/shortfall2 (lost to water users, not drawn from the aquifer). Return flow
 #   falls with it. The depth compared is anchored: the measured November depth of the MWS's own wells (else the
@@ -655,12 +656,12 @@ def _tehsil_dry_tables():
     """{tehsil (lower case): {"dug": share dry on WL_GRID, "tube": ...}} from the MI6 village tables"""
     import glob
     from scipy.stats import norm
-    parts = {"dug": [], "tube": []}
+    parts = {"dug": [], "stw": [], "tube": []}
     for fpath in glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")):
         typ = Path(fpath).name.split("_")[2]
-        # shallow tube wells (STW) tap the weathered zone like dug wells (5-12 m in western Maharashtra): they go with
-        # the shallow store; medium and deep tube wells with the deep store
-        kind = "dug" if typ in ("DGW", "STW") else "tube" if typ in ("MTW", "DTW") else None
+        # shallow tube wells (STW) are kept apart and assigned per tehsil below: in western Maharashtra they are
+        # 5-12 m, like dug wells (shallow store); in north Karnataka about 35 m, into the fractured zone (deep store)
+        kind = "dug" if typ == "DGW" else "stw" if typ == "STW" else "tube" if typ in ("MTW", "DTW") else None
         if kind is None:
             continue
         x = pd.read_csv(fpath, usecols=lambda c: c in ("state", "state_name", "block_tehsil", "block_tehsil_name",
@@ -691,6 +692,21 @@ def _tehsil_dry_tables():
             cdf = norm.cdf((lg[:, None] - mu[None, :]) / sg[None, :])
             w = g.w.values if g.w.values.sum() > 0 else np.ones(len(g))  # no pump-hours in the tehsil: count wells
             out.setdefault(t, {})[kind] = (cdf @ w / w.sum(), w.sum())
+    # STW with the dug wells where they are about as shallow (median within 1.5 x the dug wells' 75th percentile, or
+    # under 15 m where a tehsil has no dug wells), else with the medium and deep tube wells
+    for t, tt in out.items():
+        stw = tt.pop("stw", None)
+        if not stw:
+            continue
+        med_stw = WL_GRID[np.argmax(stw[0] >= 0.5)]
+        dug = tt.get("dug")
+        lim = 1.5 * WL_GRID[np.argmax(dug[0] >= 0.75)] if dug else 15.0
+        k = "dug" if med_stw <= lim else "tube"
+        if k in tt:
+            a, b = tt[k], stw
+            tt[k] = ((a[0] * a[1] + b[0] * b[1]) / (a[1] + b[1]), a[1] + b[1])
+        else:
+            tt[k] = stw
     return out
 
 
@@ -913,8 +929,9 @@ def simulate(D, p, keep=False):
                     lost = np.where(over, stor(bme) - tgt, 0.0)  # loss the store cannot supply above its bottom
                     cut = np.minimum(lost, W1)  # only pumping is cut; other outflows go on (mass stays balanced)
                     sf1, W1 = sf1 + cut, W1 - cut
-                    dS1 = dS1 + cut
-                    nz = depth(tgt + cut)
+                    dS1 = dS1 + cut * (1 - RET[s])  # less pumping, and less return flow from it
+                    W = W - cut
+                    nz = depth(tgt + cut * (1 - RET[s]))
                 a1 = np.where(hr, nz - d1, a1)
                 room1 = np.where(has, np.maximum(stor(p["d0"]) - stor(np.maximum(nz, p["d0"])), 0.0), np.nan)
                 bucket1 = np.where(has, stor(p["d0"]) - stor(np.maximum(bm, p["d0"])), np.nan)
