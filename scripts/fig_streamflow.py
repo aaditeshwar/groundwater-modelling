@@ -4,8 +4,8 @@ Usage: python scripts/fig_streamflow.py <run_dir> [<run_dir> ...] [suffix=_kru] 
        (writes docs/figures/fig_streamflow<suffix>.png)
 
 For each gauge used as a baseflow target (at most 31% of its catchment above dams): observed daily discharge (grey),
-its Lyne-Hollick baseflow daily (light blue), as fortnightly means (black) and as means over the model's seasons
-(dashed black), in mm/day over the gauge's catchment; and each run's modelled drainage D of all
+its Lyne-Hollick baseflow as fortnightly means (thin grey) and as means over the model's seasons (black), which is
+what the model's seasonal values (coloured steps) compare with, in mm/day over the gauge's catchment; and each run's modelled drainage D of all
 MWS upstream of the gauge (final fit, area-weighted), as a mean mm/day over each season (steps: Jun-Oct, Nov-Feb,
 Mar-May). The model gives seasonal totals only, so it is compared with the observed baseflow's seasonal mean, not
 with daily peaks. Log scale, values below 0.001 mm/day drawn at 0.001.
@@ -75,7 +75,7 @@ for k, r in enumerate(gauges):
     A = r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2
     bb = b[b.gauge == r.stationCode].sort_values("date")
     if qcol:
-        a.plot(bb.date, np.maximum(bb[qcol] * 86.4 / A, FLOOR), color="#bbbbbb", lw=0.5, label="discharge")
+        a.plot(bb.date, np.maximum(bb[qcol] * 86.4 / A, FLOOR), color="#dddddd", lw=0.4, label="discharge (daily)")
     # observed baseflow as fortnightly means (1st-15th, 16th-end of each month), the time step of the CoRE inputs
     fn = bb.assign(f0=[pd.Timestamp(year=d.year, month=d.month, day=1 if d.day <= 15 else 16) for d in bb.date])
     fm = fn.groupby("f0").agg(bf=("bf_lh", "mean"), n=("bf_lh", "count"))
@@ -85,9 +85,7 @@ for k, r in enumerate(gauges):
         t1 = t0 + pd.Timedelta(days=15) if t0.day == 1 else (t0 + pd.offsets.MonthBegin(1))
         fx += [t0, t1]
         fy += [max(v * 86.4 / A, FLOOR)] * 2
-    a.plot(bb.date, np.maximum(bb.bf_lh * 86.4 / A, FLOOR), color="#7a9cc6", lw=0.4, alpha=0.8,
-           label="baseflow, observed (daily)")
-    a.plot(fx, fy, color="black", lw=0.8, label="baseflow, observed (fortnightly mean)")
+    a.plot(fx, fy, color="#8c8c8c", lw=0.6, label="baseflow, observed (fortnightly mean)")
     # observed baseflow averaged over the model's own seasons: the like-for-like comparison with the model steps
     sx, sy = [], []
     for wy in range(2017, 2025):
@@ -98,7 +96,7 @@ for k, r in enumerate(gauges):
             if x.notna().sum() >= 0.9 * days:
                 sx += [t0, t1, t1]
                 sy += [max(x.mean() * 86.4 / A, FLOOR)] * 2 + [np.nan]
-    a.plot(sx, sy, color="black", lw=1.6, ls=(0, (2, 1)), label="baseflow, observed (seasonal mean)")
+    a.plot(sx, sy, color="black", lw=1.6, label="baseflow, observed (seasonal mean)")
     U = upset(r.uid)
     for j, (name, t) in enumerate(J.items()):
         x = t[t.uid.isin(U)]
