@@ -265,6 +265,29 @@ SF_SEASONS = [ "KRZ".index(x) for x in _os.environ.get("SF_SEASONS", "R,Z").spli
 GAUGE_MAX_DAMS = float(_os.environ.get("GAUGE_MAX_DAMS", "0.31"))
 BASIN = _os.environ.get("BASIN", "04")
 SF_EPS = 1.0
+# GAUGE_SCREEN=1 (2026-12-24, Figure 8 review): CWC series at some gauges switch between exactly 0 and large flows in
+# the monsoon (001/002-UKDPUNE: 0 on 28% of August days, otherwise >= 59 m3/s), the mark of regulated releases or
+# low flows booked as 0, not of a river drying. A gauge is dropped as regulated when more than 10% of its measured
+# Jul-Sep days are 0 and the 5th percentile of its non-zero Jul-Sep flows is above a tenth of their median (no low
+# flows between 0 and the releases). At the gauges kept, runs of 3 or more zero days in Jul-Sep count as missing.
+GAUGE_SCREEN = _os.environ.get("GAUGE_SCREEN", "0") == "1"
+
+
+def screen_gauges(b):
+    """returns (set of regulated gauges, b with monsoon zero runs set to missing)"""
+    reg = set()
+    mon = b.date.dt.month.between(7, 9) & b.q_m3s.notna()
+    for gname, x in b[mon].groupby("gauge"):
+        nz = x.q_m3s[x.q_m3s > 0]
+        if len(x) >= 30 and (x.q_m3s == 0).mean() > 0.10 and len(nz) >= 10 and \
+                nz.quantile(0.05) > 0.1 * nz.median():
+            reg.add(gname)
+    b = b.sort_values(["gauge", "date"]).copy()
+    z = (b.q_m3s == 0) & b.date.dt.month.between(7, 9)
+    run_id = (z != z.shift()).cumsum()
+    run_len = z.groupby([b.gauge, run_id]).transform("sum")
+    b.loc[z & (run_len >= 3), "bf_lh"] = np.nan
+    return reg, b
 
 
 def setup_streamflow(D):
@@ -288,6 +311,10 @@ def setup_streamflow(D):
                     st.append(v)
         return out
     b = pd.read_csv(fb, parse_dates=["date"])
+    if GAUGE_SCREEN and "q_m3s" in b:
+        reg, b = screen_gauges(b)
+        g = g[~g.stationCode.isin(reg)].reset_index(drop=True)
+        print(f"gauge screen: dropped as regulated {sorted(reg)}", flush=True)
     b["wy"] = np.where(b.date.dt.month >= 6, b.date.dt.year, b.date.dt.year - 1)
     m = b.date.dt.month
     b["s"] = np.where(m.between(6, 10), 0, np.where((m >= 11) | (m <= 2), 1, 2))
