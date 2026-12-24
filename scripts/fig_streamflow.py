@@ -55,7 +55,9 @@ for run in RUNS:
 area = pd.read_csv(I / "mws_regions_pilots.csv", dtype={"uid": str})
 acol = next((c for c in ["area_ha", "area_in_ha", "area"] if c in area.columns), None)
 
-gauges = [r for r in g.itertuples() if (b.gauge == r.stationCode).any()]
+model_uids = set().union(*[set(t.uid) for t in J.values()])
+gauges = [r for r in g.itertuples()
+          if (b.gauge == r.stationCode).sum() >= 100 and len(upset(r.uid) & model_uids) >= 0.5 * len(upset(r.uid))]
 nr = int(np.ceil(len(gauges) / 2))
 fig, ax = plt.subplots(nr, 2, figsize=(7.2, 2.1 * nr), sharex=True)
 ax = np.atleast_2d(ax)
