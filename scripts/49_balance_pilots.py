@@ -64,16 +64,16 @@ DAYS = np.array([153.0, 120.0, 92.0])
 B_CHANNEL = 0.05
 RET = np.array([0.30, 0.20, 0.20])
 YEARS = list(range(2017, 2025))
-NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2"]
+NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2", "logT2"]
 # bounds and priors per class (hard-rock-only parameters unused on alluvium)
 BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5, 20.0), logT=(np.log(10), np.log(5000)),
                            sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
-                           sd2=(0.002, 0.08)),
+                           sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500))),
           "hard_rock": dict(a=(0.2, 5.0), sy1=(0.005, 0.08), k=(0.0, 0.8), d0=(0.5, 25.0), logT=(np.log(0.5), np.log(500)),
                             sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
-                            sd2=(0.002, 0.08))}
-PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015),
-         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015)}
+                            sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)))}
+PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20)),
+         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20))}
 USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
 if os.environ.get("CLOSED", "0") == "1":
     USED["alluvium"].append("s")
@@ -141,6 +141,24 @@ T_SUB = {"alluvium": 500.0, "basalt": 30.0, "granite_gneiss": 20.0, "schist_quar
 SIG_T = 0.5
 if DUAL_S2:
     USED["hard_rock"].append("sd2")
+# DEEP_LAT=1 (2026-12-24, plan A2): Darcy flow between neighbouring hard-rock deep stores (fractured zone), as the
+#   shallow stores have, with its own transmissivity T2 per region (0.5-500 m2/day; prior the sub-type's CGWB
+#   exploratory-drilling T under T_PRIORS, which comes from borewells into the fractured zone, else 20). Heads are
+#   elevation - d2; pairs with an alluvium MWS on either side carry none (alluvium has no deep store). A deep draw
+#   (industry, borewells) then draws water from its neighbours' deep stores, not from its own alone.
+DEEP_LAT = os.environ.get("DEEP_LAT", "0") == "1"
+# WELL_LIMIT=1 (2026-12-24, plan A2): pumping stops where the wells run dry. Each MWS gets the depth distribution of its
+#   tehsil's in-use wells from the 6th MI Census (village medians and 75th percentiles as lognormals, weighted by wells
+#   in use; dug wells for the shallow store, tube wells for the deep; in alluvium both for the single store). Each
+#   season the share of wells shallower than the water table cannot pump: pumping = demand x (1 - dry share), and the
+#   unmet part is reported as shortfall1/shortfall2 (lost to water users, not drawn from the aquifer). Return flow
+#   falls with it. The depth compared is anchored: the measured November depth of the MWS's own wells (else the
+#   median of its tehsil's MWS of the same class that year) plus the model's change since; where no measurement
+#   exists in or before that year the model's own depth is used (flag well_anchor = model).
+WELL_LIMIT = os.environ.get("WELL_LIMIT", "0") == "1"
+WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
+if DEEP_LAT:
+    USED["hard_rock"].append("logT2")
 # REGIONS=finer (2026-12-22, methodology §13): read regions from mws_regions_pilots_finer.csv (regions split by
 #   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
 REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else "mws_regions_pilots.csv"
@@ -594,14 +612,92 @@ def load():
     if T_PRIORS:
         zc = {(c, nm): v for (kind, c, nm), v in zip(layout, D.z0) if kind == "class"}
         for j, (kind, r, nm) in enumerate(layout):
-            if kind == "region" and nm == "logT":
+            if kind == "region" and nm in ("logT", "logT2"):
                 c = D.reg_cls[r]
-                lo, hi = BOUNDS[c]["logT"]
+                lo, hi = BOUNDS[c][nm]
                 tv = np.clip(np.log(T_SUB[r.split("|")[0]]), lo + 0.05, hi - 0.05)
-                D.zprior[j] = D.z0[j] = logit(to_unit(c, "logT", tv)) - zc[(c, "logT")]
+                D.zprior[j] = D.z0[j] = logit(to_unit(c, nm, tv)) - zc[(c, nm)]
                 D.zsig[j] = SIG_T
     D.nobs = ob.groupby(ob.i.map(lambda i: D.region[i])).size()
+    if WELL_LIMIT:
+        setup_well_limit(D)
     return D
+
+
+def _tehsil_dry_tables():
+    """{tehsil (lower case): {"dug": share dry on WL_GRID, "tube": ...}} from the MI6 village tables"""
+    import glob
+    from scipy.stats import norm
+    parts = {"dug": [], "tube": []}
+    for fpath in glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")):
+        typ = Path(fpath).name.split("_")[2]
+        kind = "dug" if typ == "DGW" else "tube" if typ in ("STW", "MTW", "DTW") else None
+        if kind is None:
+            continue
+        x = pd.read_csv(fpath, usecols=lambda c: c in ("block_tehsil", "block_tehsil_name", "n_in_use",
+                                                       "depth_median_m", "depth_p75_m"))
+        tcol = "block_tehsil" if "block_tehsil" in x else "block_tehsil_name"
+        x = x[(x.depth_median_m > 0) & (x.n_in_use > 0)]
+        parts[kind].append(pd.DataFrame({"t": x[tcol].astype(str).str.lower().str.strip(), "med": x.depth_median_m,
+                                         "p75": x.depth_p75_m, "w": x.n_in_use.astype(float)}))
+    lg = np.log(np.maximum(WL_GRID, 1e-3))
+    out = {}
+    for kind, xs in parts.items():
+        if not xs:
+            continue
+        x = pd.concat(xs)
+        for t, g in x.groupby("t"):
+            mu = np.log(g.med.values)
+            sg = np.clip((np.log(np.maximum(g.p75.values, g.med.values)) - mu) / 0.6745, 0.05, None)
+            cdf = norm.cdf((lg[:, None] - mu[None, :]) / sg[None, :])
+            out.setdefault(t, {})[kind] = (cdf @ g.w.values / g.w.values.sum(), g.w.values.sum())
+    return out
+
+
+def setup_well_limit(D):
+    tabs = _tehsil_dry_tables()
+    n, ng = D.n, len(WL_GRID)
+    D.dry1, D.dry2 = np.zeros((n, ng)), np.zeros((n, ng))
+    D.wl_has = np.zeros(n, dtype=bool)
+    hr = D.cls == "hard_rock"
+    for i in range(n):
+        tt = tabs.get(str(D.tehsil[i]).lower().strip())
+        if not tt:
+            continue
+        D.wl_has[i] = True
+        dug, tube = tt.get("dug"), tt.get("tube")
+        if hr[i]:
+            D.dry1[i] = dug[0] if dug else 0.0
+            D.dry2[i] = tube[0] if tube else 0.0
+        else:  # one store: all wells, weighted by number in use
+            ws = [v for v in (dug, tube) if v]
+            D.dry1[i] = sum(v[0] * v[1] for v in ws) / sum(v[1] for v in ws)
+            D.dry2[i] = D.dry1[i]
+    # anchors: measured November depth (after the monsoon of each year) per MWS and store
+    o = D.lev_obs
+    nov = o[o.after == "K"].groupby(["uid", "deep", "year_end"]).dtw_m.median()
+    yi = {y: k for k, y in enumerate(YEARS)}
+    D.anch1, D.anch2 = np.full((n, len(YEARS)), np.nan), np.full((n, len(YEARS)), np.nan)
+    for (u, deep, y), v in nov.items():
+        if u in D.ix and y in yi:
+            (D.anch2 if deep else D.anch1)[D.ix[u], yi[y]] = v
+    D.well_anchor = np.where(np.isfinite(D.anch1).any(axis=1), "own", "model").astype(object)
+    key = pd.Series([f"{t}|{c}" for t, c in zip(D.tehsil, D.cls)])
+    for A in (D.anch1, D.anch2):
+        for k in range(len(YEARS)):
+            med = pd.Series(A[:, k]).groupby(key).transform("median").values
+            fill = ~np.isfinite(A[:, k]) & np.isfinite(med)
+            A[fill, k] = med[fill]
+    D.well_anchor[(D.well_anchor == "model") & np.isfinite(D.anch1).any(axis=1)] = "tehsil"
+    D.anch2 = np.where(hr[:, None], D.anch2, D.anch1)
+    print(f"WELL_LIMIT: MI6 well depths for {D.wl_has.sum()} of {n} MWS; November anchors: "
+          f"{pd.Series(D.well_anchor).value_counts().to_dict()}", flush=True)
+
+
+def dry_at(tab, depth):
+    """share of wells dry at the given depth, per MWS (row-wise lookup on WL_GRID)"""
+    j = np.clip(np.rint(np.nan_to_num(depth)), 0, len(WL_GRID) - 1).astype(int)
+    return tab[np.arange(len(j)), j]
 
 
 # ------------------------------------------------------------------------------------------- model
@@ -652,6 +748,7 @@ def simulate(D, p, keep=False):
         D.dis_cap = np.array([FALL_M_MONTH.get(t, 0.185) for t in D.subtype]) * p["sy1"] * 1000 / 30.0
     d1, d2 = D.d1_0.copy(), D.d2_0.copy()
     d2y, cum2 = d2.copy(), np.zeros(n)  # DUAL_S2: deep head at the start of the water year, cumulative dS2
+    off1, off2 = np.zeros(n), np.zeros(n)  # WELL_LIMIT: measured minus modelled depth, set each November
     dd1 = np.zeros((n, len(YEARS), 3))
     dd2 = np.zeros_like(dd1)
     terms = [] if keep else None
@@ -673,6 +770,18 @@ def simulate(D, p, keep=False):
             if SEMI:
                 mv = np.where(hr, p["f"] * W1, 0.0)
                 W1, W2 = W1 - mv, W2 + mv
+            sf1, sf2 = np.zeros(n), np.zeros(n)
+            if WELL_LIMIT:
+                if s == 1:  # November: re-anchor where a measured depth exists this year
+                    a1_, a2_ = D.anch1[:, yi], D.anch2[:, yi]
+                    off1 = np.where(np.isfinite(a1_), a1_ - d1, off1)
+                    off2 = np.where(np.isfinite(a2_), a2_ - d2, off2)
+                f1 = 1.0 - dry_at(D.dry1, d1 + off1)
+                f2 = 1.0 - np.where(hr, dry_at(D.dry2, d2 + off2), dry_at(D.dry1, d1 + off1))
+                tot0 = W1 + W2
+                sf1, sf2 = W1 * (1 - f1), W2 * (1 - f2)
+                W1, W2 = W1 - sf1, W2 - sf2
+                W = W * np.where(tot0 > 0, (W1 + W2) / np.maximum(tot0, 1e-9), 1.0)
             h = D.elev - d1
             dh = h[D.ib] - h[D.ia]
             tpair = np.sqrt(T[D.ia] * T[D.ib])  # geometric mean transmissivity
@@ -681,6 +790,15 @@ def simulate(D, p, keep=False):
             np.add.at(lat, D.ia, qv / A[D.ia] * 1000)
             np.add.at(lat, D.ib, -qv / A[D.ib] * 1000)
             lat = np.nan_to_num(lat)
+            lat2 = np.zeros(n)
+            if DEEP_LAT:
+                h2 = D.elev - d2
+                both = hr[D.ia] & hr[D.ib]
+                t2 = np.sqrt(np.exp(p["logT2"][D.ia]) * np.exp(p["logT2"][D.ib]))
+                qv2 = np.where(both, t2 * (h2[D.ib] - h2[D.ia]) * D.cond * DAYS[s], 0.0)
+                np.add.at(lat2, D.ia, qv2 / A[D.ia] * 1000)
+                np.add.at(lat2, D.ib, -qv2 / A[D.ib] * 1000)
+                lat2 = np.nan_to_num(lat2)
             Dis = p["k"] * p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0) ** p["b"]
             if DIS_CAP and s > 0:
                 Dis = np.minimum(Dis, D.dis_cap * DAYS[s] * (2.0 if RECESSION else 1.0))
@@ -708,7 +826,7 @@ def simulate(D, p, keep=False):
                     chan = chan_of(D.qin[:, yi, s] + dqin)
             dS1 = R + D.ro[:, s] + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                 D.ind1[:, s] - D.pa1[:, yi, s]
-            dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s]
+            dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s] + lat2
             a1 = -dS1 / (p["sy1"] * 1000)
             if SPILL:
                 # water that would raise the water table above the surface leaves as rejected recharge, to the stream:
@@ -732,6 +850,7 @@ def simulate(D, p, keep=False):
                 terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "other_recharge": D.ro[:, s],
                                            "channel": chan, "return": RET[s] * W,
                                            "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
+                                           "lateral2": lat2, "shortfall1": sf1, "shortfall2": sf2,
                                            "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
                                            "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
                                            "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"],

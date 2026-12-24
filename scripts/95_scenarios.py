@@ -228,7 +228,10 @@ def sources(D, base, scen, i, ids_all):
     a = pd.Series(D.area * 1e4, index=D.uids)
     sel = lambda t: t[t.uid.isin(ids_all)]  # noqa: E731
     out = {}
-    for col, sign in [("dS1", -1), ("dS2", -1), ("discharge", -1), ("lateral", 1), ("tree_gw", -1)]:
+    for col, sign in [("dS1", -1), ("dS2", -1), ("discharge", -1), ("lateral", 1), ("lateral2", 1), ("tree_gw", -1)]:
+        if col not in base:
+            out[col] = 0.0
+            continue
         bb = sel(base).assign(v=lambda x: x[col] * x.uid.map(a) / 1000).v.sum()
         ss = sel(scen).assign(v=lambda x: x[col] * x.uid.map(a) / 1000).v.sum()
         out[col] = sign * (ss - bb)

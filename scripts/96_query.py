@@ -191,7 +191,8 @@ def main():
         print(t[["step", "water_year", "dtw1", "dtw2"]].round(2).to_string(index=False))
         if tot:
             print(f"where the water comes from: storage {(src['dS1'] + src['dS2']) / tot:.0%}, "
-                  f"drainage to the stream {src['discharge'] / tot:.0%}, inflow from around {src['lateral'] / tot:.0%}")
+                  f"drainage to the stream {src['discharge'] / tot:.0%}, inflow from around "
+                  f"{(src['lateral'] + src.get('lateral2', 0.0)) / tot:.0%} (deep {src.get('lateral2', 0.0) / tot:.0%})")
     elif UC == "U5":
         m3d = num("m3_day", 25)
         dR, dZ = num("days_R", 60), num("days_Z", 60)
