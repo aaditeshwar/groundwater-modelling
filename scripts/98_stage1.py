@@ -115,7 +115,7 @@ def main():
     I = Path(a.root) / "data" / "interim"
     tag = f"basin_{a.basin}"
     # inputs: fortnightly hydrology for every MWS of the basin, seasonal mm/day
-    f = pd.read_csv(I / f"mws_fortnight_{tag}.csv.gz", dtype={"uid": str},
+    f = pd.read_csv(I / f"mws_fortnight_basin{a.basin}.csv.gz", dtype={"uid": str},
                     usecols=["uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"])
     f = f.drop_duplicates(["uid", "date"])
     f["d"] = pd.to_datetime(f.date)
