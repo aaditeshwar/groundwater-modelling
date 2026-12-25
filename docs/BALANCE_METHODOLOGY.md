@@ -1412,7 +1412,20 @@ drainage, the wells' falls were put on pumping everything from a large deep stor
 class priors on f and sd2 (`CLASS_SIG=f:0.5,sd2:0.5`). A second structural point found on the way: at some MWS
 and parameter sets the borewell level is deeper in November than in May (35 against 18 m at 18_100348, in the fitted
 2024 too), from the deep store's small within-year storage (sy2) with kharif pumping, reset in summer by the yearly
-balance with sd2; to be counted and checked.
+balance with sd2. E7v (731 s): f 0.12–0.87 and sd2 0.067–0.078 (off their bounds, sd2 only just), wells 4.00 m
+(E7t 3.96), shallow 3.56 (3.52), deep 6.28 (6.23), later years 3.18 (3.18), baseflow r 0.55 (0.57), storage +39.7
+mm/yr (r 0.90); drought map 318 shallower (83 by more than 0.5 m). Not adopted: E7t stays the default.
+
+*Deep store, November deeper than May (E7t).* In 381 of 4,512 hard-rock MWS (8%) the November borewell level is
+more than 2 m deeper than the next May in at least half the years (more than 5 m in 188); 343 of them are basalt
+below 750 mm (27% of that region); E7u has 528, E7v 318. The cause is the DUAL_S2 bookkeeping: November and February
+levels move with the small elastic sy2 (0.004 in basalt < 750 mm), May with the drained sd2 (0.075) for the whole
+year's change, so a kharif deficit (borewell pumping 58 mm against leakage 28 mm) lowers November by about 7 m and the
+drop all but vanishes in May with no water coming in. So November borewell levels there are too deep and May levels
+answer too little to pumping, which makes the May-based headroom and drought answers optimistic there. A structural
+fix (a slow drained level each season with an elastic swing on top that returns by the year's end, rather than
+switching coefficients in May) needs a decision and a refit; the kharif borewell pumping of those MWS should be
+checked as well.
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 
