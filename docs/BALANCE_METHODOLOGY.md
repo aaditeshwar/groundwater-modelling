@@ -1453,6 +1453,19 @@ wants the deep level to move little from year to year, which points at the deep 
 borewell pumping, leakage) rather than at its storage bookkeeping. Next: check the CoRE/MI borewell pumping by
 season against the deep wells' own yearly change, before another structural change.
 
+*The deep store's seasonal balance (diagnostic, 25 Dec, E7t, hard rock).* Deep pumping in the model is fairly even
+through the year (19, 16 and 18 mm in kharif, rabi and summer; 35% in kharif; from `gw_withdrawals_pilots`, script
+48: MI Census kharif pump energy plus a third of perennial, the rest split by ET-based irrigation, then a share f of
+shallow pumping moved to the deep store), and leakage into it is larger in the rabi than in the kharif (32, 35, 25
+mm). So the deep store gains 11 mm in the kharif and 23 mm over the dry season, while deep wells rise 3.1 m in the
+monsoon and fall 2.4 m in the dry season (medians, 50 wells). The model's dry-season fall comes mostly from switching
+from sy2 to sd2 in May, not from losing water; in most regions no storage value can turn its seasonal balance into
+the observed changes. Moving all kharif deep pumping to the dry season would still leave a dry-season gain, so the
+pumping split is not the main cause. Leakage is computed from the head difference at the start of each season, so the
+monsoon rise of the shallow table drives leakage only from November. `LEAK_MID=1` uses the mid-season heads, solved
+exactly (implicit midpoint, stable for any c): E8a (E7t + LEAK_MID), E8b (with DEEP_RECH too). sy2 also looks about
+ten times too high in basalt above 1,000 mm (0.044 against an implied 0.004).
+
 *E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
 (3.52), deep 6.23 (6.23), but later years 3.54 (3.18) and baseflow r 0.53 (0.57). **The same trade-off as E7k against
 E7m, so E7t stays the default (decided 25 Dec)**: moving March–May recharge to the next monsoon fits the wells better
