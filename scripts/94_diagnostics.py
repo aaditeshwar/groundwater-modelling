@@ -10,6 +10,11 @@
   python scripts/94_diagnostics.py grid <run> [SWITCH=value ...]
       can the structure fit the dry-season baseflow at all? The run's parameters replayed with the hard-rock drainage
       coefficient scaled and the exponent set, over a grid; baseflow at the gauges, drainage and well error for each.
+  python scripts/94_diagnostics.py d0grid <run> [SWITCH=value ...]
+      the same with the drainage threshold depth d0 shifted (hard rock), for the fitted exponent and 2.5.
+  python scripts/94_diagnostics.py close <run> [SWITCH=value ...]
+      does the storage balance close over a year? Sum of the stores' net terms against the change in depth, the
+      share of MWS at the surface by season, basin-wide and above the gauges, and the kharif share of pumping.
 """
 import importlib.util
 import json
@@ -167,5 +172,81 @@ def grid():
     print(f"written {out}")
 
 
+def d0grid():
+    run, s95, D, p0 = load_run()
+    b49, j53 = s95.b49, s95.j53
+    hr = D.cls == "hard_rock"
+    lo, hi = b49.BOUNDS["hard_rock"]["d0"]
+    ob = D.ob[D.ob.source != "jaldoot"] if "source" in D.ob else D.ob
+    deep = ob.deep.values
+    print(f"fitted hard-rock d0: median {np.median(p0['d0'][hr]):.2f} m, 5-95% "
+          f"{np.percentile(p0['d0'][hr], 5):.2f}-{np.percentile(p0['d0'][hr], 95):.2f}")
+    rows = []
+    for b in (None, 2.5):
+        for sh in (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 4.0):
+            p = dict(p0)
+            p["d0"] = np.where(hr, np.clip(p0["d0"] + sh, lo, hi), p0["d0"])
+            if b is not None:
+                p["b"] = np.where(hr, b, p0["b"])
+            dd1, dd2, terms = b49.simulate(D, p, keep=True)
+            t = pd.concat(terms, ignore_index=True)
+            h = t[t.uid.isin(set(np.array(D.uids)[hr]))]
+            err = b49.predict_obs(D, ob, dd1, dd2) - ob.ddtw.values
+            x = gauge_table(D, j53)
+            m = x.groupby("season")[["obs_mm", "model_mm"]].mean()
+            xr = x[x.season == "R"]
+            rows.append(dict(b="fit" if b is None else b, d0_shift=sh,
+                             **{f"model_{s_}": round(m.model_mm.get(s_, np.nan), 2) for s_ in m.index},
+                             bf_logrmse=round(rmse(np.log(x.model_mm.clip(lower=0) + 1) - np.log(x.obs_mm + 1)), 2),
+                             r_rabi_years=round(float(np.corrcoef(xr.obs_mm, xr.model_mm)[0, 1]), 2),
+                             drain_mm_yr=round(h.discharge.sum() / h.year.nunique() / hr.sum(), 1),
+                             wells_all=round(rmse(err), 2), wells_shallow=round(rmse(err[~deep]), 2),
+                             wells_deep=round(rmse(err[deep]), 2)))
+            print(rows[-1], flush=True)
+    pd.DataFrame(rows).to_csv(run / "data" / "processed" / "diag_d0grid.csv", index=False)
+
+
+def close():
+    run, s95, D, p = load_run()
+    b49, j53 = s95.b49, s95.j53
+    dd1, dd2, terms = b49.simulate(D, p, keep=True)
+    t = pd.concat(terms, ignore_index=True)
+    ix = pd.Series(range(D.n), index=D.uids)
+    t["hr"] = (D.cls == "hard_rock")[ix.reindex(t.uid).values]
+    t["sy2"], t["sd2"] = p["sy2"][ix.reindex(t.uid).values], p["sd2"][ix.reindex(t.uid).values]
+    gset = set()
+    for _, idx, _, _ in getattr(D, "sf", []):
+        gset |= set(np.array(D.uids)[idx])
+    t["above_gauge"] = t.uid.isin(gset)
+    for lab, h in (("hard rock, all", t[t.hr]), ("hard rock above the scored gauges", t[t.hr & t.above_gauge])):
+        if not len(h):
+            continue
+        print(f"\n{lab}: {h.uid.nunique()} MWS")
+        z = h[h.season == "Z"].sort_values(["uid", "year"])
+        y = h.groupby(["uid", "year"])[["dS1", "dS2"]].sum().reset_index().merge(
+            z[["uid", "year", "dtw1", "dtw2", "sy1", "sy2", "sd2"]], on=["uid", "year"]).sort_values(["uid", "year"])
+        y["d1prev"], y["d2prev"] = y.groupby("uid").dtw1.shift(), y.groupby("uid").dtw2.shift()
+        y = y.dropna(subset=["d1prev"])
+        y["imp1"] = -(y.dtw1 - y.d1prev) * y.sy1 * 1000
+        y["imp2_sy2"], y["imp2_sd2"] = -(y.dtw2 - y.d2prev) * y.sy2 * 1000, -(y.dtw2 - y.d2prev) * y.sd2 * 1000
+        print(f"  shallow store, mean per year: net terms dS1 {y.dS1.mean():+.1f} mm; change in May depth "
+              f"{(y.dtw1 - y.d1prev).mean():+.2f} m = {y.imp1.mean():+.1f} mm at sy1; not in the depth "
+              f"{(y.dS1 - y.imp1).mean():+.1f} mm")
+        print(f"  deep store, mean per year: net terms dS2 {y.dS2.mean():+.1f} mm; change in May depth "
+              f"{(y.dtw2 - y.d2prev).mean():+.2f} m = {y.imp2_sy2.mean():+.1f} mm at sy2, {y.imp2_sd2.mean():+.1f} at sd2")
+        print("  by year: " + "; ".join(f"{yr} dS1 {a:+.0f} dS2 {b_:+.0f}" for yr, a, b_ in
+                                        y.groupby("year")[["dS1", "dS2"]].mean().itertuples()))
+        for sn in ("K", "R", "Z"):
+            x = h[h.season == sn]
+            print(f"  end of {sn}: shallow depth median {x.dtw1.median():.2f} m, at the surface (< 0.05 m) "
+                  f"{(x.dtw1 < 0.05).mean():.0%}, above 1 m {(x.dtw1 < 1).mean():.0%}; deep depth median "
+                  f"{x.dtw2.median():.2f} m, at the surface {(x.dtw2 < 0.05).mean():.0%}")
+        w = h.groupby("season")[["W1", "W2"]].mean().sum(axis=1)
+        print(f"  pumping share by season K/R/Z: " + "/".join(f"{w[s_] / w.sum():.0%}" for s_ in ("K", "R", "Z")))
+        print(f"  mean d0 {p['d0'][ix.reindex(h.uid.unique()).values].mean():.2f} m, k "
+              f"{p['k'][ix.reindex(h.uid.unique()).values].mean():.3f}, a (recharge factor) "
+              f"{p['a'][ix.reindex(h.uid.unique()).values].mean():.2f}")
+
+
 if __name__ == "__main__":
-    {"boot": boot, "flux": flux, "grid": grid}[MODE]()
+    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close}[MODE]()
