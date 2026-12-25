@@ -12,7 +12,7 @@ sample results are in `BALANCE_METHODOLOGY.md` §13.
    (`gw-var/<run name>`) keeps the fitted parameters and a `switches.json` with the run's settings. The current
    upper Krishna (KRU) default is `E7r` (E7k on the corrected ET table, `ET_TAG=_v2`; `K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
    GAUGE_SCREEN=1 STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9 GRACE=grace_KRU_yearly.csv GRACE_W=100 ANCHOR=none
-   A_MAX=2 LAT_CAP=1`); before 25 Dec it was `E5scr`.
+   A_MAX=2 LAT_CAP=1 ET_TAG=_v2`); E7k (same without `ET_TAG`) until 25 Dec 10:00, `E5scr` before that.
 3. **Query**: `python scripts/96_query.py gw-var/<run> usecase=<U1..U6> mws=<uid> [parameters]`.
 
 The query reads the run's `switches.json`, so the model is simulated with the settings it was fitted with. For a
