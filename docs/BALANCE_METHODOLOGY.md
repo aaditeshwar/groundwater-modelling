@@ -1398,6 +1398,30 @@ more basins.
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 
+*Holding the drainage exponent, more baseflow weight and a wider deep-storage bound (E8c–E8f, tried, not adopted).*
+Three ways to keep E8a's well gains while bringing baseflow back, each on top of E8a: E8c pulls $b$ towards its prior
+(class and region spread 0.3), E8d triples the baseflow weight (10 → 30), E8e raises the upper bound of $s_{d2}$ from
+0.08 to 0.2 with a tighter pull to its prior; E8f does all three.
+
+| Run | LOO all / shallow / deep (m) | Temporal | Baseflow RMSE / r / KGE | GRACE mm/yr (obs 33.8) | Nov>May | $b$ median | R / Z baseflow, mm (obs 3.91 / 0.02) |
+|---|---|---|---|---|---|---|---|
+| E7t | 3.96 / 3.52 / 6.23 | 3.18 | .79 / .57 / .12 | 36.5 | 381 | 1.46 | .98 / .67 |
+| E8a | 3.91 / 3.54 / 5.91 | 3.08 | .86 / .34 / −.07 | 36.1 | 290 | 1.31 | .77 / .70 |
+| E8c | 3.97 / 3.57 / 6.09 | 3.11 | .85 / .36 / −.05 | 36.7 | 267 | 1.29 | .79 / .70 |
+| E8d | 3.97 / 3.62 / 5.87 | 3.24 | .73 / .62 / .27 | 50.2 | 215 | 2.90 | 1.34 / .43 |
+| E8e | 3.97 / 3.55 / 6.14 | 3.10 | .78 / .62 / .13 | 51.3 | 269 | 1.40 | 1.04 / .65 |
+| E8f | 3.92 / 3.60 / 5.67 | 3.14 | .69 / .67 / .35 | 65.8 | 126 | 2.44 | 1.51 / .36 |
+
+*Why none is adopted.* E8f is the best yet on deep wells and on baseflow, and has the fewest November-deeper-than-May
+MWS, but it gets there by nearly shutting off drainage from the weathered zone (mean hard-rock drainage 51 mm/yr in
+E8a, 7 in E8f; $b$ near its upper bound of 3 in E8d) and keeping the water in storage: the yearly storage swing is
+about twice GRACE's. Its rabi baseflow is still well under the observed. E8c did not test what was meant: its spread
+narrowed $b$ but left the median at 1.29. With the wider bound, $s_{d2}$ goes to about 0.19–0.20 in basalt above
+1,000 mm, so it is still not identified by these data. E7t stays the default.
+
+*Next (running, E8g/E8h):* E8f with $s_{d2}$ back to 0.08, and E8d, each with the GRACE weight tripled (100 → 300), to see
+whether the baseflow gain survives when the storage swing must match GRACE.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
