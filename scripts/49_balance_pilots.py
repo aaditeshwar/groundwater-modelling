@@ -837,6 +837,10 @@ def params_per_mws(D, z):
 # at 0 and the excess was lost from the balance; in the KRU runs with small drainage coefficients many shallow stores
 # sat at the surface, so recharge, ponds and lateral flow had no effect there.
 SPILL = __import__("os").environ.get("SPILL", "0") == "1"
+# SPILL_QUICK=1 (2026-12-25): the same water leaves as quick runoff (rejected recharge in the monsoon, saturation-
+#   excess as in Jalna), booked as its own term `spill` so the balance closes, but not added to the drainage that the
+#   gauges and the stage-1 prior compare with baseflow (SPILL=1 made the modelled baseflow three times too high, E7j).
+SPILL_QUICK = __import__("os").environ.get("SPILL_QUICK", "0") == "1"
 # CHANNEL_CAP=<mm/day> (2026-12-24, methodology §12.5): channel seepage B_CHANNEL x upstream runoff grows with the
 # catchment, so in a basin an MWS on a main river got 100-300 mm a season and its shallow store filled to the surface.
 # With a cap, seepage is at most CHANNEL_CAP mm/day over the MWS and only where the water table is below the drainage
@@ -990,6 +994,11 @@ def simulate(D, p, keep=False):
                 sp = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000
                 Dis, dS1 = Dis + sp, dS1 - sp
                 a1 = -dS1 / (p["sy1"] * 1000)
+            spq = np.zeros(n)
+            if SPILL_QUICK:
+                spq = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000  # mm above the surface: quick runoff
+                dS1 = dS1 - spq
+                a1 = a1 + spq / (p["sy1"] * 1000)
             a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
             nd1 = np.clip(d1 + a1, 0.0, 200.0)
             nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
@@ -1006,7 +1015,7 @@ def simulate(D, p, keep=False):
                 terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "other_recharge": D.ro[:, s],
                                            "channel": chan, "return": RET[s] * W,
                                            "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
-                                           "lateral2": lat2, "shortfall1": sf1, "shortfall2": sf2,
+                                           "lateral2": lat2, "shortfall1": sf1, "shortfall2": sf2, "spill": spq,
                                            "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
                                            "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
                                            "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"],
