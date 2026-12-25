@@ -323,9 +323,10 @@ SF_EPS = 1.0
 # GAUGE_SCREEN=2 (2026-12-25, plan A11): as 1, and zeros of a closed station count as missing in every month. CWC
 # "seasonal" stations (003 Samdoli, 007 Sadalga, also 040 Targaon) stop observing after the monsoon and the record
 # holds 0 from then to the next June: the flow goes from tens of m3/s to exactly 0 overnight, often on a month end,
-# with no low flows between. A run of 3 or more zero days whose last flow before it was at or above the gauge's 10th
-# percentile of positive flows (no recession into the zero) is set to missing; a river that dries passes through
-# low flows first and is kept as 0.
+# with no low flows between. A run of 3 or more zero days whose last flow before it was at or above 5% of the gauge's
+# median positive flow (no recession into the zero), or that opens the record, is set to missing; a river that dries
+# passes through low flows first and is kept as 0. (A first rule on the gauge's 10th percentile missed most cases:
+# at stations that record only the monsoon that percentile is 9-21 m3/s.)
 GAUGE_SCREEN_LVL = int(_os.environ.get("GAUGE_SCREEN", "0") or 0)
 GAUGE_SCREEN = GAUGE_SCREEN_LVL >= 1
 
@@ -336,8 +337,8 @@ def closed_zero(b):
     run_id = ((z != z.shift()) | (b.gauge != b.gauge.shift())).cumsum()
     run_len = z.groupby(run_id).transform("sum")
     last_pos = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).ffill()
-    q10 = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).transform(lambda v: v.quantile(0.10))
-    return z & (run_len >= 3) & (last_pos >= q10)
+    med = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).transform("median")
+    return z & (run_len >= 3) & (last_pos.isna() | (last_pos >= 0.05 * med))
 
 
 def screen_gauges(b):

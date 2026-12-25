@@ -74,8 +74,8 @@ def screen(b):
         rid = ((z != z.shift()) | (b.gauge != b.gauge.shift())).cumsum()
         rl = z.groupby(rid).transform("sum")
         last = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).ffill()
-        q10 = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).transform(lambda v: v.quantile(0.10))
-        cz = z & (rl >= 3) & (last >= q10)
+        med = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).transform("median")
+        cz = z & (rl >= 3) & (last.isna() | (last >= 0.05 * med))
         b.loc[cz, "bf_lh"] = np.nan
         print(f"closed-station zeros set to missing: {int(cz.sum())} days, {cz.sum() / max(z.sum(), 1):.0%} of zero days")
     return reg, b
@@ -156,7 +156,7 @@ def main():
                     "between them adds (plan A8)")
     a = ap.parse_args()
     global SFX, SPREAD
-    SFX = ("_incloss" if a.losses else "_inc") if a.increments else ""  # beside the outputs earlier runs used
+    SFX = (("_incloss" if a.losses else "_inc") if a.increments else "") + ("_closed" if a.closed else "")  # beside the outputs earlier runs used
     I = Path(a.root) / "data" / "interim"
     tag = f"basin_{a.basin}"
     # inputs: fortnightly hydrology for every MWS of the basin, seasonal mm/day
