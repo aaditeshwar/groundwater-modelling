@@ -1469,6 +1469,26 @@ Not adopted as is; the losses are information, and the next version should model
 dam or canal between gauges) instead of dropping them. The four KRU stage-2 gauges have no gauge upstream, so stage 2
 in KRU is unchanged by A8 either way.
 
+*A8 with loss terms (approved 25 Dec).* Surface water along each reach from CoRE's waterbody layer on the mount
+(`base_layers/surface_waterbodies/pan_india_waterbodies_with_mws.fgb`, 276,483 waterbodies in the Krishna;
+`08b_waterbodies_mount.py`): water spread by year and season, classed by overlay on CoRE's river and canal layers
+(`base_layers/river`, `base_layers/canal`, the layers the API uses) and on the repaired drainage lines, and split
+among MWS by the area inside each. The classes agree with 26,256 API waterbodies for 80.5% by number and 98.8% by
+area; the API counts a waterbody within about 500 m of a river or canal as on it, and the stricter overlay is kept
+for storage and evaporation. Two forms were tried. (i) One model with an asinh target so losing seasons count:
+leave-one-gauge-out r 0.12, skill −0.17 (the target turns small gains and losses into large swings of sign).
+(ii) The baseflow model on whole catchments in log space, and reach losses as a separate linear model of the
+increment's residual in mm/day (open-water evaporation from the network's spread, its change between seasons, canal
+spread, dam share): on 12 reaches and 93 seasons (34 losing) the natural gain alone gives r 0.38 with the observed
+increment and the loss model makes the left-out reaches worse (r 0.27); one small reach between large rivers
+(005-UKDPUNE, about 270 km² between gauges carrying thousands) holds 95% of the error; without it the gain alone gives
+r 0.62 and the loss model −0.09, with unphysical coefficients (evaporation ×68, canals adding water). **Not adopted.**
+An increment is the difference of two large measured flows, and the reaches between Krishna gauges are short beside
+the catchments above them, so the gauge errors swamp what the reach adds or loses; twelve reaches are too few to
+learn losses from. Stage 1 keeps its 17 whole-catchment gauges. What could change this: measured reservoir storage
+(CWC) on the reaches with a large dam, reaches whose own area is a large share of the downstream catchment, and
+more basins.
+
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 
