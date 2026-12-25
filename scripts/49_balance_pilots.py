@@ -146,7 +146,8 @@ DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
 #   coming in (381 hard-rock MWS, 27% of basalt < 750 mm, November > 2 m deeper than May in E7t)
 DUAL_ADD = os.environ.get("DUAL_ADD", "0") == "1"
 LEAK_MID = os.environ.get("LEAK_MID", "0") == "1"
-NSUB = int(os.environ.get("SUBSTEPS", "1") or 1)  # A7a: substeps per season (8-10 = about fortnightly)  # leakage from mid-season heads (see simulate)
+NSUB = int(os.environ.get("SUBSTEPS", "1") or 1)
+SUB_SHAPE = os.environ.get("SUB_SHAPE", "0") == "1"  # A7a part 2: substep shares from CoRE's fortnights (see load)  # A7a: substeps per season (8-10 = about fortnightly)  # leakage from mid-season heads (see simulate)
 FRAC_YEAR = np.cumsum(np.array([153.0, 120.0, 92.0])) / 365.0
 CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
@@ -434,6 +435,28 @@ def load():
                 a[D.ix[u], yi[y], s] = v
         return a
     D.sp, D.dg, D.q = cube("sp"), cube("dg"), cube("runoff_mm")
+    if NSUB > 1 and SUB_SHAPE:
+        # SUB_SHAPE=1 (2026-12-25, plan A7a part 2): how a season's inputs are spread over its substeps, from CoRE's
+        # fortnights instead of evenly: recharge by the rain surplus (P - runoff - ET), channel inflow by runoff,
+        # pumping by the irrigation deficit (ET - P + runoff, at least 0), each as a share of the season's total
+        # (even where the season's total is zero). A fortnight goes to the substep holding its date.
+        start = pd.to_datetime(np.select([f.s == 0, f.s == 1], [f.y.astype(str) + "-06-01", f.y.astype(str) + "-11-01"],
+                                         (f.y + 1).astype(str) + "-03-01"))
+        off = (f.d - start).dt.days.values
+        f["k"] = np.clip((off / (DAYS[f.s.values] / NSUB)).astype(int), 0, NSUB - 1)
+        f["defi"] = (f.et_mm - f.precip_mm + f.runoff_mm).clip(lower=0)
+
+        def shape(col):
+            a = np.zeros((D.n, ny, ns, NSUB))
+            g = f.groupby(["uid", "y", "s", "k"])[col].sum()
+            for (u, y, s_, k), v in g.items():
+                if u in D.ix:
+                    a[D.ix[u], yi[y], s_, k] = v
+            tot = a.sum(axis=3, keepdims=True)
+            return np.where(tot > 0, a / np.where(tot > 0, tot, 1.0), 1.0 / NSUB)
+        D.wR, D.wQ, D.wW = shape("sp"), shape("runoff_mm"), shape("defi")
+        print(f"SUB_SHAPE: inputs spread over {NSUB} substeps by fortnight (kharif recharge share in the first half "
+              f"{np.median(D.wR[:, :, 0, :NSUB // 2].sum(axis=2)):.2f})", flush=True)
     mean_sp = D.sp[:, :NFIT].sum(axis=2).mean(axis=1)  # NFIT: years the runs are fitted on (NOWCAST adds years)
     rr = np.array(cgwb_rain_recharge(uids).values, dtype=float)
     for c in ["alluvium", "hard_rock"]:
@@ -1021,6 +1044,12 @@ def simulate(D, p, keep=False):
             for ks in range(NSUB):
                 fr, last = 1.0 / NSUB, ks == NSUB - 1
                 R, R2, W, W1, W2, mv = R_s * fr, R2_s * fr, W_s * fr, W1_s * fr, W2_s * fr, mv_s * fr
+                fq = fr
+                if SUB_SHAPE and hasattr(D, "wR"):
+                    wr_, ww_ = D.wR[:, yi, s, ks], D.wW[:, yi, s, ks]
+                    R, R2 = R_s * wr_, R2_s * wr_
+                    W, W1, W2, mv = W_s * ww_, W1_s * ww_, W2_s * ww_, mv_s * ww_
+                    fq = D.wQ[:, yi, s, ks]
                 sf1, sf2 = np.zeros(n), np.zeros(n)
                 if WELL_LIMIT:
                     f1 = 1.0 - dry_at(D.dry1, d1 + off1)
@@ -1083,7 +1112,7 @@ def simulate(D, p, keep=False):
                             gap = np.maximum(d1 - p["d0"], 0.0)
                             c_ = np.minimum(c_ * np.minimum(gap / CHANNEL_RAMP, 1.0), gap * p["sy1"] * 1000)
                     return c_
-                chan = chan_of(D.qin[:, yi, s] * fr)
+                chan = chan_of(D.qin[:, yi, s] * fq)
                 if DIS_D0:
                     # DIS_D0=1 (2026-12-25): drainage in a season can take the table down to d0 but not below it. With one
                     # step a season, drainage from a table near the surface at the start (75 mm in a rabi from 52 mm
@@ -1101,7 +1130,7 @@ def simulate(D, p, keep=False):
                     for _ in range(3):
                         x_ = (Dis - fr * rb["discharge"][:, yi, s]) - cap_ - (chan - fr * rb["channel"][:, yi, s])
                         dqin = D.route_M @ D.route_lu.solve(x_)
-                        chan = chan_of(D.qin[:, yi, s] * fr + dqin)
+                        chan = chan_of(D.qin[:, yi, s] * fq + dqin)
                 dS1 = R + D.ro[:, s] * fr + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                     (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
                 dS2 = L - W2 - (D.ind2[:, s] + D.pa2[:, yi, s]) * fr + lat2 + R2
