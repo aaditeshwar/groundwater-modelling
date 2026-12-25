@@ -7,6 +7,8 @@ draw or recharge (mm per season over the MWS), and the answer is the scenario mi
 
 Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid> [options] [K_RE=gauge ...]
   common     cycles=3 (how many times 2017-24 is replayed, for U4-U6); out=<name> (default q_<usecase>_<mws>)
+             years=2023,2023,2019 (replay these water years in this order instead; cycles= repeats them, default 1)
+             start=now (begin from the saved run's state in May 2025, not May 2017)
   U1         depth to water in May and November, each year, both stores, with the region's typical error
   U2         water added to the ground by each monsoon (m3) and the wheat / gram area it could irrigate
   U3         drought_years=2023,2023 (water years replayed in a row; default: the basin's driest kharif, 1-3 times)
@@ -84,6 +86,20 @@ def main():
           f"{'hard rock: draws come from the deep store' if hr else 'alluvium: single store'}", flush=True)
     once = list(range(len(YEARS0)))
     cyc = once * int(ARGS.get("cycles", "3"))
+    if "years" in ARGS:
+        # years=2023,2023,2019,...: the water years to replay, in that order (U3-U6), e.g. a drought run or a guess
+        # at the coming years from past ones
+        cyc = years(ARGS["years"]) * int(ARGS.get("cycles", "1"))
+    if ARGS.get("start", "2017") == "now":
+        # start from the saved run's state at the end of its last water year (May 2025) instead of May 2017
+        f_fit = RUN / "data" / "processed" / "jointw_pilots_mws.csv.gz"
+        if not f_fit.exists():
+            sys.exit(f"start=now needs {f_fit}")
+        e = pd.read_csv(f_fit, dtype={"uid": str}, usecols=["uid", "year", "season", "dtw1", "dtw2"])
+        e = e[(e.year == e.year.max()) & (e.season == "Z")].set_index("uid")
+        D.d1_0 = np.where(np.isfinite(e.dtw1.reindex(D.uids).values), e.dtw1.reindex(D.uids).values, D.d1_0)
+        D.d2_0 = np.where(np.isfinite(e.dtw2.reindex(D.uids).values), e.dtw2.reindex(D.uids).values, D.d2_0)
+        print(f"starting from the state of May {int(e.year.max()) + 1} (saved run)", flush=True)
 
     def store(e):
         x = np.zeros((D.n, 3))
@@ -99,7 +115,7 @@ def main():
             chain.append(j)
         if not chain:
             return None
-        last = set(range(len(seq) - len(YEARS0), len(seq)))
+        last = set(range(max(len(seq) - len(YEARS0), 0), len(seq)))
         rows = []
         for k, j in enumerate(chain, 1):
             uj = D.uids[j]
@@ -126,7 +142,7 @@ def main():
         b = s95.simulate_seq(D, p, seq)
         s = s95.simulate_seq(D, p, seq, e1, e2, base=b, cap=cap)
         downstream(b, s, seq, label)
-        last = set(range(len(seq) - len(YEARS0), len(seq)))
+        last = set(range(max(len(seq) - len(YEARS0), 0), len(seq)))
         own = s[(s.uid == u) & s.step.isin(last)]
         print("stream flow coming into this MWS from upstream, change (m3, mean over the last cycle): " + ", ".join(
             f"{se} {own[own.season == se].dqin.sum() / len(last) * D.area[i] * 10:,.0f}" for se in "KRZ"))
@@ -250,7 +266,7 @@ def main():
         dR, dZ = num("days_R", 60), num("days_Z", 60)
         wells = s95.mi_well_depths(D, i)
         col = "dtw2" if hr else "dtw1"
-        last = list(range(len(cyc) - len(YEARS0), len(cyc)))
+        last = list(range(max(len(cyc) - len(YEARS0), 0), len(cyc)))
         base = s95.simulate_seq(D, p, cyc)
         bmay = base[(base.uid == u) & (base.season == "Z")].set_index("step")
         dry0 = {k: s95.dry_share(wells, k, bmay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
