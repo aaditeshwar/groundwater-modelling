@@ -1542,6 +1542,27 @@ $s_{d2}$ back to its bound. To check: the water leaving full stores is 60 mm a y
 which is high for quick runoff (recharge from canals and tanks arriving at stores already at the surface is the likely
 source). Running: E8n and E8o (E8l with the GRACE weight at 200 and 300), E9d (E8l with 8 substeps).
 
+*More weight on GRACE (E8n, E8o; 26 December, 00:40), and a doubt about the fits.* E8l with the GRACE weight at 200
+(E8n) and 300 (E8o):
+
+| | E7t | E8l | E8n | E8o |
+|---|---|---|---|---|
+| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.91 / 3.54 / 5.89 | 3.92 / 3.54 / 5.95 | 3.99 / 3.57 / 6.19 |
+| Wells, later years (m) | 3.18 | 3.09 | 3.05 | 3.10 |
+| GRACE, mm/yr (obs 33.8) | 36.5 (+8.1%) | 29.5 (−12.7%) | 30.1 (−11.1%) | 32.8 (−2.8%) |
+| November deeper than May, MWS | 381 | 302 | 285 | 281 |
+| $b$ median | 1.46 | 1.08 | 1.80 | 1.05 |
+| RMS against the rebuilt prior (log) | 1.49 | 1.12 | 1.10 | 1.11 |
+
+Neither passes cleanly: E8n is the best yet on the later years (−0.13 m against E7t, 90% range −0.18 to −0.07; deep
+wells −0.56, −0.90 to −0.13) but is 11.1% under GRACE; E8o is within GRACE but loses the gain with districts left out
+(deep 6.19; shallow +0.05, range 0.00 to +0.10). None is adopted. *The doubt:* the median exponent goes 1.08, 1.80,
+1.05 and the median drainage coefficient 0.36, 0.03 as the weight goes 100, 200, 300, so the fits are not settling
+on one solution, and differences of this size between runs may be fit-to-fit noise. Each fit is capped at 50 function
+evaluations. Tuning the GRACE weight to get under 10% would be fitting the rule, so instead the stability is tested
+(`53`: `START_SEED`, `MAX_NFEV`, optimiser status now printed): E8p and E8q (E8n from two jittered starts) and E8r (E8n
+with the cap at 150).
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
