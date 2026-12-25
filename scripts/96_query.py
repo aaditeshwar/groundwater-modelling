@@ -397,6 +397,13 @@ def main():
     else:
         sys.exit(f"unknown usecase {UC}")
     t.to_csv(P_OUT / f"query_{OUT}.csv", index=False)
+    # what fig_query.py needs to draw a community figure from this query alone
+    lv = locals()
+    meta = dict(usecase=UC, mws=u, region=str(D.region[i]), tehsil=str(D.tehsil[i]), area_ha=float(D.area[i]),
+                hard_rock=bool(hr), run=RUN.name, args={k: v for k, v in ARGS.items() if not k.isupper()},
+                label=lv.get("label"), headroom_a=lv.get("a_n"), depth_limit=num("depth_limit", 1.0),
+                limit=num("limit", 0.1))
+    (P_OUT / f"query_{OUT}.json").write_text(json.dumps(meta, indent=1, default=str))
     print(f"written data/processed/query_{OUT}.csv; time: setup {t_setup:.1f} s, query {time.time() - T0 - t_setup:.1f} s")
 
 
