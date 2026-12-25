@@ -1492,6 +1492,35 @@ at the 44 KRU nodes now asks for much more baseflow: median 12 → 31 mm in the 
 E8j (E7t with `GAUGE_SCREEN=2` and this prior) and E8k (the same with `LEAK_MID=1`), to be judged on wells, GRACE and
 drainage.
 
+*Refits without the false zeros (E8j, E8k; 25 December, 23:30).* E8j is E7t with `GAUGE_SCREEN=2` and the rebuilt
+stage-1 prior; E8k adds leakage from mid-season levels (`LEAK_MID=1`, E8a's scheme).
+
+| | E7t | E8a | E8j | E8k |
+|---|---|---|---|---|
+| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.91 / 3.54 / 5.91 | 3.98 / 3.51 / 6.33 | 3.92 / 3.54 / 5.95 |
+| Wells, later years (m) | 3.18 | 3.08 | 3.10 | 3.06 |
+| GRACE, mm/yr (obs 33.8) | 36.5 | 36.1 | 31.4 | 31.6 |
+| November deeper than May, MWS | 381 | 290 | 444 | 286 |
+| Hard-rock drainage K / R / Z (year), mm | 10 / 20 / 8 (38) | 14 / 25 / 12 (51) | 15 / 26 / 14 (55) | 18 / 28 / 16 (61) |
+| RMS against the rebuilt prior (log) | 1.49 | 1.38 | 1.12 | 1.09 |
+
+Paired bootstrap against E7t (90% range): E8k later years −0.11 m (−0.20 to −0.01), deep wells with districts left out
+−0.28 m (−0.52 to 0.00), shallow +0.02 (−0.02 to +0.07). With the false zeros gone, more drainage no longer costs
+anything on the wells: the rebuilt prior improves the later-years test for open wells in both runs, and `LEAK_MID`
+brings the deep-well gain and fewer reversals. E8k passes the adoption rule (wells no worse in both tests beyond
+noise, GRACE within 10%, prior fit no worse) except that the recharge lost at the surface is not yet booked, so the
+default candidate is E8l = E8k with `SPILL_QUICK=1`. Open in E8k: $s_{d2}$ sits at its bound (0.079) in every
+hard-rock region, and KRU has no independent baseflow check beyond the prior. Running: E8l; E8m (E8l with the prior's
+own spread, `STAGE1_SIGMA=1.0`); E9d (E8l with 8 substeps a season).
+
+*Gauge data that could replace the lost target (looked at 25 December).* Maharashtra's Hydrology Project gauges are
+not downloadable (sold on request by the Data Analysis Circle, Nashik; its Water Year Books give monsoon monthly
+volumes only). CAMELS-IND (Mangukiya et al. 2025; Zenodo 14999580, CC BY 4.0; fetched with `75c_fetch_camels_ind.py`)
+holds daily CWC flow 1980–2020 for 242 peninsular catchments: more hard-rock gauges for stage 1 after the same
+closed-station screen, and the earlier record of the KRU stations. Also approved for fetching: India-WRIS reservoir
+levels and HydroBASINS upstream areas (to pair GRRR outlets). GRRR is to be tested against the 141 clean gauge-seasons
+before any use as a prior (plan A13).
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
