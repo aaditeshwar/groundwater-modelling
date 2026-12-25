@@ -254,6 +254,7 @@ DEEP_RULE = os.environ.get("DEEP_RULE", "default")
 # bound on drainage. Median falls: granite-gneiss 0.185 m/month (287 steps), basalt 0.48 (28), sedimentary 0.16 (36),
 # alluvium 0.17 (12, few); schist-quartzite takes granite's. Cap in mm/day = fall x Sy1 x 1000 / 30.
 DIS_CAP = os.environ.get("DIS_CAP", "0") == "1"
+DIS_D0 = os.environ.get("DIS_D0", "0") == "1"  # drainage never takes the table below d0 within a season
 # CLOSED=1 (environment; water-balance plan step 6, 2026-12-20): the shallow store gets the terms the closure audit
 # (63) found missing or unaccounted, each from data or with a physical bound:
 #   seepage from water bodies and canals = s x water-spread share of the MWS in that season (LULC water classes:
@@ -991,6 +992,13 @@ def simulate(D, p, keep=False):
                         c_ = np.minimum(c_ * np.minimum(gap / CHANNEL_RAMP, 1.0), gap * p["sy1"] * 1000)
                 return c_
             chan = chan_of(D.qin[:, yi, s])
+            if DIS_D0:
+                # DIS_D0=1 (2026-12-25): drainage in a season can take the table down to d0 but not below it. With one
+                # step a season, drainage from a table near the surface at the start (75 mm in a rabi from 52 mm
+                # stored above d0) overshot to well below d0, so a year that filled the aquifer ended its summer
+                # deeper than a drought year that did not (U3.1 map: 360 MWS shallower after the drought, E7t)
+                rest = R + D.ro[:, s] + chan + RET[s] * W - W1 - L + lat + seep - tg - D.ind1[:, s] - D.pa1[:, yi, s]
+                Dis = np.minimum(Dis, np.maximum(p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0.0) + rest, 0.0))
             dqin = np.zeros(n)
             rb = getattr(D, "route_base", None)
             if rb is not None:

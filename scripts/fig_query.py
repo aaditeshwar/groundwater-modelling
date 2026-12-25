@@ -84,7 +84,7 @@ elif UC == "U3":
     for k, case in enumerate(w.columns):
         dr = case.startswith("drought")
         ax.plot(w.index + 1, w[case], "-o", ms=3, lw=1.5 if dr else 1.0,
-                color=DP if dr else GREY, alpha=1.0 if dr else 0.6 + 0.1 * k, label=case)
+                color=DP if dr else GREY, alpha=1.0 if dr else min(1.0, 0.6 + 0.1 * k), label=case)
     ax.set_xlabel("year of the replay")
     depth_axis(ax)
     title = f"{'Borewell' if meta['hard_rock'] else 'Open-well'} level in May through droughts in a row"
