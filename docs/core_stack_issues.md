@@ -124,6 +124,15 @@ network and fill sinks. The breaks look like flats or sinks where the DEM does n
   lie in no MWS polygon (slivers and gaps between MWS, often along large rivers), and large rivers often form the
   boundary between two MWS, so a river line crosses back and forth. MWS connectivity cannot be read off the lines
   alone (178 loops in the Krishna; `scripts/85`). **Ask:** check the MWS tiling for gaps along major rivers.
+- **What CoRE could adopt** (useful-water-datasets `derived/drainage_lines`, 25 December 2026): the lines repaired to
+  agree with the MWS graph built from CoRE's own catchment raster: lines split at each MWS outlet and assigned to the
+  MWS whose outlet they reach first (settles the gaps and boundary zig-zags), connectors where lines end in a pit, a
+  raster walk where lines and graph disagree (rivers above order 6 kept as drawn), Strahler and Shreve recomputed so
+  order grows through bridged pits. Krishna: 16,422 of 19,816 outlets now reach the graph's next MWS; Ganga test box:
+  the main stem carries through the pits within 1% of the graph's drainage. Per MWS it adds line length, drainage
+  density, highest and outlet order, main-stem length (`dline`). **Ask:** publish these lines and stats beside (or
+  in place of) `drainage_lines_pan_india`; and, for the stream-order and distance rasters, recompute flow
+  directions from a DEM with the lines burned in and pits breached, since the catchment raster alone leaves flats.
 
 ## 8. **[CoRE]** Smaller items found in the basin work
 
