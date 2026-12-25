@@ -179,6 +179,10 @@ DEEPEN = os.environ.get("DEEPEN", "0") == "1"
 # LAT_CAP=1 (2026-12-25): lateral flow between a pair of MWS in a season at most half the volume that would level
 #   their water tables (no overshoot when T is high; see the cap in simulate)
 LAT_CAP = os.environ.get("LAT_CAP", "0") == "1"
+# CHANNEL_RAMP=<m> (2026-12-25): channel seepage rises linearly over the first <m> metres below d0 and is capped at the
+#   water that refills the table to d0, instead of switching on fully at d0 (a 1 cm crossing gave 18 mm, about 0.9 m
+#   of rise, in a U4 query)
+CHANNEL_RAMP = float(os.environ.get("CHANNEL_RAMP", "0") or 0)
 SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
@@ -955,6 +959,11 @@ def simulate(D, p, keep=False):
                     # losing streams only: no seepage where the water table is above the drainage threshold, and at
                     # most CHANNEL_CAP mm/day over the MWS (wetted channel area limits it, whatever the upstream flow)
                     c_ = np.where(d1 > p["d0"], np.minimum(c_, CHANNEL_CAP * DAYS[s]), 0.0)
+                    if CHANNEL_RAMP > 0:
+                        # no on/off at d0: seepage grows over the first CHANNEL_RAMP m below it, and is never more
+                        # than the water that would lift the table back to d0
+                        gap = np.maximum(d1 - p["d0"], 0.0)
+                        c_ = np.minimum(c_ * np.minimum(gap / CHANNEL_RAMP, 1.0), gap * p["sy1"] * 1000)
                 return c_
             chan = chan_of(D.qin[:, yi, s])
             dqin = np.zeros(n)
