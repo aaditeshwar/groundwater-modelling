@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Per-MWS maps for the use-cases, from a saved KRU run (plan A3).
 
-Usage: python scripts/97_maps.py <run folder> layer=drought|room (one per call: room switches SHALLOW_BOTTOM on) [out=<tag>] [SWITCH=value ...]
+Usage: python scripts/97_maps.py <run folder> layer=drought|room|headroom (one per call: room switches SHALLOW_BOTTOM on) [out=<tag>] [SWITCH=value ...]
 
 Layers
   drought  U3.1 drought sensitivity. Two replays for every MWS at once: the years 2017-20, then the basin's driest
@@ -16,6 +16,15 @@ Layers
            its median over the years and the share of years it is full (< 10 mm). WHY: recharge works add water only
            where the aquifer has room after the monsoon; where it fills in most years, works add little and the
            answer is on the demand side (crops, pumping). Hard rock only; alluvium has no bottom in the model.
+
+  headroom U5.1 borewell headroom, method A. New borewells pumping BORE m3/day (25) for 60 rabi and 60 summer days
+           (as 96 U5) are added at many MWS at once, in batches whose members neither touch nor share a neighbour
+           or a drainage link (greedy colouring of the adjacency and drainage graph, distance 2), so one MWS's new
+           bores do not reach another's deep store in the same replay. Each batch is replayed for 5, 10, 20, ..., 640
+           bores over two cycles of 2017-24 (no downstream routing: the stream change of a member reaches none of the
+           others); the headroom is the most bores with an extra decline of the May level of at most 0.1 m/yr over
+           the last cycle. WHY: "how many more borewells can this MWS take" is asked of every MWS, and a full replay
+           per MWS and bore count would take days; the batches give the same answer where effects stay local.
 
 Outputs (in the run folder): data/processed/map_<layer>[_<tag>].csv (one row per MWS, values and class) and
 figures/map_<layer>[_<tag>].png (MWS centroids coloured by class).
@@ -196,12 +205,88 @@ def layer_room(D, p, xy):
              FIG / f"map_room{TAG}.png", [("class", "Hard-rock MWS (alluvium grey)")])
 
 
+def colour_batches(D):
+    """greedy distance-2 colouring of the graph of lateral neighbours and drainage links: MWS of one colour are
+    neither neighbours nor share a neighbour"""
+    nb = [set() for _ in range(D.n)]
+    for a, b in zip(D.ia, D.ib):
+        nb[a].add(b)
+        nb[b].add(a)
+    for a, b in getattr(D, "down_of", {}).items():
+        nb[a].add(b)
+        nb[b].add(a)
+    col = np.full(D.n, -1)
+    for i in np.argsort([-len(x) for x in nb]):
+        near = set(nb[i])
+        for j in nb[i]:
+            near |= nb[j]
+        used = {col[j] for j in near if col[j] >= 0}
+        c = 0
+        while c in used:
+            c += 1
+        col[i] = c
+    return col
+
+
+def layer_headroom(D, p, xy):
+    m3d, dR, dZ = float(ARGS.get("m3_day", 25)), float(ARGS.get("days_R", 60)), float(ARGS.get("days_Z", 60))
+    tries = [int(x) for x in ARGS.get("tries", "5,10,20,40,80,160,320,640").split(",")]
+    lim = float(ARGS.get("limit", 0.1))
+    cyc = list(range(len(YEARS0))) * int(ARGS.get("cycles", 2))
+    last = list(range(len(cyc) - len(YEARS0), len(cyc)))
+    col = colour_batches(D)
+    nc = int(col.max()) + 1
+    log(f"{nc} batches (median {int(np.median(np.bincount(col)))} MWS each); {len(tries)} bore counts; "
+        f"{nc * len(tries) + 1} replays of {len(cyc)} years")
+    hr = np.array([c == "hard_rock" for c in D.cls])
+    dcol = np.where(hr, "dtw2", "dtw1")
+    base = s95.simulate_seq(D, p, cyc)
+
+    def slopes(t):
+        z = t[(t.season == "Z") & t.step.isin(last)]
+        v = np.where(hr[None, :], z.pivot(index="step", columns="uid", values="dtw2").reindex(columns=D.uids).values,
+                     z.pivot(index="step", columns="uid", values="dtw1").reindex(columns=D.uids).values)
+        x = np.array(last, float) - np.mean(last)
+        return (x[:, None] * (v - v.mean(axis=0))).sum(axis=0) / (x ** 2).sum()
+
+    s0 = slopes(base)
+    res = np.full((D.n, len(tries)), np.nan)
+    for c in range(nc):
+        mem = col == c
+        for k, nbr in enumerate(tries):
+            mm = nbr * m3d / (D.area * 1e4) * 1000  # mm over each MWS per day of pumping
+            e = np.zeros((D.n, 3))
+            e[mem, 1], e[mem, 2] = (mm * dR)[mem], (mm * dZ)[mem]
+            e1, e2 = np.where(hr[:, None], 0.0, e), np.where(hr[:, None], e, 0.0)
+            t = s95.simulate_seq(D, p, cyc, e1, e2)
+            res[mem, k] = (slopes(t) - s0)[mem]
+            if np.all(res[mem, k] > lim):
+                break  # every member is past the limit: more bores only fall faster
+        log(f"batch {c + 1}/{nc} ({mem.sum()} MWS) done")
+    ok = res <= lim
+    head = np.array([max([tries[k] for k in range(len(tries)) if ok[i, k]], default=0) for i in range(D.n)])
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, area_ha=D.area, batch=col,
+                            headroom_bores=head, headroom_bores_per_100ha=head / D.area * 100,
+                            **{f"extra_decline_{n}": res[:, k] for k, n in enumerate(tries)}))
+    labels = ["0", "5-10", "20-40", "80-160", "320 or more"]
+    out["class"] = pd.cut(out.headroom_bores, [-1, 0, 10, 40, 160, np.inf], labels=labels).astype(str)
+    f = P_OUT / f"map_headroom{TAG}.csv"
+    out.to_csv(f, index=False)
+    log(f"{f}: headroom median {np.median(head):.0f} bores ({np.median(out.headroom_bores_per_100ha):.1f} per 100 ha); "
+        + ", ".join(f"{k} {v}" for k, v in out["class"].value_counts().reindex(labels).fillna(0).astype(int).items()))
+    if xy is not None:
+        draw(xy, out.set_index("uid"), labels, ["#7f2704", "#e6550d", "#fdae6b", "#6baed6", "#08519c"],
+             f"U5.1 borewell headroom: new bores of {m3d:.0f} m3/day for {dR:.0f} rabi and {dZ:.0f} summer days with "
+             f"no lasting extra decline (<= {lim} m/yr)", FIG / f"map_headroom{TAG}.png",
+             [("class", "New borewells an MWS can take")])
+
+
 def main():
     D, p = s95.setup()
     log(f"run {RUN.name}: {D.n} MWS, years {YEARS0[0]}-{YEARS0[-1]}")
     P_OUT.mkdir(parents=True, exist_ok=True)
     xy = centroids(D)
-    {"drought": layer_drought, "room": layer_room}[LAYER](D, p, xy)
+    {"drought": layer_drought, "room": layer_room, "headroom": layer_headroom}[LAYER](D, p, xy)
     log("done")
 
 
