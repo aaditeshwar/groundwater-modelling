@@ -1235,6 +1235,20 @@ weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, 
 quick spill does not yet reach the stream network downstream, and why the wells ask for more recharge than CGWB's
 (the three basalt regions sit at the cap; the fixed hard-rock specific yield is the first suspect).
 
+*Input bug found by the U3.1 map (25 Dec).* The table that times recharge within the year (soil-bucket spill by
+season, `et_by_cover_mws_rs2.5`, from `62_et_by_cover.py`) had two faults. (1) The bucket stepped only through months
+with ET rows, and the ET table lacks whole months for many MWS (July 2024 at 1,930 of KRU's 4,515, August 2024 at
+1,170, July 2020 at 1,935, July–August 2025 at about 1,180), so the rain of those months never entered the bucket:
+2024's kharif spill was too low at those MWS, and 925 MWS showed more kharif spill in the 2023 drought than in 2024
+although their kharif rain was below 0.8 of 2024's (13 of 2,574 with a complete 2024 kharif). (2) The blue-water
+table has a row per tehsil where an MWS spans tehsils, and the merge repeated the months of 1,687 MWS (37%), whose
+rain and ET went through the bucket two to four times. Fixed: every month of the record for every MWS, a missing
+month taking that MWS's mean ET and cover shares for the same calendar month; one blue-water row per MWS and season;
+a stop if months repeat. The table was also built with a model folder that holds no KRU MWS, so the rain recharge
+subtracted from the bucket input and the trees' groundwater use were zero. E7r (E7k on the fixed table, `ET_TAG=_v2`)
+tests the two fixes alone; a v3 table built from E7k2's own recharge follows. Every closed-balance score above rests
+on the faulty table and is re-scored by E7r.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
@@ -1355,7 +1369,22 @@ take to recover, which is what a drought plan needs. The size of the effect is t
 swing, and the example MWS receives large channel inflow from upstream (up to 300 mm in a season), which damps it; the replay should be run for every MWS and
 reported as a ranking, not a depth.
 
+*U3.1 map (`97_maps.py layer=drought`).* Two replays of the whole basin from one run: 2017–20, then two drought
+kharifs (2023, the basin's driest at 0.57 of normal) or two normal ones (2024, 0.96); the score is the extra depth in
+May after the second year, shallow and deep store, in classes. Only the kharif differs: rabi and summer inputs, and
+pumping in every season, are the normal year's, so the map shows what the rain does. The first version, which
+replayed whole years, put 27% of MWS shallower after the drought: more March–May recharge in 2023 than in 2024, and
+CoRE's lower 2023 kharif pumping cutting the leakage to the deep store. With the kharif alone 16% stayed shallower,
+which led to the input bug above; the map is redrawn on E7r.
+
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
+
+*Storage room map (`97_maps.py layer=room`, E7k2 with `SHALLOW_BOTTOM=1`).* At the end of the monsoon 81% of KRU's
+4,406 hard-rock MWS are full (room < 10 mm) in at least half the years; 423 have little room (< 50 mm), 337 some
+(50–150 mm) and 66 room of 150 mm or more. "Full" means filled up to $d_0$ (2.6–6.4 m below ground by region), not to
+the surface. The model is wetter than the wells in November (median depth 2.1 m against 3.5 m at 473 wells), so the
+map probably understates the room; 262 MWS have a bucket under 100 mm (basalt 750–1,000 mm: median 161 mm), which
+alone makes them fill. To be redrawn on E7r.
 
 ### 13.5 U4: a new industry
 
