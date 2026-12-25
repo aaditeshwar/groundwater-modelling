@@ -455,6 +455,18 @@ def load():
         sh = np.nan_to_num(spill / np.where(ms > 0, ms, np.nan)[:, None, None])
         has = ms > 0
         D.rshape[has] = sh[has]
+    if os.environ.get("Z_RECH", "keep") != "keep":
+        # Z_RECH=next|none (2026-12-25): the soil bucket's March-May spill gave dry-season rises of the water table in
+        # 10% of MWS-years (2017, 2021: up to 5 m) that the wells do not show (rises > 1 m in 9% of their Nov-May pairs,
+        # the model's 24-34%). Dry soil and high ET in the hot season take most pre-monsoon rain, and CGWB's May
+        # readings are made before the late-May storms. next: move that recharge to the following monsoon (same yearly
+        # total); none: drop it.
+        zr = D.rshape[:, :, 2].copy()
+        D.rshape[:, :, 2] = 0.0
+        if os.environ["Z_RECH"] == "next":
+            D.rshape[:, 1:, 0] += zr[:, :-1]
+        print(f"Z_RECH={os.environ['Z_RECH']}: March-May recharge share moved/dropped (median {np.median(zr):.2f})",
+              flush=True)
         ind = industrial_mm(uids)
         hr0 = D.cls == "hard_rock"
         for k in range(ns):
