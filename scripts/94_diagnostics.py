@@ -172,6 +172,21 @@ def grid():
     print(f"written {out}")
 
 
+def sfscore():
+    """baseflow score of a saved run against the gauge targets built with the switches given (e.g. GAUGE_SCREEN=2)"""
+    run, s95, D, p = load_run()
+    b49, j53 = s95.b49, s95.j53
+    b49.simulate(D, p)
+    if not len(getattr(D, "sf_obs", [])):
+        print(f"{run.name}: no gauge-seasons pass with these switches")
+        return
+    x = gauge_table(D, j53)
+    lo, lm = np.log(x.obs_mm + 1), np.log(x.model_mm.clip(lower=0) + 1)
+    print(f"{run.name}: {len(x)} gauge-seasons at {x.gauge.nunique()} gauges; log(mm+1) " +
+          str({k: round(float(v), 2) for k, v in b49.metrics(lo, lm).items() if np.isscalar(v)}))
+    print(x.groupby(["gauge", "season"])[["obs_mm", "model_mm"]].agg(["mean", "count"]).round(2).to_string())
+
+
 def d0grid():
     run, s95, D, p0 = load_run()
     b49, j53 = s95.b49, s95.j53
@@ -249,4 +264,4 @@ def close():
 
 
 if __name__ == "__main__":
-    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close}[MODE]()
+    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close, "sfscore": sfscore}[MODE]()

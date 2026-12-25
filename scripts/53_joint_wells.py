@@ -320,7 +320,24 @@ SF_EPS = 1.0
 # low flows booked as 0, not of a river drying. A gauge is dropped as regulated when more than 10% of its measured
 # Jul-Sep days are 0 and the 5th percentile of its non-zero Jul-Sep flows is above a tenth of their median (no low
 # flows between 0 and the releases). At the gauges kept, runs of 3 or more zero days in Jul-Sep count as missing.
-GAUGE_SCREEN = _os.environ.get("GAUGE_SCREEN", "0") == "1"
+# GAUGE_SCREEN=2 (2026-12-25, plan A11): as 1, and zeros of a closed station count as missing in every month. CWC
+# "seasonal" stations (003 Samdoli, 007 Sadalga, also 040 Targaon) stop observing after the monsoon and the record
+# holds 0 from then to the next June: the flow goes from tens of m3/s to exactly 0 overnight, often on a month end,
+# with no low flows between. A run of 3 or more zero days whose last flow before it was at or above the gauge's 10th
+# percentile of positive flows (no recession into the zero) is set to missing; a river that dries passes through
+# low flows first and is kept as 0.
+GAUGE_SCREEN_LVL = int(_os.environ.get("GAUGE_SCREEN", "0") or 0)
+GAUGE_SCREEN = GAUGE_SCREEN_LVL >= 1
+
+
+def closed_zero(b):
+    """mask (aligned to b, sorted by gauge and date) of zero days in runs that start without a recession"""
+    z = b.q_m3s == 0
+    run_id = ((z != z.shift()) | (b.gauge != b.gauge.shift())).cumsum()
+    run_len = z.groupby(run_id).transform("sum")
+    last_pos = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).ffill()
+    q10 = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).transform(lambda v: v.quantile(0.10))
+    return z & (run_len >= 3) & (last_pos >= q10)
 
 
 def screen_gauges(b):
@@ -337,6 +354,11 @@ def screen_gauges(b):
     run_id = (z != z.shift()).cumsum()
     run_len = z.groupby([b.gauge, run_id]).transform("sum")
     b.loc[z & (run_len >= 3), "bf_lh"] = np.nan
+    if GAUGE_SCREEN_LVL >= 2:
+        cz = closed_zero(b)
+        b.loc[cz, "bf_lh"] = np.nan
+        print(f"gauge screen 2: {int(cz.sum())} closed-station zero days set to missing "
+              f"({cz.sum() / max((b.q_m3s == 0).sum(), 1):.0%} of all zero days)", flush=True)
     return reg, b
 
 

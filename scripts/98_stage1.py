@@ -54,6 +54,9 @@ def season(d):
     return s, wy
 
 
+CLOSED = "--closed" in sys.argv
+
+
 def screen(b):
     reg = set()
     mon = b.date.dt.month.between(7, 9) & b.q_m3s.notna()
@@ -66,6 +69,15 @@ def screen(b):
     rid = (z != z.shift()).cumsum()
     rl = z.groupby([b.gauge, rid]).transform("sum")
     b.loc[z & (rl >= 3), "bf_lh"] = np.nan
+    if CLOSED:  # 2026-12-25 (plan A11): zeros of a closed (seasonal) station are missing, not dry; rule as 53 GAUGE_SCREEN=2
+        z = b.q_m3s == 0
+        rid = ((z != z.shift()) | (b.gauge != b.gauge.shift())).cumsum()
+        rl = z.groupby(rid).transform("sum")
+        last = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).ffill()
+        q10 = b.q_m3s.where(b.q_m3s > 0).groupby(b.gauge).transform(lambda v: v.quantile(0.10))
+        cz = z & (rl >= 3) & (last >= q10)
+        b.loc[cz, "bf_lh"] = np.nan
+        print(f"closed-station zeros set to missing: {int(cz.sum())} days, {cz.sum() / max(z.sum(), 1):.0%} of zero days")
     return reg, b
 
 
@@ -132,6 +144,7 @@ def main():
     ap.add_argument("--node-km2", type=float, default=500.0)
     ap.add_argument("--max-dams", type=float, default=0.8,
                     help="gauges with more of their catchment above dams are left out (the dam share is a feature)")
+    ap.add_argument("--closed", action="store_true", help="zeros of a closed station count as missing (53 GAUGE_SCREEN=2)")
     ap.add_argument("--exclude", default="", help="gauges left out of training (e.g. the stage-2 gauges, so their "
                     "data are not used twice)")
     ap.add_argument("--store", default="", help="useful-water-datasets store root (for dline drainage density)")
