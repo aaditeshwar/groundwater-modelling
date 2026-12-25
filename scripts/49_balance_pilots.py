@@ -72,16 +72,16 @@ NOWCAST = int(os.environ.get("NOWCAST", "0") or 0)
 NFIT = len(YEARS)
 if NOWCAST > YEARS[-1]:
     YEARS = list(range(2017, NOWCAST + 1))
-NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2", "logT2", "sym"]
+NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2", "logT2", "sym", "r2"]
 # bounds and priors per class (hard-rock-only parameters unused on alluvium)
 BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5, 20.0), logT=(np.log(10), np.log(5000)),
                            sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
-                           sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0)),
+                           sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0), r2=(0.0, 0.9)),
           "hard_rock": dict(a=(0.2, 5.0), sy1=(0.005, 0.08), k=(0.0, 0.8), d0=(0.5, 25.0), logT=(np.log(0.5), np.log(500)),
                             sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
-                            sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0))}
-PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=1.0),
-         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=0.5)}
+                            sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0), r2=(0.0, 0.9))}
+PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=1.0, r2=0.0),
+         "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=0.5, r2=0.0)}
 USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
 # A_MAX (2026-12-25, plan A5): upper bound of the rain-recharge factor a (default 5). With a freed (ANCHOR=none) the
 # wells pushed a to 3-4.5 in basalt and the model stored the extra water, against GRACE (E7b-E7f).
@@ -204,6 +204,15 @@ if DEEP_LAT:
     USED["hard_rock"].append("logT2")
 if os.environ.get("SY_LAYERS", "0") == "1":
     USED["hard_rock"].append("sym")
+# DEEP_RECH=1 (2026-12-25, approved): a share r2 of the rain recharge in hard rock goes straight to the deep
+#   (fractured) store, through fractures and borewell shafts, instead of reaching it only by leakage from the weathered
+#   zone (fitted per class and region, 0-0.9, prior 0.25). Why: the deep store gained little or lost water in the
+#   monsoon and filled in the rabi (kharif borewell pumping against small leakage), while deep wells rise in the
+#   monsoon; this made November borewell levels deeper than May at 381 MWS (E7t) and defeated DUAL_ADD (E7x)
+DEEP_RECH = os.environ.get("DEEP_RECH", "0") == "1"
+if DEEP_RECH:
+    USED["hard_rock"].append("r2")
+    PRIOR["hard_rock"]["r2"] = 0.25
 # REGIONS=finer (2026-12-22, methodology §13): read regions from mws_regions_pilots_finer.csv (regions split by
 #   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
 REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else "mws_regions_pilots.csv"
@@ -985,6 +994,8 @@ def simulate(D, p, keep=False):
                 if DUAL_S2:
                     d2y, cum2 = np.where(np.isfinite(r2), d2, d2y), np.where(np.isfinite(r2), 0.0, cum2)
             R = p["a"] * D.rr * D.rshape[:, yi, s]
+            R2 = np.where(hr, p["r2"] * R, 0.0) if DEEP_RECH else np.zeros(n)  # straight to the fractured zone
+            R = R - R2
             W, W1, W2 = D.W[:, yi, s], D.W1[:, yi, s], D.W2[:, yi, s]
             if PUMP_YEAR and s > 0:
                 fy = np.clip(np.exp(-p["e"] * (D.kratio[:, yi] - 1.0)), 0.5, 2.0)
@@ -1081,7 +1092,7 @@ def simulate(D, p, keep=False):
                     chan = chan_of(D.qin[:, yi, s] + dqin)
             dS1 = R + D.ro[:, s] + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                 D.ind1[:, s] - D.pa1[:, yi, s]
-            dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s] + lat2
+            dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s] + lat2 + R2
             a1 = -dS1 / (p["sy1"] * 1000)
             room1 = bucket1 = None
             if SHALLOW_BOTTOM or SY_LAYERS:
@@ -1147,7 +1158,7 @@ def simulate(D, p, keep=False):
             if getattr(D, "dis_store", None) is not None:  # drainage kept for the streamflow targets (53, STREAMFLOW)
                 D.dis_store[:, yi, s] = Dis
             if keep:
-                terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "other_recharge": D.ro[:, s],
+                terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "recharge2": R2, "other_recharge": D.ro[:, s],
                                            "channel": chan, "return": RET[s] * W,
                                            "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
                                            "lateral2": lat2, "shortfall1": sf1, "shortfall2": sf2, "spill": spq,
