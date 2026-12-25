@@ -611,7 +611,7 @@ def intervals(D, z, ob, A, n_draw=40, seed=1):
     draws = rng.multivariate_normal(z, cov, size=n_draw, check_valid="ignore")
     # plan A2/A3 (2026-12-24): keep the fitted vector and the draws, so queries can rerun each parameter set
     np.save(P / "closed_param_draws.npy", np.vstack([z[None, :], draws]))  # row 0 = the fit
-    cols = ["recharge", "seepage", "discharge", "lateral", "leakage", "W1", "W2", "dS1", "dS2"]
+    cols = ["recharge", "seepage", "discharge", "lateral", "leakage", "W1", "W2", "dS1", "dS2", "dtw1", "dtw2"]
     if b49.WELL_LIMIT:
         cols += ["shortfall1", "shortfall2"]
     if b49.DEEP_LAT:

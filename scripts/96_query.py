@@ -158,10 +158,28 @@ def main():
         return d, b, s, src
 
     if UC in ("U1", "U2"):
-        b = s95.simulate_seq(D, p, once)
-        x = b[b.uid == u].copy()
+        # past years are read from the saved run (plan A3): its final fit per MWS and season, and the 10th-90th
+        # percentile ranges from its 40 parameter draws (53 intervals); replay=1 re-simulates instead
+        f_fit = RUN / "data" / "processed" / "jointw_pilots_mws.csv.gz"
+        f_int = RUN / "data" / "processed" / "closed_balance_intervals.csv.gz"
+        if f_fit.exists() and ARGS.get("replay", "0") != "1":
+            x = pd.read_csv(f_fit, dtype={"uid": str})
+            x = x[x.uid == u].copy()
+            x["water_year"] = x.year
+            if f_int.exists():
+                iv = pd.read_csv(f_int, dtype={"uid": str})
+                iv = iv[iv.uid == u]
+                x = x.merge(iv.drop(columns=[c for c in iv.columns if c.endswith("_p50")]), on=["uid", "year", "season"],
+                            how="left")
+            print(f"read from the saved run ({f_fit.parent.parent.name}): final fit"
+                  + (" with 10th-90th percentile ranges from its 40 parameter sets" if f_int.exists() else ""))
+        else:
+            b = s95.simulate_seq(D, p, once)
+            x = b[b.uid == u].copy()
         if UC == "U1":
-            t = x[x.season.isin(["K", "Z"])][["water_year", "season", "dtw1", "dtw2"]]
+            cols = ["water_year", "season", "dtw1", "dtw2"] + [c for c in ("dtw1_p10", "dtw1_p90", "dtw2_p10", "dtw2_p90")
+                                                                if c in x]
+            t = x[x.season.isin(["K", "Z"])][cols]
             t["month"] = t.season.map({"K": "November", "Z": "May"})
             t = t.drop(columns="season")
             print("depth to water (m below ground): open wells = shallow store, borewells = deep store")
@@ -169,9 +187,13 @@ def main():
         else:
             k = x[x.season == "K"].copy()
             k["gain_m3"] = (k.dS1 + k.dS2) / 1000 * area_m2
+            if "dS1_p10" in k and "dS2_p10" in k:
+                k["gain_m3_p10"] = (k.dS1_p10 + k.dS2_p10) / 1000 * area_m2
+                k["gain_m3_p90"] = (k.dS1_p90 + k.dS2_p90) / 1000 * area_m2
             k["wheat_ha"] = k.gain_m3.clip(lower=0) / (CROP_MM["wheat"] / 1000 * 1e4)
             k["gram_ha"] = k.gain_m3.clip(lower=0) / (CROP_MM["gram"] / 1000 * 1e4)
-            t = k[["water_year", "gain_m3", "wheat_ha", "gram_ha"]]
+            t = k[["water_year", "gain_m3"] + [c for c in ("gain_m3_p10", "gain_m3_p90") if c in k]
+                  + ["wheat_ha", "gram_ha"]]
             print("water added to the ground by each monsoon, and the rabi area it could irrigate")
             print(t.round(0).to_string(index=False))
     elif UC == "U3":
