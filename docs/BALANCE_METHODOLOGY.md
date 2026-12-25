@@ -1465,6 +1465,33 @@ vary.
 baseflow weight should not be raised further on this target. Next (plan A11 rest, A12): the $d_0$ grid, the storage
 closure, the seasonal split of pumping, regulation above the three gauges, then one structural refit.
 
+*The dry-season baseflow target in KRU was false (plan A11, 25 December, late).* Following (c) above, the daily
+records of the three scored gauges were opened. 003 (Samdoli, Warna) and 007 (Sadalga, Dudhganga) are CWC "seasonal"
+stations, and 040 (Targaon, Krishna) behaves the same: the flow goes from tens of m³/s to exactly 0 overnight, often
+on 31 October or 30 November, and stays 0 to the next June; under 1% of positive days are below 2 m³/s. In March–May
+the record is 77–100% zeros in every year, and in November–February 58–100%. These are zeros of a station that has
+stopped observing, not of a dry river, and they were averaged into the rabi and summer "baseflow" (3.91 and 0.02 mm).
+With them set to missing (`GAUGE_SCREEN=2`: a run of 3 or more zero days that is not preceded by a recession, i.e.
+whose last flow was at or above 5% of the gauge's median flow, or that opens the record), 4 of the 37 gauge-seasons
+remain, too few to score. *Consequences:* (i) every baseflow score of the KRU runs so far, and the rule that kept
+E8a out, rested on this target and is withdrawn; (ii) E8d–E8h cut drainage partly to match the false zeros; (iii)
+KRU has no dry-season streamflow target of its own for now, only the stage-1 prior; (iv) other fixes that were judged
+on this baseflow (SPILL, Z_RECH among them) are to be looked at again (plan A7c).
+
+*Other diagnostics of the same evening.* Storage closure: in hard rock the shallow store's yearly terms sum to +54 mm
+but its depth changes by 1 mm; 52 mm a year (101 mm above the three gauges) is recharge arriving at a store already
+at the surface, clipped and lost from the balance (33% of hard-rock MWS are at the surface at the end of the kharif,
+49% above the gauges). `SPILL_QUICK=1` books it as quick runoff and hardly changes the scores (E7l against E7k); it
+should be on in the next default so the balance closes. The deep store closes. Shifting $d_0$ by −3 to +4 m does not
+change the picture of the grid in (d). The kharif share of pumping is 37% (MI Census pump energy, kharif plus a third
+of perennial); perennial energy is 19% overall but concentrated in a minority of MWS.
+
+*Stage-1 prior rebuilt without the closed-station zeros (`98_stage1.py --closed`).* Training gauges 17 → 15 (028 and
+034 drop out), gauge-seasons 189 → 141, leave-one-gauge-out RMSE 1.16 → 1.00 (log), rabi sigma 1.29 → 0.92. The prior
+at the 44 KRU nodes now asks for much more baseflow: median 12 → 31 mm in the rabi, 4 → 15 mm in summer. Running:
+E8j (E7t with `GAUGE_SCREEN=2` and this prior) and E8k (the same with `LEAK_MID=1`), to be judged on wells, GRACE and
+drainage.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
