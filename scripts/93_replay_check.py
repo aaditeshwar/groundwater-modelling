@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN = Path(sys.argv[1])
 ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 TAG = ARGS.pop("tag", "check")
+ZF = ARGS.pop("zfinal", "1")
 sw = json.loads((RUN / "switches.json").read_text()) if (RUN / "switches.json").exists() else {}
 sw.update({k: v for k, v in ARGS.items() if k.isupper()})
 sys.argv = [sys.argv[0], str(RUN), "mws=auto", "cycles=1"] + [f"{k}={v}" for k, v in sw.items()]
@@ -35,6 +36,15 @@ spec.loader.exec_module(s95)
 def main():
     D, p = s95.setup()
     b49 = s95.b49
+    zf_ = RUN / "data" / "processed" / "jointw_zfinal.npy"
+    if zf_.exists() and ZF == "1":
+        # the run's parameters at full precision (95 reads them from CSV files rounded to 3 decimals, which is enough
+        # for queries but moves thresholds such as channel seepage at d0 by a little)
+        zf = np.load(zf_)
+        npz, nl = D.n_phys, len(D.lab)
+        s95.j52.apply_withdrawal(D, zf[npz:npz + nl])
+        p = s95.j53.params(D, zf[:npz], zf[npz + nl:])
+        print(f"parameters from {zf_.name} (full precision)", flush=True)
     dd1, dd2, terms = b49.simulate(D, p, keep=True)
     t = pd.concat(terms, ignore_index=True)
     ob = D.ob[D.ob.source != "jaldoot"] if "source" in D.ob else D.ob
