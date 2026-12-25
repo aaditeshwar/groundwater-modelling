@@ -47,6 +47,14 @@ longer be irrigated (`area_crop=`, default wheat). Test (E5scr, MWS 18_44157, a 
 unmet pumping is about 30 m³ a year after 24 years: the borewells there (50–100 m) stay well below the water table,
 which falls 2.4 m, so the limit hardly acts and the answer is the fall itself.
 
+**Sequences and starting point (U4–U6).** `years=2023,2023,2023,2019,2019` replays those water years in that order
+(`cycles=` repeats the list, default 1 when `years=` is given), for a run of droughts or a guess at the coming years
+from past ones. `start=now` begins from the saved run's state at the end of its last water year (May 2025) instead of
+May 2017, so the answer is about the years ahead. Example (E7k, MWS 18_44157, a textile unit, three years like 2023
+then two like 2019, from May 2025): borewells 0.16 m lower after one year, 0.68 m after five; the open-well column
+jumped by 0.5 m in the first year because channel seepage switched on fully when the table crossed $d_0$ by 1 cm,
+which `CHANNEL_RAMP` (being tested, E7q) smooths.
+
 ## 2. Common parameters
 
 | Parameter | Meaning | Default |
