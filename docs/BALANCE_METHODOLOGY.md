@@ -1476,7 +1476,15 @@ levels updated after each, so leakage, drainage, channel seepage, lateral flow a
 water table; n = 1 is the old scheme exactly (a replay of E7t at full precision matches the saved run to 0.0005 m;
 `93_replay_check.py`). E7t's parameters replayed with 8 substeps, without refitting: wells 3.85 m (3.97 replayed at
 one step), shallow 3.50, deep 5.73; reversal 272 (381); deep store net 13/13/8 mm, leakage 34/31/27 mm by season.
-Refit E9a (E7t + SUBSTEPS=8) running. (Replays and queries through 95 now read the run's full-precision parameters;
+Refit E9a (E7t + SUBSTEPS=8, about 2 h): wells 3.96 m (E7t 3.96), shallow 3.57 (3.52), deep 6.05 (6.23), later years
+3.09 (3.18), reversal 255 (381; 112 by more than 5 m), but baseflow r 0.33 (0.57) as in E8a, storage +40.6 mm/yr
+(r 0.90), sd2 at its bound in every hard-rock region, and the deep store still gains 7 mm in March–May while the deep
+wells fall 2.35 m (model 0.8 m). Not adopted: E7t stays. Both E8a and E9a move leakage into the monsoon and both lose
+baseflow, so the loss follows the leakage timing (less water left in the shallow store to drain after the monsoon),
+not the stepping; the baseflow score rests on 4 gauges and 37 gauge-seasons. E9c adds `SUB_SHAPE=1` (part 2: each
+season's recharge spread by CoRE's fortnightly rain surplus, channel inflow by runoff, pumping by the irrigation
+deficit), running; replayed with E9a's parameters it gives 308 reversals and a deep dry-season gain of 6 mm, so the
+input shapes alone do not settle the dry season either. (Replays and queries through 95 now read the run's full-precision parameters;
 the 3-decimal CSV files had put a few MWS up to 2–3 m off.)
 
 *E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
