@@ -23,7 +23,8 @@ Layers
            bores do not reach another's deep store in the same replay. Each batch is replayed for 5, 10, 20, ..., 640
            bores over two cycles of 2017-24 (no downstream routing: the stream change of a member reaches none of the
            others); the headroom is the most bores with an extra decline of the May level of at most 0.1 m/yr over
-           the last cycle. WHY: "how many more borewells can this MWS take" is asked of every MWS, and a full replay
+           the last cycle, and a May level on average at most 1 m deeper (depth_limit=) over it; counted up to the first
+           count that fails. Each MWS is tested alone (neighbours get no bores), so headrooms do not add up. WHY: "how many more borewells can this MWS take" is asked of every MWS, and a full replay
            per MWS and bore count would take days; the batches give the same answer where effects stay local.
 
 Outputs (in the run folder): data/processed/map_<layer>[_<tag>].csv (one row per MWS, values and class) and
@@ -243,14 +244,17 @@ def layer_headroom(D, p, xy):
     base = s95.simulate_seq(D, p, cyc)
 
     def slopes(t):
+        """trend (m/yr) and mean (m) of the May level over the last cycle, per MWS"""
         z = t[(t.season == "Z") & t.step.isin(last)]
         v = np.where(hr[None, :], z.pivot(index="step", columns="uid", values="dtw2").reindex(columns=D.uids).values,
                      z.pivot(index="step", columns="uid", values="dtw1").reindex(columns=D.uids).values)
         x = np.array(last, float) - np.mean(last)
-        return (x[:, None] * (v - v.mean(axis=0))).sum(axis=0) / (x ** 2).sum()
+        return (x[:, None] * (v - v.mean(axis=0))).sum(axis=0) / (x ** 2).sum(), v.mean(axis=0)
 
-    s0 = slopes(base)
+    s0, m0 = slopes(base)
+    dlim = float(ARGS.get("depth_limit", 1.0))
     res = np.full((D.n, len(tries)), np.nan)
+    dep = np.full((D.n, len(tries)), np.nan)
     for c in range(nc):
         mem = col == c
         for k, nbr in enumerate(tries):
@@ -259,16 +263,23 @@ def layer_headroom(D, p, xy):
             e[mem, 1], e[mem, 2] = (mm * dR)[mem], (mm * dZ)[mem]
             e1, e2 = np.where(hr[:, None], 0.0, e), np.where(hr[:, None], e, 0.0)
             t = s95.simulate_seq(D, p, cyc, e1, e2)
-            res[mem, k] = (slopes(t) - s0)[mem]
-            if np.all(res[mem, k] > lim):
+            sl_, mn_ = slopes(t)
+            res[mem, k], dep[mem, k] = (sl_ - s0)[mem], (mn_ - m0)[mem]
+            if np.all((res[mem, k] > lim) | (dep[mem, k] > dlim)):
                 break  # every member is past the limit: more bores only fall faster
         log(f"batch {c + 1}/{nc} ({mem.sum()} MWS) done")
-    ok = res <= lim
-    head = np.array([max([tries[k] for k in range(len(tries)) if ok[i, k]], default=0) for i in range(D.n)])
+    # headroom: the most bores before the first count that fails either test (a lasting extra decline above lim, or
+    # a May level more than depth_limit deeper on average over the last cycle, which would dry existing wells even
+    # if it then levels off)
+    ok = (res <= lim) & (dep <= dlim)
+    first_bad = np.where((~ok).any(axis=1), (~ok).argmax(axis=1), len(tries))
+    head = np.array([tries[f - 1] if f > 0 else 0 for f in first_bad])
     out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, area_ha=D.area, batch=col,
                             headroom_bores=head, headroom_bores_per_100ha=head / D.area * 100,
-                            **{f"extra_decline_{n}": res[:, k] for k, n in enumerate(tries)}))
-    labels = ["0", "5-10", "20-40", "80-160", "320 or more"]
+                            at_top=first_bad == len(tries),
+                            **{f"extra_decline_{n}": res[:, k] for k, n in enumerate(tries)},
+                            **{f"extra_may_depth_{n}": dep[:, k] for k, n in enumerate(tries)}))
+    labels = ["0", "5-10", "20-40", "80-160", "320 or more"]  # at_top: passed the largest count tried
     out["class"] = pd.cut(out.headroom_bores, [-1, 0, 10, 40, 160, np.inf], labels=labels).astype(str)
     f = P_OUT / f"map_headroom{TAG}.csv"
     out.to_csv(f, index=False)
@@ -277,7 +288,7 @@ def layer_headroom(D, p, xy):
     if xy is not None:
         draw(xy, out.set_index("uid"), labels, ["#7f2704", "#e6550d", "#fdae6b", "#6baed6", "#08519c"],
              f"U5.1 borewell headroom: new bores of {m3d:.0f} m3/day for {dR:.0f} rabi and {dZ:.0f} summer days with "
-             f"no lasting extra decline (<= {lim} m/yr)", FIG / f"map_headroom{TAG}.png",
+             f"no lasting extra decline (<= {lim} m/yr) and May level at most {dlim:g} m deeper", FIG / f"map_headroom{TAG}.png",
              [("class", "New borewells an MWS can take")])
 
 
