@@ -22,7 +22,15 @@ Model: ridge regression on standardised features (alpha by leave-one-gauge-out) 
 (n_g / (n_g + 5)); the left-out gauge gets no effect. sigma = leave-one-gauge-out RMSE per season.
 Outputs: data/interim/stage1_scores.csv (per gauge LOGO error), data/interim/stage1_prior_<sub>.csv (node uid, year,
          season, mean_log, sigma_log, mm_day), printed summary.
+Increments (--increments, plan A8, agreed 25 Dec): a gauge with gauges upstream is trained on what its own
+catchment between them adds: its seasonal baseflow less the baseflow measured at its nearest upstream gauges
+(regulated ones included: what they release is what the river below starts with), as mm/day over the intervening
+area, with the features of that area. Its dam share is that of the intervening area (gauge-table shares by area,
+clipped to 0-1), so a regulated gauge downstream of a dam can still be a clean target if no dam lies between. Seasons
+where the increment is not positive are dropped and counted (losses to canals, reservoir evaporation, or error).
+Headwater gauges stay as before.
 Usage  : python scripts/98_stage1.py [repo_root] [--basin 04] [--sub KRU] [--node-km2 500] [--store PATH]
+         [--increments]
 """
 import argparse
 import glob
@@ -36,6 +44,7 @@ SEAS = ["K", "R", "Z"]
 DAYS = np.array([153.0, 120.0, 92.0])
 YEARS = list(range(2017, 2025))
 EPS = 0.01
+SFX = ""
 
 
 def season(d):
@@ -114,7 +123,11 @@ def main():
     ap.add_argument("--exclude", default="", help="gauges left out of training (e.g. the stage-2 gauges, so their "
                     "data are not used twice)")
     ap.add_argument("--store", default="", help="useful-water-datasets store root (for dline drainage density)")
+    ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
+                    "between them adds (plan A8)")
     a = ap.parse_args()
+    global SFX
+    SFX = "_inc" if a.increments else ""  # outputs beside the ones earlier runs used
     I = Path(a.root) / "data" / "interim"
     tag = f"basin_{a.basin}"
     # inputs: fortnightly hydrology for every MWS of the basin, seasonal mm/day
@@ -147,27 +160,61 @@ def main():
     links = pd.read_csv(I / "mws_connectivity.csv.gz", dtype=str, usecols=["uid", "downstream"]).fillna("")
     up = upsets(links)
     # targets
-    gm = pd.read_csv(I / f"{tag}_gauges_mws.csv", dtype={"uid": str})
-    gm = gm[(gm.flag == "ok") & (gm.share_above_dams <= a.max_dams) & gm.uid.notna()].drop_duplicates("stationCode")
+    g_all = pd.read_csv(I / f"{tag}_gauges_mws.csv", dtype={"uid": str})
+    g_all = g_all[(g_all.flag == "ok") & g_all.uid.notna()].drop_duplicates("stationCode")
     b = pd.read_csv(I / f"{tag}_baseflow_daily.csv.gz", parse_dates=["date"])
     reg, b = screen(b)
-    gm = gm[~gm.stationCode.isin(reg) & ~gm.stationCode.isin([x for x in a.exclude.split(",") if x])]
     b["s"], b["wy"] = season(b.date)
-    rows = []
-    for r in gm.itertuples():
-        A = r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2
-        U = up(r.uid)
-        F = features(U, wb, p, area, r.share_above_dams, dd)
-        bb = b[b.gauge == r.stationCode]
-        for (wy, s), x in bb.groupby(["wy", "s"]):
-            if wy not in YEARS:
+    # seasonal mean baseflow per gauge (m3/s), seasons with >= 90% of days measured
+    sb = {}
+    for (gname, wy, s), x in b.groupby(["gauge", "wy", "s"]):
+        ok = x.bf_lh.notna()
+        if wy in YEARS and ok.sum() >= 0.9 * DAYS[s]:
+            sb[(gname, wy, s)] = x.bf_lh[ok].mean()
+    gA = {r.stationCode: (r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2)
+          for r in g_all.itertuples()}
+    gU = {r.stationCode: up(r.uid) for r in g_all.itertuples()}
+    gD = dict(zip(g_all.stationCode, g_all.share_above_dams))
+
+    def nearest_up(gname):
+        cand = [h for h in gU if h != gname and gU[h] < gU[gname]]
+        return [h for h in cand if not any(gU[h] < gU[k] for k in cand if k != h)]
+    excl = [x for x in a.exclude.split(",") if x]
+    rows, n_neg, n_inc = [], 0, 0
+    for r in g_all.itertuples():
+        gname = r.stationCode
+        if gname in reg or gname in excl:
+            continue
+        ups_g = nearest_up(gname) if a.increments else []
+        if ups_g:
+            U = gU[gname] - set().union(*[gU[h] for h in ups_g])
+            A = gA[gname] - sum(gA[h] for h in ups_g)
+            dams = float(np.clip((gD[gname] * gA[gname] - sum(gD[h] * gA[h] for h in ups_g)) / max(A, 1e-9), 0, 1))
+        else:
+            U, A, dams = gU[gname], gA[gname], gD[gname]
+        if not np.isfinite(A) or (ups_g and A < 50) or dams > a.max_dams or not U:
+            continue
+        F = features(U, wb, p, area, dams, dd)
+        for (gg, wy, s), q in sb.items():
+            if gg != gname or (wy, s) not in F.index:
                 continue
-            ok = x.bf_lh.notna()
-            if ok.sum() < 0.9 * DAYS[s] or (wy, s) not in F.index:
-                continue
-            mmd = x.bf_lh[ok].mean() * 86.4 / A
-            rows.append(dict(gauge=r.stationCode, wy=wy, s=s, y=np.log(mmd + EPS), **F.loc[[(wy, s)]].iloc[0].to_dict()))
+            if ups_g:
+                qu = [sb.get((h, wy, s)) for h in ups_g]
+                if any(v is None for v in qu):
+                    continue
+                q = q - sum(qu)
+                n_inc += 1
+                if q <= 0:
+                    n_neg += 1
+                    continue
+            mmd = q * 86.4 / A
+            rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=np.log(mmd + EPS),
+                             **F.loc[[(wy, s)]].iloc[0].to_dict()))
     T = pd.DataFrame(rows).dropna()
+    if a.increments:
+        print(f"increments: {T[T.kind == 'increment'].gauge.nunique()} gauges trained on what their own catchment adds "
+              f"({(T.kind == 'increment').sum()} seasons); {n_neg} of {n_inc} gauge-seasons with an increment <= 0 "
+              f"dropped", flush=True)
     for k in range(3):
         T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
     feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
@@ -198,7 +245,7 @@ def main():
           f"gauges {skill:.2f}; alpha {alpha}; sigma by season " + ", ".join(f"{SEAS[k]} {v:.2f}" for k, v in sig.items()))
     T.groupby("gauge").apply(lambda x: pd.Series({"n": len(x), "rmse": np.sqrt(np.mean((x.pred_logo - x.y) ** 2)),
                                                    "bias": (x.pred_logo - x.y).mean()})).round(3).to_csv(
-        I / "stage1_scores.csv")
+        I / f"stage1_scores{SFX}.csv")
     # fit on all and predict at the nodes of the sub-basin
     fit = ridge_fit(X, y, alpha)
     uids_sub = set(pd.read_csv(I / "mws_fortnight_pilots.csv.gz", usecols=["uid"], dtype={"uid": str}).uid)
@@ -241,9 +288,9 @@ def main():
             out.append(dict(uid=u, area_km2=round(A), year=wy, season=SEAS[s], mean_log=round(mu, 3),
                             sigma_log=round(sig.get(s, rmse), 3), mm_day=round(max(np.exp(mu) - EPS, 0.0), 4)))
     P = pd.DataFrame(out)
-    P.to_csv(I / f"stage1_prior_{a.sub}.csv", index=False)
+    P.to_csv(I / f"stage1_prior_{a.sub}{SFX}.csv", index=False)
     print(f"prior at {P.uid.nunique()} nodes of {a.sub} (>= {a.node_km2:.0f} km2, upstream inside {a.sub}); "
-          f"note: dam share set to 0 at nodes (natural baseflow); written stage1_prior_{a.sub}.csv")
+          f"note: dam share set to 0 at nodes (natural baseflow); written stage1_prior_{a.sub}{SFX}.csv")
 
 
 if __name__ == "__main__":
