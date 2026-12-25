@@ -805,6 +805,7 @@ season (gauges); skill is against predicting no change.
 | *E7n* | *E7k, March–May recharge dropped (`Z_RECH=none`)* | 4.01 / 0.49 / 0.23 | 3.54 / 0.51 / 0.26 | 6.42 / 0.44 / 0.17 | 3.96 / 0.48 | 0.81 / +0.12 / 0.55 / 0.07 |
 | *E7o* | *E7k, half the March–May recharge carried to the next monsoon, half lost (`Z_RECH=carry:0.5`)* | 3.88 / 0.53 / 0.28 | 3.37 / 0.57 / 0.33 | 6.39 / 0.47 / 0.18 | 3.76 / 0.51 | 0.80 / +0.12 / 0.55 / 0.09 |
 | *E7p* | *the same with a quarter carried (`carry:0.25`)* | 3.96 / 0.51 / 0.25 | 3.46 / 0.54 / 0.29 | 6.46 / 0.47 / 0.16 | 3.86 / 0.49 | 0.81 / +0.14 / 0.55 / 0.07 |
+| *E7q* | *E7k, channel seepage ramped over 1.5 m below $d_0$ (`CHANNEL_RAMP=1.5`)* | 3.98 / 0.49 / 0.25 | 3.53 / 0.51 / 0.26 | 6.26 / 0.49 / 0.21 | 3.19 / 0.54 | 0.80 / +0.14 / 0.57 / 0.09 |
 | *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
 | *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
@@ -1224,7 +1225,9 @@ E7k2 reproduces E7k's scores exactly, so the runs are repeatable), the whole gap
 the wells rose 2.10 m on average, E7m predicts 3.22 m (RMSE 3.86 m) and E7k 1.22 m (2.84 m). Elsewhere E7m is level or
 better (November 2022–May 2023, shallow: 2.58 against 2.92 m; 2023 monsoon: 2.61 against 2.65 m). E7m's weakness is
 one unusual monsoon after a very wet March–May, not a general failure ahead; E7k undershoots the same monsoon by
-nearly as much. With a test of 2022 and one more monsoon, this does not settle the choice by itself.
+nearly as much. With a test of 2022 and one more monsoon, this does not settle the choice by itself. Ramping the channel seepage on below $d_0$ (E7q), to remove the on/off jump that a U4 query met (a
+1 cm crossing of $d_0$ added 18 mm of seepage), costs the wells a little (all 3.93 → 3.98 m, deep 6.15 → 6.26 m) and
+changes nothing else: not adopted; U4/U5 answers near $d_0$ are read with that jump in mind.
 
 **E7k is the KRU default** (E7g + `LAT_CAP=1`): stage-1 prior σ 1.9, GRACE
 weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells

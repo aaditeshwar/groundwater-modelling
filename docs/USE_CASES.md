@@ -53,7 +53,14 @@ from past ones. `start=now` begins from the saved run's state at the end of its 
 May 2017, so the answer is about the years ahead. Example (E7k, MWS 18_44157, a textile unit, three years like 2023
 then two like 2019, from May 2025): borewells 0.16 m lower after one year, 0.68 m after five; the open-well column
 jumped by 0.5 m in the first year because channel seepage switched on fully when the table crossed $d_0$ by 1 cm,
-which `CHANNEL_RAMP` (being tested, E7q) smooths.
+which `CHANNEL_RAMP` smooths but at a small cost to the fit (E7q, not adopted), so near $d_0$ the open-well
+column can jump in a year where the table crosses it.
+
+**Nowcast (planned).** Stepping the saved run through a year it was fitted on reproduces the fit, so the check of
+predicting ahead is the temporal test (fitted on 2017–21, scored on 2022–23). The nowcast itself is `start=now` with
+`years=` set to a new water year once its inputs are in: CoRE already serves rain, runoff and ET to June 2026 (water
+year 2025) for 4,500 of KRU's 4,515 MWS; the pumping and ET-by-cover inputs end in 2024 and would be carried forward
+from 2024 (stated in the answer) until refreshed.
 
 ## 2. Common parameters
 
