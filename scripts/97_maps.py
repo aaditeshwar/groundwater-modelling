@@ -102,6 +102,9 @@ def bins(x, edges, labels):
     return pd.cut(x, edges, labels=labels, right=False).astype(object).where(np.isfinite(x), "no data").values
 
 
+PUMPING = {"W", "W1", "W2", "wshare"}
+
+
 def layer_drought(D, p, xy):
     kr = np.nanmedian(D.kratio, axis=0)
     dry, mid = int(np.argmin(kr)), int(np.argmin(np.abs(kr - 1.0)))
@@ -117,7 +120,9 @@ def layer_drought(D, p, xy):
     for name, v in s95.year_arrays(D).items():
         if v.ndim == 3 and v.shape[2] == 3:
             saved[name] = v[:, dry].copy()
-            v[:, dry, 1:] = v[:, mid, 1:]
+            # pumping (W, W1, W2, wshare) from the normal year in every season: the map shows what the rain does,
+            # not CoRE's lower 2023 kharif pumping (which cut the leakage to the deep store at some MWS)
+            v[:, dry, 0 if name in PUMPING else 1:] = v[:, mid, 0 if name in PUMPING else 1:]
     log("seasonal inputs with the kharif from the drought year, rabi and summer from the normal year: "
         + ", ".join(sorted(saved)))
     log("yearly inputs kept from the drought year: "
