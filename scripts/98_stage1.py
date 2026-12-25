@@ -235,20 +235,24 @@ def main():
                     if not a.losses:
                         continue
             mmd = q * 86.4 / A
-            # with --losses the target is asinh(mm/day / 2 EPS): about log(mm/day / EPS) for gains, and defined for the
-            # losing seasons a reach shows between gauges
-            yv = np.arcsinh(mmd / (2 * EPS)) if a.losses else np.log(mmd + EPS)
-            rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=yv,
+            # with --losses an increment is kept in mm/day (it can be negative) for the reach-loss model below; the
+            # baseflow model itself is fitted on the whole-catchment gauges in log space, as without it
+            yv = np.log(max(mmd, 0.0) + EPS)
+            rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=yv, inc_mm=mmd,
                              **F.loc[[(wy, s)]].iloc[0].to_dict()))
-    T = pd.DataFrame(rows).dropna()
+    T = pd.DataFrame(rows)
+    T = T.dropna(subset=[c for c in T.columns if c not in ("dfr_net",)])
+    T["dfr_net"] = T.dfr_net.fillna(0) if "dfr_net" in T else 0.0
+    TI = None
+    if a.losses:
+        TI, T = T[T.kind == "increment"].copy(), T[T.kind == "whole"].copy()
     if a.increments:
         print(f"increments: {T[T.kind == 'increment'].gauge.nunique()} gauges trained on what their own catchment adds "
               f"({(T.kind == 'increment').sum()} seasons); {n_neg} of {n_inc} gauge-seasons with an increment <= 0 "
               f"{'kept (asinh target)' if a.losses else 'dropped'}", flush=True)
     for k in range(3):
         T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
-    feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "fr_net", "fr_canal", "dfr_net",
-                         "evap", "s_R", "s_Z"] if c in T]
+    feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
     print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
     X, y, gs = T[feats].values, T.y.values, T.gauge.values
     # leave one gauge out, choosing alpha
@@ -272,15 +276,6 @@ def main():
     sig = {k: float(np.sqrt(np.mean((pred - y)[T.s.values == k] ** 2))) for k in range(3) if (T.s.values == k).any()}
     r = np.corrcoef(pred, y)[0, 1]
     skill = 1 - np.sum((pred - y) ** 2) / np.sum((clim - y) ** 2)
-    if a.losses:
-        # comparable with the base run: the gauges trained on their whole catchment, back in log space
-        mw = (T.kind == "whole").values
-        lo = lambda z: np.log(np.maximum(2 * EPS * np.sinh(z), 0.0) + EPS)  # noqa: E731
-        yl, pl = lo(y[mw]), lo(pred[mw])
-        print(f"whole-catchment gauges, log space: RMSE {np.sqrt(np.mean((pl - yl) ** 2)):.2f}, r "
-              f"{np.corrcoef(pl, yl)[0, 1]:.2f} ({mw.sum()} seasons); increments, asinh space: r "
-              f"{np.corrcoef(pred[~mw], y[~mw])[0, 1]:.2f}, share of losing seasons predicted as losing "
-              f"{np.mean(pred[~mw][y[~mw] < 0] < 0) if (y[~mw] < 0).any() else float('nan'):.2f}", flush=True)
     print(f"leave one gauge out: RMSE {rmse:.2f} (log), r {r:.2f}, skill against the seasonal mean of the other "
           f"gauges {skill:.2f}; alpha {alpha}; sigma by season " + ", ".join(f"{SEAS[k]} {v:.2f}" for k, v in sig.items()))
     T.groupby("gauge").apply(lambda x: pd.Series({"n": len(x), "rmse": np.sqrt(np.mean((x.pred_logo - x.y) ** 2)),
@@ -288,6 +283,36 @@ def main():
         I / f"stage1_scores{SFX}.csv")
     # fit on all and predict at the nodes of the sub-basin
     fit = ridge_fit(X, y, alpha)
+    if a.losses and TI is not None and len(TI):
+        # reach losses (A8): what a reach adds = natural gain of its own catchment (the baseflow model above, trained
+        # on whole catchments, applied to the area between the gauges) - losses (open-water evaporation from the
+        # network's water spread, its filling or drawing down, canal off-takes, dams). The loss part is a linear model
+        # in mm/day of the residual, scored leaving one gauge out; it tells how much of the losing reaches the
+        # waterbody data explain
+        for k in range(3):
+            TI[f"s_{SEAS[k]}"] = (TI.s == k).astype(float)
+        gain = np.exp(fit(TI[feats].values)) - EPS
+        res = TI.inc_mm.values - gain
+        lf = [c for c in ["evap", "dfr_net", "fr_canal", "dams"] if c in TI]
+        XL = np.column_stack([TI[lf].values, np.ones(len(TI))])
+        gi = TI.gauge.values
+        pl = np.empty(len(TI))
+        for gname in np.unique(gi):
+            m = gi == gname
+            b_, *_ = np.linalg.lstsq(XL[~m], res[~m], rcond=None)
+            pl[m] = XL[m] @ b_
+        bA, *_ = np.linalg.lstsq(XL, res, rcond=None)
+        obs = TI.inc_mm.values
+        r0 = np.corrcoef(gain, obs)[0, 1]
+        r1 = np.corrcoef(gain + pl, obs)[0, 1]
+        rm0, rm1 = np.sqrt(np.mean((gain - obs) ** 2)), np.sqrt(np.mean((gain + pl - obs) ** 2))
+        neg = obs < 0
+        print(f"reach losses: {TI.gauge.nunique()} gauges, {len(TI)} seasons ({neg.sum()} losing); increment from the "
+              f"natural gain alone: r {r0:.2f}, RMSE {rm0:.3f} mm/day; with the loss model (left-out gauge): r {r1:.2f}, "
+              f"RMSE {rm1:.3f} mm/day, losing seasons predicted losing {np.mean((gain + pl)[neg] < 0) if neg.any() else 0:.2f}; "
+              f"coefficients (all gauges, residual mm/day per unit): "
+              + ", ".join(f"{c} {v:.3f}" for c, v in zip(lf + ["const"], bA)), flush=True)
+        TI.assign(gain_mm=gain, loss_pred_mm=-pl).to_csv(I / f"stage1_reach_losses{SFX}.csv", index=False)
     uids_sub = set(pd.read_csv(I / "mws_fortnight_pilots.csv.gz", usecols=["uid"], dtype={"uid": str}).uid)
     nodes = []
     for u in uids_sub:
@@ -325,8 +350,7 @@ def main():
             x = row.to_dict()
             x.update({f"s_{SEAS[k]}": float(s == k) for k in range(3)})
             mu = float(fit(np.array([[x[c] for c in feats]]))[0])
-            if a.losses:
-                mu = float(np.log(max(2 * EPS * np.sinh(mu), 0.0) + EPS))  # back to log(mm/day + EPS) for stage 2
+
             out.append(dict(uid=u, area_km2=round(A), year=wy, season=SEAS[s], mean_log=round(mu, 3),
                             sigma_log=round(sig.get(s, rmse), 3), mm_day=round(max(np.exp(mu) - EPS, 0.0), 4)))
     P = pd.DataFrame(out)
