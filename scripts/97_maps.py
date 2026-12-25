@@ -1,0 +1,188 @@
+#!/usr/bin/env python
+"""Per-MWS maps for the use-cases, from a saved KRU run (plan A3).
+
+Usage: python scripts/97_maps.py <run folder> layer=drought|room (one per call: room switches SHALLOW_BOTTOM on) [out=<tag>] [SWITCH=value ...]
+
+Layers
+  drought  U3.1 drought sensitivity. Two replays for every MWS at once: the years 2017-20, then the basin's driest
+           kharif twice in a row (drought) or the year closest to a normal kharif twice (reference). The score is
+           how much deeper the water table is in May after the second drought year than after the second normal
+           year (m), for the shallow store (dug wells) and the deep store (borewells; hard rock only). WHY: the
+           question a Gram Panchayat asks is "how badly do our wells suffer in a two-year drought", and the answer
+           depends on the MWS's own aquifer, pumping and position on the drainage, which only a replay of the
+           whole basin gives (upstream MWS send less water in a drought too).
+  room     Storage room (A2b, WELL Labs Jalna). One replay of 2017-24 with SHALLOW_BOTTOM=1: at the end of each
+           monsoon the room left in the weathered zone (room1, mm = Sy1 x (depth to water - d0) down to the bottom),
+           its median over the years and the share of years it is full (< 10 mm). WHY: recharge works add water only
+           where the aquifer has room after the monsoon; where it fills in most years, works add little and the
+           answer is on the demand side (crops, pumping). Hard rock only; alluvium has no bottom in the model.
+
+Outputs (in the run folder): data/processed/map_<layer>[_<tag>].csv (one row per MWS, values and class) and
+figures/map_<layer>[_<tag>].png (MWS centroids coloured by class).
+"""
+import importlib.util
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+T0 = time.time()
+ROOT = Path(__file__).resolve().parents[1]
+ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
+RUN = Path(sys.argv[1])
+LAYER = ARGS.get("layer", "drought")
+TAG = f"_{ARGS['out']}" if "out" in ARGS else ""
+_sw = RUN / "switches.json"
+if _sw.exists():
+    for k, v in json.loads(_sw.read_text()).items():
+        ARGS.setdefault(k, v)
+if LAYER == "room":
+    ARGS["SHALLOW_BOTTOM"] = "1"  # needed for room1; it changes only pumping below the bottom, not the fit (E6b1b)
+sys.argv = [sys.argv[0], str(RUN), "mws=auto", "cycles=1"] + [f"{k}={v}" for k, v in ARGS.items() if k.isupper()]
+spec = importlib.util.spec_from_file_location("s95", ROOT / "scripts" / "95_scenarios.py")
+s95 = importlib.util.module_from_spec(spec)
+sys.modules["s95"] = s95
+spec.loader.exec_module(s95)
+YEARS0 = s95.YEARS0
+P_OUT = RUN / "data" / "processed"
+FIG = RUN / "figures"
+
+
+def log(msg):
+    print(f"[{time.time() - T0:6.0f} s] {msg}", flush=True)
+
+
+def centroids(D):
+    for f in (ROOT / "data" / "interim" / "mws_centroids_pilots.csv",
+              ROOT / "data" / "interim" / "mws_centroids_neighbours.csv"):
+        if f.exists():
+            c = pd.read_csv(f, dtype={"uid": str}).drop_duplicates("uid").set_index("uid")
+            if c.index.isin(D.uids).mean() > 0.9:
+                return c.reindex(D.uids)[["lon", "lat"]]
+    log("no centroid table covers the run's MWS: maps skipped, CSVs written")
+    return None
+
+
+def draw(xy, cls, order, colors, title, path, panels):
+    """one panel per column in panels: MWS centroids coloured by class, a legend with the count in each class"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 9, "axes.titlesize": 9, "legend.fontsize": 8, "xtick.labelsize": 7,
+                         "ytick.labelsize": 7, "axes.spines.top": False, "axes.spines.right": False})
+    fig, axs = plt.subplots(1, len(panels), figsize=(3.6 * len(panels), 4.2), squeeze=False, layout="constrained")
+    for ax, (col, sub) in zip(axs[0], panels):
+        c = cls[col]
+        ax.scatter(xy.lon, xy.lat, s=1.2, c="#DDDDDD", linewidths=0, rasterized=True)
+        handles = []
+        for k, colr in zip(order, colors):
+            m = (c == k).values
+            h = ax.scatter(xy.lon[m], xy.lat[m], s=1.6, c=colr, linewidths=0, rasterized=True,
+                           label=f"{k} ({m.sum():,})")
+            handles.append(h)
+        ax.set_title(sub, loc="left")
+        ax.set_aspect(1 / np.cos(np.deg2rad(np.nanmean(xy.lat))))
+        ax.set_xlabel("longitude (°E)")
+        ax.set_ylabel("latitude (°N)")
+        lg = ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0, -0.16), frameon=False, markerscale=5,
+                       ncols=1, handletextpad=0.2)
+        lg.set_title(None)
+    fig.suptitle(title, x=0.01, ha="left", fontsize=9)
+    FIG.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    log(f"map written: {path}")
+
+
+def bins(x, edges, labels):
+    return pd.cut(x, edges, labels=labels, right=False).astype(object).where(np.isfinite(x), "no data")
+
+
+def layer_drought(D, p, xy):
+    kr = np.nanmedian(D.kratio, axis=0)
+    dry, mid = int(np.argmin(kr)), int(np.argmin(np.abs(kr - 1.0)))
+    before = [YEARS0.index(y) for y in (2017, 2018, 2019, 2020) if y in YEARS0]
+    log(f"driest kharif {YEARS0[dry]} (basin median {kr[dry]:.2f} of normal), reference {YEARS0[mid]} "
+        f"({kr[mid]:.2f}); replays of {len(before) + 2} years")
+    last = len(before) + 1
+    zz = {}
+    for case, seq in (("drought", before + [dry, dry]), ("normal", before + [mid, mid])):
+        t = s95.simulate_seq(D, p, seq)
+        zz[case] = t[(t.step == last) & (t.season == "Z")].set_index("uid").reindex(D.uids)
+        log(f"{case} replay done")
+    hr = np.array([c == "hard_rock" for c in D.cls])
+    d1 = (zz["drought"].dtw1 - zz["normal"].dtw1).values
+    d2 = np.where(hr, (zz["drought"].dtw2 - zz["normal"].dtw2).values, np.nan)
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, drought_year=YEARS0[dry],
+                            normal_year=YEARS0[mid], may_dtw1_drought=zz["drought"].dtw1.values,
+                            may_dtw1_normal=zz["normal"].dtw1.values, extra_drop_shallow_m=d1,
+                            may_dtw2_drought=np.where(hr, zz["drought"].dtw2.values, np.nan),
+                            may_dtw2_normal=np.where(hr, zz["normal"].dtw2.values, np.nan), extra_drop_deep_m=d2))
+    edges, labels = [-np.inf, 0.5, 1, 2, 4, np.inf], ["< 0.5 m", "0.5-1 m", "1-2 m", "2-4 m", "> 4 m"]
+    out["class_shallow"] = bins(d1, edges, labels)
+    out["class_deep"] = bins(d2, edges, labels)
+    f = P_OUT / f"map_drought{TAG}.csv"
+    out.to_csv(f, index=False)
+    log(f"{f}: {len(out)} MWS; extra drop shallow median {np.nanmedian(d1):.2f} m (p10 {np.nanpercentile(d1, 10):.2f}, "
+        f"p90 {np.nanpercentile(d1, 90):.2f}); deep median {np.nanmedian(d2):.2f} m "
+        f"(p10 {np.nanpercentile(d2, 10):.2f}, p90 {np.nanpercentile(d2, 90):.2f})")
+    for c in ("class_shallow", "class_deep"):
+        log(f"{c}: " + ", ".join(f"{k} {v}" for k, v in out[c].value_counts().reindex(labels + ['no data']).fillna(0)
+                                 .astype(int).items()))
+    if xy is not None:
+        draw(xy, out.set_index("uid"), labels, ["#c6dbef", "#6baed6", "#2171b5", "#e6550d", "#7f2704"],
+             f"U3.1 drought sensitivity: extra fall of the May water table after two driest kharifs "
+             f"({YEARS0[dry]}) against two normal ones ({YEARS0[mid]})", FIG / f"map_drought{TAG}.png",
+             [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Deep store (borewells, hard rock)")])
+
+
+def layer_room(D, p, xy):
+    once = list(range(len(YEARS0)))
+    t = s95.simulate_seq(D, p, once)
+    log("baseline replay with the shallow-store bottom done")
+    if "room1" not in t:
+        sys.exit("room1 missing from the replay: SHALLOW_BOTTOM not active in 49_balance_pilots.py")
+    k = t[t.season == "K"]
+    g = k.groupby("uid")
+    out = pd.DataFrame(dict(room1_median_mm=g.room1.median(), room1_p25_mm=g.room1.quantile(0.25),
+                            room1_p75_mm=g.room1.quantile(0.75), bucket1_mm=g.bucket1.median(),
+                            share_years_full=g.room1.apply(lambda r: float((r < 10).mean()) if r.notna().any()
+                                                           else np.nan))).reindex(D.uids)
+    out.insert(0, "aquifer", D.cls)
+    out.insert(0, "region", D.region)
+    full, room = out.share_years_full.values, out.room1_median_mm.values
+    cls = np.full(len(out), "no data (alluvium)", dtype=object)
+    ok = np.isfinite(full)
+    cls[ok & (full >= 0.5)] = "full most years: demand side"
+    cls[ok & (full < 0.5) & (room < 50)] = "little room (< 50 mm)"
+    cls[ok & (full < 0.5) & (room >= 50) & (room < 150)] = "some room (50-150 mm)"
+    cls[ok & (full < 0.5) & (room >= 150)] = "room (>= 150 mm): supply side"
+    out["class"] = cls
+    out = out.reset_index().rename(columns={"index": "uid"})
+    f = P_OUT / f"map_room{TAG}.csv"
+    out.to_csv(f, index=False)
+    log(f"{f}: {ok.sum()} hard-rock MWS; median room after the monsoon {np.nanmedian(room):.0f} mm, bucket "
+        f"{np.nanmedian(out.bucket1_mm):.0f} mm; full in >= half the years: {np.mean(full[ok] >= 0.5):.1%}")
+    labels = ["full most years: demand side", "little room (< 50 mm)", "some room (50-150 mm)",
+              "room (>= 150 mm): supply side"]
+    log("classes: " + ", ".join(f"{k} {v}" for k, v in pd.Series(cls).value_counts().items()))
+    if xy is not None:
+        draw(xy, out.set_index("uid"), labels, ["#7f2704", "#e6550d", "#6baed6", "#08519c"],
+             "Room left in the weathered zone at the end of the monsoon (median 2017-24) and how often it is full",
+             FIG / f"map_room{TAG}.png", [("class", "Hard-rock MWS (alluvium grey)")])
+
+
+def main():
+    D, p = s95.setup()
+    log(f"run {RUN.name}: {D.n} MWS, years {YEARS0[0]}-{YEARS0[-1]}")
+    P_OUT.mkdir(parents=True, exist_ok=True)
+    xy = centroids(D)
+    {"drought": layer_drought, "room": layer_room}[LAYER](D, p, xy)
+    log("done")
+
+
+if __name__ == "__main__":
+    main()
