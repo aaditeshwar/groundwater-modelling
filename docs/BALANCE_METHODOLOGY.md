@@ -800,6 +800,7 @@ season (gauges); skill is against predicting no change.
 | E7g | E7f with the recharge factor capped at 2 (`A_MAX=2`) | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7j* | *E7g + `SPILL=1` (water above the surface to the stream as drainage)* | 4.16 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.50 / 0.39 / 0.15 | 3.24 / 0.50 | 1.68 / +1.20 / 0.04 / −1.82 |
 | E7k | E7g + lateral flow capped (`LAT_CAP=1`): new KRU default | **3.93** / **0.51** / **0.26** | **3.50** / **0.52** / **0.27** | 6.15 / 0.50 / 0.24 | 3.18 / 0.54 | 0.80 / +0.14 / 0.56 / 0.09 |
+| *E7l* | *E7k + `SPILL_QUICK=1` (water above the surface booked as quick runoff)* | 3.96 / 0.50 / 0.25 | 3.51 / 0.52 / 0.27 | 6.28 / 0.48 / 0.21 | 3.20 / 0.54 | 0.80 / +0.14 / 0.57 / 0.09 |
 | *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
 | *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
@@ -1189,7 +1190,19 @@ three times the observed (bias +1.20 in log) and the wells worse: rejected; phys
 balance (about 55 mm a year in E7k) without changing depths, drainage or scores (E7l, the same scores as E7k
 expected).
 
-**E7k is the KRU default** (E7g + `LAT_CAP=1`; with `SPILL_QUICK=1` once E7l confirms): stage-1 prior σ 1.9, GRACE
+E7l closes the shallow balance (spill 49 mm a year, books minus depth storage 0.0) but scores a little below E7k
+(deep 6.28 against 6.15 m), for a reason not yet found; E7k stays the default and the spill is booked in E7l's
+outputs only.
+
+*Dry-season rises.* In the first U1 test (Ramdurg, basalt < 750 mm) the shallow table rose from 5.98 m in November
+2017 to 1.00 m in May 2018 (4.45 → 2.24 m in 2021), driven by March–May rain recharge (111 and 70 mm) from the monthly
+soil bucket; the monsoon of 2017 gave only 9 mm. Across KRU 10% of MWS-years rise by more than 1 m over November–May
+(24% in 2017, 34% in 2021), against 9% of the wells' pairs in those years (Ramdurg: none). Dry soil and the hot
+season's ET take most pre-monsoon rain, and CGWB's May readings come before the late-May storms. Tested: the
+March–May recharge moved to the following monsoon (`Z_RECH=next`, E7m) or dropped (`Z_RECH=none`, E7n). Until this
+is settled, U1's May levels for 2017 and 2021 are not to be shown.
+
+**E7k is the KRU default** (E7g + `LAT_CAP=1`): stage-1 prior σ 1.9, GRACE
 weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells
 4.08 → 3.93 m (skill 0.21 → 0.26), shallow 3.59 → 3.50 m, deep 6.56 → 6.15 m, baseflow r 0.39 → 0.56. Still open: the
 quick spill does not yet reach the stream network downstream, and why the wells ask for more recharge than CGWB's
