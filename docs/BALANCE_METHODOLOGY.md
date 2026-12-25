@@ -803,6 +803,8 @@ season (gauges); skill is against predicting no change.
 | *E7l* | *E7k + `SPILL_QUICK=1` (water above the surface booked as quick runoff)* | 3.96 / 0.50 / 0.25 | 3.51 / 0.52 / 0.27 | 6.28 / 0.48 / 0.21 | 3.20 / 0.54 | 0.80 / +0.14 / 0.57 / 0.09 |
 | *E7m* | *E7k, March–May recharge moved to the next monsoon (`Z_RECH=next`)* | **3.85** / **0.54** / **0.29** | **3.39** / **0.56** / **0.32** | 6.20 / 0.50 / 0.23 | 3.54 / 0.53 | 0.80 / +0.15 / 0.57 / 0.09 |
 | *E7n* | *E7k, March–May recharge dropped (`Z_RECH=none`)* | 4.01 / 0.49 / 0.23 | 3.54 / 0.51 / 0.26 | 6.42 / 0.44 / 0.17 | 3.96 / 0.48 | 0.81 / +0.12 / 0.55 / 0.07 |
+| *E7o* | *E7k, half the March–May recharge carried to the next monsoon, half lost (`Z_RECH=carry:0.5`)* | 3.88 / 0.53 / 0.28 | 3.37 / 0.57 / 0.33 | 6.39 / 0.47 / 0.18 | 3.76 / 0.51 | 0.80 / +0.12 / 0.55 / 0.09 |
+| *E7p* | *the same with a quarter carried (`carry:0.25`)* | 3.96 / 0.51 / 0.25 | 3.46 / 0.54 / 0.29 | 6.46 / 0.47 / 0.16 | 3.86 / 0.49 | 0.81 / +0.14 / 0.55 / 0.07 |
 | *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
 | *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
@@ -1207,9 +1209,17 @@ rises (November–May rises above 1 m: wells 7.3% of pairs, E7k 9.9% of MWS-year
 3.96 m, skill −0.11) and storage follows GRACE less well (r 0.69): some pre-monsoon recharge is real. Moving it
 (E7m) gives the best scores so far on districts left out (all wells 3.85 m, shallow 3.39 m) but worse later years
 (3.54 m, skill 0.11): the wet March–May of 2021 arrives whole in the 2022 monsoon (recharge 202 mm; storage +47 mm
-where GRACE shows −27). Neither adopted. Next: a share carried and the rest lost to the hot season's ET
-(`Z_RECH=carry:0.5`, E7o; `carry:0.25`, E7p). Until this is settled, U1's May levels for 2017 and 2021 are not to be
-shown.
+where GRACE shows −27). Neither adopted. Carrying only a share and losing the rest (E7o half, E7p a
+quarter) is worse still on the later years (3.76 and 3.86 m): the less is carried, the worse, and the recharge factor
+leans on its cap. The temporal test is narrower than its label: its changes are those of 2022 and the 2023 monsoon
+(none for 2024, none for November 2023–May 2024). On those same changes predicted by the district-left-out fits,
+which include 2022–23, E7m and E7k tie (3.12 and 3.13 m), and E7m is better on the November–May changes (2017–21:
+3.63 against 3.90 m; 2021: 3.31 against 3.70 m, bias −0.42 against −2.01). So E7m's weaker temporal score comes from
+fitting on 2017–21 and predicting ahead: without the pre-monsoon recharge the shallow store starts the 2022 monsoon
+emptier and takes in too much (2022 storage +47 mm in E7m against +10 in E7k and −27 in GRACE). The choice between E7k
+(better on later years and GRACE's yearly pattern, r 0.93 against 0.74) and E7m (better on districts left out, on
+the dry-season changes, no false rises) is left open for now; E7k stays the default and U1 marks its May levels of
+2017 and 2021 as uncertain. The temporal-test predictions are now saved (53), so they can be scored by year.
 
 **E7k is the KRU default** (E7g + `LAT_CAP=1`): stage-1 prior σ 1.9, GRACE
 weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells
