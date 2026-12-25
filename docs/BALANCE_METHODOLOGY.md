@@ -1464,7 +1464,20 @@ the observed changes. Moving all kharif deep pumping to the dry season would sti
 pumping split is not the main cause. Leakage is computed from the head difference at the start of each season, so the
 monsoon rise of the shallow table drives leakage only from November. `LEAK_MID=1` uses the mid-season heads, solved
 exactly (implicit midpoint, stable for any c): E8a (E7t + LEAK_MID), E8b (with DEEP_RECH too). sy2 also looks about
-ten times too high in basalt above 1,000 mm (0.044 against an implied 0.004).
+ten times too high in basalt above 1,000 mm (0.044 against an implied 0.004). Results: E8a (LEAK_MID) wells 3.91 m
+(E7t 3.96), deep 5.91 (6.23), later years 3.08 (3.18), the best of the day on those three; leakage now peaks in the
+kharif (39/31/26 mm) and the reversal falls to 290; but baseflow r 0.34 (0.57) and sd2 sits by its bound (0.071–0.079)
+everywhere, and the deep store still gains 17 mm over the dry season. E8b (with DEEP_RECH) is level on all wells
+(3.96 m), deep 6.11, later years 3.09, reversal 257, sd2 off its bound, but baseflow r 0.36. Neither adopted under
+the rule (no worse on baseflow); both show the deep store's timing is a step-size problem, which A7 addresses.
+
+*Fortnightly substeps (A7a, `SUBSTEPS=<n>`).* Each season is stepped in n parts with its inputs spread evenly and the
+levels updated after each, so leakage, drainage, channel seepage, lateral flow and the well limit follow the moving
+water table; n = 1 is the old scheme exactly (a replay of E7t at full precision matches the saved run to 0.0005 m;
+`93_replay_check.py`). E7t's parameters replayed with 8 substeps, without refitting: wells 3.85 m (3.97 replayed at
+one step), shallow 3.50, deep 5.73; reversal 272 (381); deep store net 13/13/8 mm, leakage 34/31/27 mm by season.
+Refit E9a (E7t + SUBSTEPS=8) running. (Replays and queries through 95 now read the run's full-precision parameters;
+the 3-decimal CSV files had put a few MWS up to 2–3 m off.)
 
 *E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
 (3.52), deep 6.23 (6.23), but later years 3.54 (3.18) and baseflow r 0.53 (0.57). **The same trade-off as E7k against
