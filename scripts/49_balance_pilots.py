@@ -145,7 +145,8 @@ DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
 #   June and May used sd2: a kharif deficit dropped November by several metres and May all but undid it with no water
 #   coming in (381 hard-rock MWS, 27% of basalt < 750 mm, November > 2 m deeper than May in E7t)
 DUAL_ADD = os.environ.get("DUAL_ADD", "0") == "1"
-LEAK_MID = os.environ.get("LEAK_MID", "0") == "1"  # leakage from mid-season heads (see simulate)
+LEAK_MID = os.environ.get("LEAK_MID", "0") == "1"
+NSUB = int(os.environ.get("SUBSTEPS", "1") or 1)  # A7a: substeps per season (8-10 = about fortnightly)  # leakage from mid-season heads (see simulate)
 FRAC_YEAR = np.cumsum(np.array([153.0, 120.0, 92.0])) / 365.0
 CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
@@ -1011,174 +1012,191 @@ def simulate(D, p, keep=False):
                 a1_, a2_ = D.anch1[:, yi], D.anch2[:, yi]
                 off1 = np.where(np.isfinite(a1_), a1_ - d1, off1)
                 off2 = np.where(np.isfinite(a2_), a2_ - d2, off2)
-            if WELL_LIMIT:
-                f1 = 1.0 - dry_at(D.dry1, d1 + off1)
-                f2 = 1.0 - np.where(hr, dry_at(D.dry2, d2 + off2), dry_at(D.dry1, d1 + off1))
-                tot0 = W1 + W2
-                # the share SEMI moved to the deep store is pumped by the shallow store's wells: it stops when they
-                # run dry, not when the tube wells do
-                sf1 = W1 * (1 - f1)
-                sf2 = (W2 - mv) * (1 - f2) + mv * (1 - f1)
-                W1, W2 = W1 - sf1, W2 - sf2
-                if DEEPEN and s > 0:
-                    # what-ifs only: farmers deepen dug wells or drill: unmet shallow demand moves to the deep store,
-                    # in the share of deep wells still working (hard rock; one store in alluvium)
-                    dp = np.where(hr, sf1 * f2, 0.0)
-                    sf1, W2 = sf1 - dp, W2 + dp
-                W = W * np.where(tot0 > 0, (W1 + W2) / np.maximum(tot0, 1e-9), 1.0)
-            h = D.elev - d1
-            dh = h[D.ib] - h[D.ia]
-            tpair = np.sqrt(T[D.ia] * T[D.ib])  # geometric mean transmissivity
-            qv = tpair * dh * D.cond * DAYS[s]  # m3 into a
-            if LAT_CAP:
-                # a season is one step: with a high T the pair's flow can overshoot and the two tables swap sides
-                # (Gokak alluvium, T 2,078 m2/day: +-56,000 mm a season). Cap the flow at half the volume that would
-                # level the two water tables (each MWS has several neighbours)
-                sya, syb = p["sy1"][D.ia] * A[D.ia], p["sy1"][D.ib] * A[D.ib]
-                qeq = np.abs(dh) / (1.0 / sya + 1.0 / syb)
-                qv = np.sign(qv) * np.minimum(np.abs(qv), 0.5 * qeq)
-            lat = np.zeros(n)
-            np.add.at(lat, D.ia, qv / A[D.ia] * 1000)
-            np.add.at(lat, D.ib, -qv / A[D.ib] * 1000)
-            lat = np.nan_to_num(lat)
-            lat2 = np.zeros(n)
-            if DEEP_LAT:
-                h2 = D.elev - d2
-                both = hr[D.ia] & hr[D.ib]
-                t2 = np.sqrt(np.exp(p["logT2"][D.ia]) * np.exp(p["logT2"][D.ib]))
-                qv2 = np.where(both, t2 * (h2[D.ib] - h2[D.ia]) * D.cond * DAYS[s], 0.0)
+            # STEP=sub:<n> / SUBSTEPS=<n> (2026-12-25, plan A7a): the season is stepped in n parts, with the season's
+            # inputs spread evenly over them and the levels updated after each, so leakage, drainage, channel seepage,
+            # lateral flow and the well limit follow the moving water table (one step a season computed them all
+            # from the start-of-season levels). n = 1 is the old scheme exactly.
+            R_s, R2_s, W_s, W1_s, W2_s, mv_s = R, R2, W, W1, W2, mv
+            d1s, d2s, acc = d1.copy(), d2.copy(), {}
+            for ks in range(NSUB):
+                fr, last = 1.0 / NSUB, ks == NSUB - 1
+                R, R2, W, W1, W2, mv = R_s * fr, R2_s * fr, W_s * fr, W1_s * fr, W2_s * fr, mv_s * fr
+                sf1, sf2 = np.zeros(n), np.zeros(n)
+                if WELL_LIMIT:
+                    f1 = 1.0 - dry_at(D.dry1, d1 + off1)
+                    f2 = 1.0 - np.where(hr, dry_at(D.dry2, d2 + off2), dry_at(D.dry1, d1 + off1))
+                    tot0 = W1 + W2
+                    # the share SEMI moved to the deep store is pumped by the shallow store's wells: it stops when they
+                    # run dry, not when the tube wells do
+                    sf1 = W1 * (1 - f1)
+                    sf2 = (W2 - mv) * (1 - f2) + mv * (1 - f1)
+                    W1, W2 = W1 - sf1, W2 - sf2
+                    if DEEPEN and s > 0:
+                        # what-ifs only: farmers deepen dug wells or drill: unmet shallow demand moves to the deep store,
+                        # in the share of deep wells still working (hard rock; one store in alluvium)
+                        dp = np.where(hr, sf1 * f2, 0.0)
+                        sf1, W2 = sf1 - dp, W2 + dp
+                    W = W * np.where(tot0 > 0, (W1 + W2) / np.maximum(tot0, 1e-9), 1.0)
+                h = D.elev - d1
+                dh = h[D.ib] - h[D.ia]
+                tpair = np.sqrt(T[D.ia] * T[D.ib])  # geometric mean transmissivity
+                qv = tpair * dh * D.cond * DAYS[s] * fr  # m3 into a
                 if LAT_CAP:
-                    s2a, s2b = p["sy2"][D.ia] * A[D.ia], p["sy2"][D.ib] * A[D.ib]
-                    q2eq = np.abs(h2[D.ib] - h2[D.ia]) / (1.0 / s2a + 1.0 / s2b)
-                    qv2 = np.sign(qv2) * np.minimum(np.abs(qv2), 0.5 * q2eq)
-                np.add.at(lat2, D.ia, qv2 / A[D.ia] * 1000)
-                np.add.at(lat2, D.ib, -qv2 / A[D.ib] * 1000)
-                lat2 = np.nan_to_num(lat2)
-            Dis = p["k"] * p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0) ** p["b"]
-            if DIS_CAP and s > 0:
-                Dis = np.minimum(Dis, D.dis_cap * DAYS[s] * (2.0 if RECESSION else 1.0))
-            L = np.where(hr, p["c"] * (d2 - d1), 0.0)
-            seep = p["s"] * D.wshare[:, yi, s] * DAYS[s]
-            tg = D.treegw[:, yi, s]
-            def chan_of(qin_):
-                c_ = B_CHANNEL * np.maximum(qin_, 0.0)
-                if CHANNEL_CAP > 0:
-                    # losing streams only: no seepage where the water table is above the drainage threshold, and at
-                    # most CHANNEL_CAP mm/day over the MWS (wetted channel area limits it, whatever the upstream flow)
-                    c_ = np.where(d1 > p["d0"], np.minimum(c_, CHANNEL_CAP * DAYS[s]), 0.0)
-                    if CHANNEL_RAMP > 0:
-                        # no on/off at d0: seepage grows over the first CHANNEL_RAMP m below it, and is never more
-                        # than the water that would lift the table back to d0
-                        gap = np.maximum(d1 - p["d0"], 0.0)
-                        c_ = np.minimum(c_ * np.minimum(gap / CHANNEL_RAMP, 1.0), gap * p["sy1"] * 1000)
-                return c_
-            chan = chan_of(D.qin[:, yi, s])
-            if DIS_D0:
-                # DIS_D0=1 (2026-12-25): drainage in a season can take the table down to d0 but not below it. With one
-                # step a season, drainage from a table near the surface at the start (75 mm in a rabi from 52 mm
-                # stored above d0) overshot to well below d0, so a year that filled the aquifer ended its summer
-                # deeper than a drought year that did not (U3.1 map: 360 MWS shallower after the drought, E7t)
-                rest = R + D.ro[:, s] + chan + RET[s] * W - W1 - L + lat + seep - tg - D.ind1[:, s] - D.pa1[:, yi, s]
-                Dis = np.minimum(Dis, np.maximum(p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0.0) + rest, 0.0))
-            dqin = np.zeros(n)
-            rb = getattr(D, "route_base", None)
-            if rb is not None:
-                # scenario: what the MWS sends downstream changes by its change in drainage, less runoff caught by
-                # works (D.route_cap, mm), less the change in its own channel seepage; carried down the graph, it
-                # changes the next MWS's channel inflow and seepage (two passes settle the seepage feedback)
-                cap_ = D.route_cap[:, s] if getattr(D, "route_cap", None) is not None else 0.0
-                for _ in range(3):
-                    x_ = (Dis - rb["discharge"][:, yi, s]) - cap_ - (chan - rb["channel"][:, yi, s])
-                    dqin = D.route_M @ D.route_lu.solve(x_)
-                    chan = chan_of(D.qin[:, yi, s] + dqin)
-            dS1 = R + D.ro[:, s] + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
-                D.ind1[:, s] - D.pa1[:, yi, s]
-            dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s] + lat2 + R2
-            if LEAK_MID:
-                # leakage from the mid-season head difference, not the start's: with one step a season, the monsoon
-                # rise of the shallow table drove leakage only from November, so the deep store filled in the rabi and
-                # summer while deep wells fall then (diagnostic 25 Dec: deep store +23 mm over the dry season against
-                # a 2.4 m fall in the wells). Solved exactly (implicit midpoint): with A1, A2 the season's other terms,
-                # L = c (d2 - d1 - (A2 + L) / (2000 sy2) + (A1 - L) / (2000 sy1)), stable for any c
-                A1, A2 = dS1 + L, dS2 - L
-                u1, u2 = 1.0 / (2000 * p["sy1"]), 1.0 / (2000 * p["sy2"])
-                Ln = np.where(hr, p["c"] * (d2 - d1 - A2 * u2 + A1 * u1) / (1.0 + p["c"] * (u1 + u2)), 0.0)
-                dS1, dS2, L = A1 - Ln, A2 + Ln, Ln
-            a1 = -dS1 / (p["sy1"] * 1000)
-            room1 = bucket1 = None
-            if SHALLOW_BOTTOM or SY_LAYERS:
-                # layered storage in the hard-rock shallow store, in model depth (anchored depth = model + off1)
-                bm = np.where(hr, D.bottom1 - off1, np.inf)  # bottom in model depth
-                has = np.isfinite(bm)
-                zs = np.where(has, 0.5 * (p["d0"] + np.maximum(bm, p["d0"])), np.inf)
-                m_ = np.where(has & SY_LAYERS, p["sym"], 1.0)
-                sy = p["sy1"] * 1000
-
-                def stor(z):  # water above depth z, measured down from the surface, mm (up to an additive constant)
-                    return -(sy * np.minimum(z, zs) + sy * m_ * np.maximum(z - zs, 0))
-
-                def depth(S_):
-                    z_up = -S_ / sy
-                    return np.where(z_up <= zs, z_up, zs + (-S_ - sy * zs) / (sy * m_))
-                tgt = stor(d1) + dS1
-                nz = depth(tgt)
-                if SHALLOW_BOTTOM:
-                    # where the November reset put the water table below the bottom already, the bottom there is
-                    # too shallow: it then only stops further pumping (never adds water)
-                    bme = np.maximum(bm, d1)
-                    over = has & (nz > bme)
-                    lost = np.where(over, stor(bme) - tgt, 0.0)  # loss the store cannot supply above its bottom
-                    cut = np.minimum(lost, W1)  # only pumping is cut; other outflows go on (mass stays balanced)
-                    sf1, W1 = sf1 + cut, W1 - cut
-                    dS1 = dS1 + cut * (1 - RET[s])  # less pumping, and less return flow from it
-                    W = W - cut
-                    nz = depth(tgt + cut * (1 - RET[s]))
-                a1 = np.where(hr, nz - d1, a1)
-                room1 = np.where(has, np.maximum(stor(p["d0"]) - stor(np.maximum(nz, p["d0"])), 0.0), np.nan)
-                bucket1 = np.where(has, stor(p["d0"]) - stor(np.maximum(bm, p["d0"])), np.nan)
-            if SPILL:
-                # water that would raise the water table above the surface leaves as rejected recharge, to the stream:
-                # it is drainage, not storage (without this it vanished when the depth was clipped at 0)
-                sp = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000
-                Dis, dS1 = Dis + sp, dS1 - sp
+                    # a season is one step: with a high T the pair's flow can overshoot and the two tables swap sides
+                    # (Gokak alluvium, T 2,078 m2/day: +-56,000 mm a season). Cap the flow at half the volume that would
+                    # level the two water tables (each MWS has several neighbours)
+                    sya, syb = p["sy1"][D.ia] * A[D.ia], p["sy1"][D.ib] * A[D.ib]
+                    qeq = np.abs(dh) / (1.0 / sya + 1.0 / syb)
+                    qv = np.sign(qv) * np.minimum(np.abs(qv), 0.5 * qeq)
+                lat = np.zeros(n)
+                np.add.at(lat, D.ia, qv / A[D.ia] * 1000)
+                np.add.at(lat, D.ib, -qv / A[D.ib] * 1000)
+                lat = np.nan_to_num(lat)
+                lat2 = np.zeros(n)
+                if DEEP_LAT:
+                    h2 = D.elev - d2
+                    both = hr[D.ia] & hr[D.ib]
+                    t2 = np.sqrt(np.exp(p["logT2"][D.ia]) * np.exp(p["logT2"][D.ib]))
+                    qv2 = np.where(both, t2 * (h2[D.ib] - h2[D.ia]) * D.cond * DAYS[s] * fr, 0.0)
+                    if LAT_CAP:
+                        s2a, s2b = p["sy2"][D.ia] * A[D.ia], p["sy2"][D.ib] * A[D.ib]
+                        q2eq = np.abs(h2[D.ib] - h2[D.ia]) / (1.0 / s2a + 1.0 / s2b)
+                        qv2 = np.sign(qv2) * np.minimum(np.abs(qv2), 0.5 * q2eq)
+                    np.add.at(lat2, D.ia, qv2 / A[D.ia] * 1000)
+                    np.add.at(lat2, D.ib, -qv2 / A[D.ib] * 1000)
+                    lat2 = np.nan_to_num(lat2)
+                Dis = fr * p["k"] * p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0) ** p["b"]
+                if DIS_CAP and s > 0:
+                    Dis = np.minimum(Dis, D.dis_cap * DAYS[s] * fr * (2.0 if RECESSION else 1.0))
+                L = np.where(hr, fr * p["c"] * (d2 - d1), 0.0)
+                seep = p["s"] * D.wshare[:, yi, s] * DAYS[s] * fr
+                tg = D.treegw[:, yi, s] * fr
+                def chan_of(qin_):
+                    c_ = B_CHANNEL * np.maximum(qin_, 0.0)
+                    if CHANNEL_CAP > 0:
+                        # losing streams only: no seepage where the water table is above the drainage threshold, and at
+                        # most CHANNEL_CAP mm/day over the MWS (wetted channel area limits it, whatever the upstream flow)
+                        c_ = np.where(d1 > p["d0"], np.minimum(c_, CHANNEL_CAP * DAYS[s] * fr), 0.0)
+                        if CHANNEL_RAMP > 0:
+                            # no on/off at d0: seepage grows over the first CHANNEL_RAMP m below it, and is never more
+                            # than the water that would lift the table back to d0
+                            gap = np.maximum(d1 - p["d0"], 0.0)
+                            c_ = np.minimum(c_ * np.minimum(gap / CHANNEL_RAMP, 1.0), gap * p["sy1"] * 1000)
+                    return c_
+                chan = chan_of(D.qin[:, yi, s] * fr)
+                if DIS_D0:
+                    # DIS_D0=1 (2026-12-25): drainage in a season can take the table down to d0 but not below it. With one
+                    # step a season, drainage from a table near the surface at the start (75 mm in a rabi from 52 mm
+                    # stored above d0) overshot to well below d0, so a year that filled the aquifer ended its summer
+                    # deeper than a drought year that did not (U3.1 map: 360 MWS shallower after the drought, E7t)
+                    rest = R + D.ro[:, s] * fr + chan + RET[s] * W - W1 - L + lat + seep - tg - (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
+                    Dis = np.minimum(Dis, np.maximum(p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0.0) + rest, 0.0))
+                dqin = np.zeros(n)
+                rb = getattr(D, "route_base", None)
+                if rb is not None:
+                    # scenario: what the MWS sends downstream changes by its change in drainage, less runoff caught by
+                    # works (D.route_cap, mm), less the change in its own channel seepage; carried down the graph, it
+                    # changes the next MWS's channel inflow and seepage (two passes settle the seepage feedback)
+                    cap_ = D.route_cap[:, s] * fr if getattr(D, "route_cap", None) is not None else 0.0
+                    for _ in range(3):
+                        x_ = (Dis - fr * rb["discharge"][:, yi, s]) - cap_ - (chan - fr * rb["channel"][:, yi, s])
+                        dqin = D.route_M @ D.route_lu.solve(x_)
+                        chan = chan_of(D.qin[:, yi, s] * fr + dqin)
+                dS1 = R + D.ro[:, s] * fr + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
+                    (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
+                dS2 = L - W2 - (D.ind2[:, s] + D.pa2[:, yi, s]) * fr + lat2 + R2
+                if LEAK_MID:
+                    # leakage from the mid-season head difference, not the start's: with one step a season, the monsoon
+                    # rise of the shallow table drove leakage only from November, so the deep store filled in the rabi and
+                    # summer while deep wells fall then (diagnostic 25 Dec: deep store +23 mm over the dry season against
+                    # a 2.4 m fall in the wells). Solved exactly (implicit midpoint): with A1, A2 the season's other terms,
+                    # L = c (d2 - d1 - (A2 + L) / (2000 sy2) + (A1 - L) / (2000 sy1)), stable for any c
+                    A1, A2 = dS1 + L, dS2 - L
+                    u1, u2 = 1.0 / (2000 * p["sy1"]), 1.0 / (2000 * p["sy2"])
+                    Ln = np.where(hr, fr * p["c"] * (d2 - d1 - A2 * u2 + A1 * u1) / (1.0 + fr * p["c"] * (u1 + u2)), 0.0)
+                    dS1, dS2, L = A1 - Ln, A2 + Ln, Ln
                 a1 = -dS1 / (p["sy1"] * 1000)
-            spq = np.zeros(n)
-            if SPILL_QUICK:
-                spq = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000  # mm above the surface: quick runoff
-                dS1 = dS1 - spq
-                a1 = a1 + spq / (p["sy1"] * 1000)
-            a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
-            nd1 = np.clip(d1 + a1, 0.0, 200.0)
-            nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
-            if DUAL_S2 and DUAL_ADD:
-                cum2 = cum2 + dS2
-                slow = d2y - cum2 / (p["sd2"] * 1000)
-                # no swing in the first year (no usual path yet) nor in May
-                swing = 0.0 if (s == 2 or yi == 0) else -(cum2 - FRAC_YEAR[s] * ymean2) / (p["sy2"] * 1000)
-                nd2 = np.where(hr, np.clip(slow + swing, 0.0, 300.0), nd1)
-                if s == 2:
-                    ymean2 = np.where(yi == 0, cum2, 0.5 * ymean2 + 0.5 * cum2)
-                    d2y, cum2 = nd2.copy(), np.zeros(n)
-            elif DUAL_S2:
-                cum2 = cum2 + dS2
-                sto = p["sy2"] if s < 2 else p["sd2"]  # elastic within the year, drained for the year's net change
-                nd2 = np.where(hr, np.clip(d2y - cum2 / (sto * 1000), 0.0, 300.0), nd1)
-                if s == 2:
-                    d2y, cum2 = nd2.copy(), np.zeros(n)
-            dd1[:, yi, s], dd2[:, yi, s] = nd1 - d1, nd2 - d2
+                room1 = bucket1 = None
+                if SHALLOW_BOTTOM or SY_LAYERS:
+                    # layered storage in the hard-rock shallow store, in model depth (anchored depth = model + off1)
+                    bm = np.where(hr, D.bottom1 - off1, np.inf)  # bottom in model depth
+                    has = np.isfinite(bm)
+                    zs = np.where(has, 0.5 * (p["d0"] + np.maximum(bm, p["d0"])), np.inf)
+                    m_ = np.where(has & SY_LAYERS, p["sym"], 1.0)
+                    sy = p["sy1"] * 1000
+
+                    def stor(z):  # water above depth z, measured down from the surface, mm (up to an additive constant)
+                        return -(sy * np.minimum(z, zs) + sy * m_ * np.maximum(z - zs, 0))
+
+                    def depth(S_):
+                        z_up = -S_ / sy
+                        return np.where(z_up <= zs, z_up, zs + (-S_ - sy * zs) / (sy * m_))
+                    tgt = stor(d1) + dS1
+                    nz = depth(tgt)
+                    if SHALLOW_BOTTOM:
+                        # where the November reset put the water table below the bottom already, the bottom there is
+                        # too shallow: it then only stops further pumping (never adds water)
+                        bme = np.maximum(bm, d1)
+                        over = has & (nz > bme)
+                        lost = np.where(over, stor(bme) - tgt, 0.0)  # loss the store cannot supply above its bottom
+                        cut = np.minimum(lost, W1)  # only pumping is cut; other outflows go on (mass stays balanced)
+                        sf1, W1 = sf1 + cut, W1 - cut
+                        dS1 = dS1 + cut * (1 - RET[s])  # less pumping, and less return flow from it
+                        W = W - cut
+                        nz = depth(tgt + cut * (1 - RET[s]))
+                    a1 = np.where(hr, nz - d1, a1)
+                    room1 = np.where(has, np.maximum(stor(p["d0"]) - stor(np.maximum(nz, p["d0"])), 0.0), np.nan)
+                    bucket1 = np.where(has, stor(p["d0"]) - stor(np.maximum(bm, p["d0"])), np.nan)
+                if SPILL:
+                    # water that would raise the water table above the surface leaves as rejected recharge, to the stream:
+                    # it is drainage, not storage (without this it vanished when the depth was clipped at 0)
+                    sp = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000
+                    Dis, dS1 = Dis + sp, dS1 - sp
+                    a1 = -dS1 / (p["sy1"] * 1000)
+                spq = np.zeros(n)
+                if SPILL_QUICK:
+                    spq = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000  # mm above the surface: quick runoff
+                    dS1 = dS1 - spq
+                    a1 = a1 + spq / (p["sy1"] * 1000)
+                a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
+                nd1 = np.clip(d1 + a1, 0.0, 200.0)
+                nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
+                if DUAL_S2 and DUAL_ADD:
+                    cum2 = cum2 + dS2
+                    slow = d2y - cum2 / (p["sd2"] * 1000)
+                    # no swing in the first year (no usual path yet) nor in May
+                    swing = 0.0 if ((s == 2 and last) or yi == 0) else -(cum2 - FRAC_YEAR[s] * ymean2) / (p["sy2"] * 1000)
+                    nd2 = np.where(hr, np.clip(slow + swing, 0.0, 300.0), nd1)
+                    if s == 2 and last:
+                        ymean2 = np.where(yi == 0, cum2, 0.5 * ymean2 + 0.5 * cum2)
+                        d2y, cum2 = nd2.copy(), np.zeros(n)
+                elif DUAL_S2:
+                    cum2 = cum2 + dS2
+                    sto = p["sy2"] if (s < 2 or not last) else p["sd2"]  # elastic within the year, drained for its net change
+                    nd2 = np.where(hr, np.clip(d2y - cum2 / (sto * 1000), 0.0, 300.0), nd1)
+                    if s == 2 and last:
+                        d2y, cum2 = nd2.copy(), np.zeros(n)
+                for k_, v_ in (("recharge", R), ("recharge2", R2), ("channel", chan), ("return", RET[s] * W), ("W1", W1),
+                               ("W2", W2), ("discharge", Dis), ("leakage", L), ("lateral", lat), ("lateral2", lat2),
+                               ("shortfall1", sf1), ("shortfall2", sf2), ("spill", spq), ("dS1", dS1), ("dS2", dS2),
+                               ("seepage", seep), ("tree_gw", tg), ("dqin", dqin)):
+                    acc[k_] = acc.get(k_, 0.0) + v_
+                d1, d2 = nd1, nd2
+            dd1[:, yi, s], dd2[:, yi, s] = d1 - d1s, d2 - d2s
             if getattr(D, "dis_store", None) is not None:  # drainage kept for the streamflow targets (53, STREAMFLOW)
-                D.dis_store[:, yi, s] = Dis
+                D.dis_store[:, yi, s] = acc["discharge"]
             if keep:
-                terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s], "recharge": R, "recharge2": R2, "other_recharge": D.ro[:, s],
-                                           "channel": chan, "return": RET[s] * W,
-                                           "W1": W1, "W2": W2, "discharge": Dis, "leakage": L, "lateral": lat,
-                                           "lateral2": lat2, "shortfall1": sf1, "shortfall2": sf2, "spill": spq,
-                                           "dS1": dS1, "dS2": dS2, "dtw1": nd1, "dtw2": nd2,
-                                           "seepage": seep, "tree_gw": tg, "industry": D.ind1[:, s] + D.ind2[:, s],
+                terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s],
+                                           **{k_: acc[k_] for k_ in ("recharge", "recharge2")},
+                                           "other_recharge": D.ro[:, s],
+                                           **{k_: acc[k_] for k_ in ("channel", "return", "W1", "W2", "discharge",
+                                                                      "leakage", "lateral", "lateral2", "shortfall1",
+                                                                      "shortfall2", "spill", "dS1", "dS2")},
+                                           "dtw1": d1, "dtw2": d2, "seepage": acc["seepage"], "tree_gw": acc["tree_gw"],
+                                           "industry": D.ind1[:, s] + D.ind2[:, s],
                                            "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"],
-                                           "dqin": dqin,
+                                           "dqin": acc["dqin"],
                                            **({"room1": room1, "bucket1": bucket1} if room1 is not None else {})}))
-            d1, d2 = nd1, nd2
     return dd1, dd2, terms
 
 
