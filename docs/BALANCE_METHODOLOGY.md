@@ -801,6 +801,8 @@ season (gauges); skill is against predicting no change.
 | *E7j* | *E7g + `SPILL=1` (water above the surface to the stream as drainage)* | 4.16 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.50 / 0.39 / 0.15 | 3.24 / 0.50 | 1.68 / +1.20 / 0.04 / −1.82 |
 | E7k | E7g + lateral flow capped (`LAT_CAP=1`): new KRU default | **3.93** / **0.51** / **0.26** | **3.50** / **0.52** / **0.27** | 6.15 / 0.50 / 0.24 | 3.18 / 0.54 | 0.80 / +0.14 / 0.56 / 0.09 |
 | *E7l* | *E7k + `SPILL_QUICK=1` (water above the surface booked as quick runoff)* | 3.96 / 0.50 / 0.25 | 3.51 / 0.52 / 0.27 | 6.28 / 0.48 / 0.21 | 3.20 / 0.54 | 0.80 / +0.14 / 0.57 / 0.09 |
+| *E7m* | *E7k, March–May recharge moved to the next monsoon (`Z_RECH=next`)* | **3.85** / **0.54** / **0.29** | **3.39** / **0.56** / **0.32** | 6.20 / 0.50 / 0.23 | 3.54 / 0.53 | 0.80 / +0.15 / 0.57 / 0.09 |
+| *E7n* | *E7k, March–May recharge dropped (`Z_RECH=none`)* | 4.01 / 0.49 / 0.23 | 3.54 / 0.51 / 0.26 | 6.42 / 0.44 / 0.17 | 3.96 / 0.48 | 0.81 / +0.12 / 0.55 / 0.07 |
 | *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
 | *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
@@ -1199,8 +1201,15 @@ outputs only.
 soil bucket; the monsoon of 2017 gave only 9 mm. Across KRU 10% of MWS-years rise by more than 1 m over November–May
 (24% in 2017, 34% in 2021), against 9% of the wells' pairs in those years (Ramdurg: none). Dry soil and the hot
 season's ET take most pre-monsoon rain, and CGWB's May readings come before the late-May storms. Tested: the
-March–May recharge moved to the following monsoon (`Z_RECH=next`, E7m) or dropped (`Z_RECH=none`, E7n). Until this
-is settled, U1's May levels for 2017 and 2021 are not to be shown.
+March–May recharge moved to the following monsoon (`Z_RECH=next`, E7m) or dropped (`Z_RECH=none`, E7n). Both remove the false
+rises (November–May rises above 1 m: wells 7.3% of pairs, E7k 9.9% of MWS-years, E7m 1.8%, E7n 1.6%; 2021: 8.5%,
+37.6%, 0.9%, 0.7%). Dropping the recharge (E7n) makes the later years worse than predicting no change (temporal
+3.96 m, skill −0.11) and storage follows GRACE less well (r 0.69): some pre-monsoon recharge is real. Moving it
+(E7m) gives the best scores so far on districts left out (all wells 3.85 m, shallow 3.39 m) but worse later years
+(3.54 m, skill 0.11): the wet March–May of 2021 arrives whole in the 2022 monsoon (recharge 202 mm; storage +47 mm
+where GRACE shows −27). Neither adopted. Next: a share carried and the rest lost to the hot season's ET
+(`Z_RECH=carry:0.5`, E7o; `carry:0.25`, E7p). Until this is settled, U1's May levels for 2017 and 2021 are not to be
+shown.
 
 **E7k is the KRU default** (E7g + `LAT_CAP=1`): stage-1 prior σ 1.9, GRACE
 weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells
