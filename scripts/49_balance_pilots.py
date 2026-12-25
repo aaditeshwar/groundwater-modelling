@@ -254,6 +254,7 @@ DEEP_RULE = os.environ.get("DEEP_RULE", "default")
 # bound on drainage. Median falls: granite-gneiss 0.185 m/month (287 steps), basalt 0.48 (28), sedimentary 0.16 (36),
 # alluvium 0.17 (12, few); schist-quartzite takes granite's. Cap in mm/day = fall x Sy1 x 1000 / 30.
 DIS_CAP = os.environ.get("DIS_CAP", "0") == "1"
+CLASS_SIG = {kv.split(":")[0]: float(kv.split(":")[1]) for kv in os.environ.get("CLASS_SIG", "").split(",") if ":" in kv}
 DIS_D0 = os.environ.get("DIS_D0", "0") == "1"  # drainage never takes the table below d0 within a season
 # CLOSED=1 (environment; water-balance plan step 6, 2026-12-20): the shallow store gets the terms the closure audit
 # (63) found missing or unaccounted, each from data or with a physical bound:
@@ -658,6 +659,13 @@ def load():
                      for kind, c, nm in layout])
     D.zprior = D.z0.copy()
     D.zsig = np.array([SIG_CLASS if kind == "class" else SIG_REGION for kind, _, _ in layout])
+    if CLASS_SIG:
+        # CLASS_SIG=f:0.5,sd2:0.5 (2026-12-25): narrower class priors for the named parameters (logit units). With
+        # DIS_D0 the fit ran the hard-rock deep share f to 1 and sd2 to its bound 0.08 in every region (E7u): with
+        # less shallow drainage, the wells' falls were explained by pumping everything from a large deep store
+        for j, (kind, c, nm) in enumerate(layout):
+            if kind == "class" and nm in CLASS_SIG:
+                D.zsig[j] = CLASS_SIG[nm]
     if T_PRIORS:
         zc = {(c, nm): v for (kind, c, nm), v in zip(layout, D.z0) if kind == "class"}
         for j, (kind, r, nm) in enumerate(layout):
