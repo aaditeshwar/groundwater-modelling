@@ -767,6 +767,7 @@ def main():
         groups = [sorted(t for t in tehs.index if fold[t] == f) for f in range(k_f)]
     else:
         groups = [[t] for t in sorted(tehs.index)]
+    fold_z = []
     for grp in groups:
         t = grp[0] if len(grp) == 1 else grp
         trn, tst = ob[~ob.tehsil.isin(grp)].reset_index(drop=True), ob[ob.tehsil.isin(grp)].copy()
@@ -775,7 +776,11 @@ def main():
             deep_targets(D, exclude=grp, quiet=True)
         if SHALLOW_TREND:
             shallow_targets(D, exclude=grp, quiet=True)
+        if b49.DEEP_SHRINK > 0:
+            b49.set_deep_shrink(D, exclude=grp, quiet=True)
         zt = fit_phys(D, trn, Atr, kre_reset(D, z, grp))
+        # each left-out fold's parameters (z) are kept, so a case like Khanapur's flip can be traced
+        fold_z.append((t if isinstance(t, str) else "|".join(t), zt))
         g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
         a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
         tst = tst[tst.source != "jaldoot"].copy()
@@ -788,6 +793,11 @@ def main():
         deep_targets(D, quiet=True)
     if SHALLOW_TREND:
         shallow_targets(D, quiet=True)
+    if b49.DEEP_SHRINK > 0:
+        b49.set_deep_shrink(D, quiet=True)
+    pd.DataFrame([dict(fold=f, kind=k, group=c, name=nm, z=v) for f, zz in fold_z
+                  for (k, c, nm), v in zip(D.layout, zz[:len(D.layout)])]) \
+        .to_csv(P / "closed_fold_params.csv.gz", index=False)
     sp = pd.concat(preds)
     if "ddtw_raw" in sp:
         sp["ddtw"] = sp.ddtw_raw

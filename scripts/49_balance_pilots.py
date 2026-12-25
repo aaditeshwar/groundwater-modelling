@@ -193,6 +193,7 @@ if os.environ.get("SY_LAYERS", "0") == "1":
 #   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
 REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else "mws_regions_pilots.csv"
 DEEP_WEIGHT = 1.0 if os.environ.get("SEMI", "0") == "1" else 0.5  # deep-store observations count half, unless SEMI=1
+DEEP_SHRINK = float(os.environ.get("DEEP_SHRINK", "0"))  # see setup: deep-store prior width by deep wells per region
 SIG_CLASS, SIG_REGION = 1.5, 0.7   # prior widths in logit units: class around prior, region around class
 
 
@@ -665,10 +666,33 @@ def load():
                 tv = np.clip(np.log(T_SUB[r.split("|")[0]]), lo + 0.05, hi - 0.05)
                 D.zprior[j] = D.z0[j] = logit(to_unit(c, nm, tv)) - zc[(c, nm)]
                 D.zsig[j] = SIG_T
+    D.zsig0 = D.zsig.copy()
+    if DEEP_SHRINK > 0:
+        set_deep_shrink(D)
     D.nobs = ob.groupby(ob.i.map(lambda i: D.region[i])).size()
     if WELL_LIMIT or SHALLOW_BOTTOM or SY_LAYERS:
         setup_well_limit(D)
     return D
+
+
+def set_deep_shrink(D, exclude=None, quiet=False):
+    """DEEP_SHRINK=<n0> (2026-12-25): a hard-rock region with few deep wells has its deep-store parameters (storage
+    sy2/sd2, leakage c, deep share f) held closer to the hard-rock class value: the region's prior width is
+    SIG_REGION x sqrt(n_deep / n0), at least a fifth of it, up to SIG_REGION; deep wells of the tehsils in `exclude`
+    (a left-out group) are not counted. Why: with Belagavi district left out, the schist/quartzite 750-1000 mm region
+    keeps no deep well, nothing holds its deep store, and the Khanapur borewell's predicted swing flipped sign (E7r);
+    the class value is the best guess there."""
+    D.zsig = D.zsig0.copy()
+    lv = D.lev_obs[D.lev_obs.deep.astype(bool) & D.lev_obs.uid.isin(D.ix)].drop_duplicates(["source", "station_id"])
+    if exclude is not None:
+        lv = lv[~lv.uid.map(lambda u: D.tehsil[D.ix[u]]).isin(exclude)]
+    nd = lv.uid.map(lambda u: D.region[D.ix[u]]).value_counts()
+    for j, (kind, r, nm) in enumerate(D.layout):
+        if kind == "region" and D.reg_cls[r] == "hard_rock" and nm in ("sy2", "sd2", "c", "f"):
+            D.zsig[j] = SIG_REGION * float(np.clip(np.sqrt(nd.get(r, 0) / DEEP_SHRINK), 0.2, 1.0))
+    if not quiet:
+        print("DEEP_SHRINK: deep wells by hard-rock region " + ", ".join(
+            f"{r} {int(nd.get(r, 0))}" for r in D.regions if D.reg_cls[r] == "hard_rock"), flush=True)
 
 
 def _norm(v):
