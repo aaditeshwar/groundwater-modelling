@@ -391,6 +391,7 @@ def load():
     f["d"] = pd.to_datetime(f.date)
     f["s"], f["y"] = season_of(f.d)
     f = f[f.y.isin(YEARS)]
+    D.data_end = f.groupby("uid").d.max()  # last fortnight with CoRE data per MWS (nowcast: years not covered)
     f["sp"] = (f.precip_mm - f.runoff_mm - f.et_mm).clip(lower=0)
     f["dg"] = f.precip_mm - f.runoff_mm - f.et_mm
     info = f.drop_duplicates("uid").set_index("uid")
@@ -472,6 +473,7 @@ def load():
         sh = np.nan_to_num(spill / np.where(ms > 0, ms, np.nan)[:, None, None])
         has = ms > 0
         D.rshape[has] = sh[has]
+        D.spill_has, D.spill_years = has, set(int(y) for y in e.year.unique())
         ind = industrial_mm(uids)
         hr0 = D.cls == "hard_rock"
         for k in range(ns):
@@ -707,10 +709,18 @@ def carry_forward(D, last_fit=2024):
                 or v.shape[1] != len(YEARS):
             continue
         for j in range(j0 + 1, len(YEARS)):
-            # per MWS: rows with nothing in the new year but something in last_fit
-            ax_ = tuple(range(1, v[:, j].ndim))
-            rows = (~np.any(v[:, j] != 0, axis=ax_) if ax_ else v[:, j] == 0) & \
-                (np.any(v[:, j0] != 0, axis=ax_) if ax_ else v[:, j0] != 0)
+            # a year is carried only where its table lacks it altogether (the whole slice is zero), since a zero for
+            # one MWS can be real (no pumping, no spill); the spill-timed recharge only for MWS timed by spill whose
+            # table lacks that year
+            if name == "rshape":
+                if YEARS[j] in getattr(D, "spill_years", set()) or not hasattr(D, "spill_has"):
+                    continue
+                rows = D.spill_has.copy()
+            elif np.any(v[:, j]):
+                continue
+            else:
+                ax_ = tuple(range(1, v[:, j0].ndim))
+                rows = np.any(v[:, j0] != 0, axis=ax_) if ax_ else v[:, j0] != 0
             if not rows.any():
                 continue
             v[rows, j] = v[rows, j0]

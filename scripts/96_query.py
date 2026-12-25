@@ -411,9 +411,14 @@ def main():
         x["dtw2_last_fitted"] = x.season.map(e.dtw2)
         x["month"] = np.where(x.season == "K", "November " + x.water_year.astype(str),
                               "May " + (x.water_year + 1).astype(str))
+        end = pd.Timestamp(D.data_end.get(u)) if hasattr(D, "data_end") and u in D.data_end else None
+        x["note"] = np.where((end is not None) & (pd.to_datetime((x.water_year + 1).astype(str) + "-05-15") > end),
+                             f"no CoRE data after {end.date() if end is not None else '?'}: not a forecast", "")
         t = x.drop(columns="season")
-        print(f"nowcast: depth to water (m below ground), against the same season of {int(e.index.size and e.year.max())} "
-              f"(last fitted year)")
+        if (t.note != "").any():
+            print(f"warning: CoRE's inputs for this MWS end {end.date()}; the years after are not covered", flush=True)
+        print(f"nowcast: depth to water (m below ground), against the same season of {int(e.year.max())} (last fitted "
+              f"year); pumping and ET by cover carried from 2024 where their tables end")
         print(t.round(2).to_string(index=False))
     else:
         sys.exit(f"unknown usecase {UC}")
