@@ -1563,6 +1563,32 @@ evaluations. Tuning the GRACE weight to get under 10% would be fitting the rule,
 (`53`: `START_SEED`, `MAX_NFEV`, optimiser status now printed): E8p and E8q (E8n from two jittered starts) and E8r (E8n
 with the cap at 150).
 
+*How stable is a fit? (E8p, E8q, E8r, E9d; 26 December, 01:35.)* E8n refitted from two jittered starts (E8p, E8q)
+and with the evaluation cap at 150 (E8r, identical to E8n: the cap was not the cause); E9d is E8l with 8 substeps.
+
+| | E7t | E8n = E8r | E8p | E8q | E9d |
+|---|---|---|---|---|---|
+| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.92 / 3.54 / 5.95 | 3.94 / 3.54 / 6.05 | 3.99 / 3.58 / 6.14 | 3.94 / 3.55 / 5.99 |
+| Wells, later years (m) | 3.18 | 3.05 | 3.06 | 3.06 | 3.06 |
+| GRACE, % from 33.8 mm/yr | +8.1 | −11.1 | −17.9 | −7.0 | +3.3 |
+| November deeper than May, MWS | 381 | 285 | 304 | 288 | 247 |
+| $b$ / $k$ medians | 1.46 / .21 | 1.80 / .03 | 1.02 / .34 | 1.08 / .37 | 1.08 / .41 |
+| Final cost | – | 21,474.7 | 21,638.9 | 21,474.9 | – |
+
+What this shows. (i) The start alone moves the storage swing from 7% to 18% below GRACE and the deep-well error with
+districts left out from 5.95 to 6.14 m, so neither a 10% GRACE limit nor a gap of 0.1–0.2 m in that test can be
+judged on a single fit; several comparisons above (§12.7–12.8) were within this noise. (ii) $b$ and $k$ trade off:
+E8q and E8r reach the same cost (21,474.9 and 21,474.7) with $b$ 1.08 and 1.80 and $k$ 0.37 and 0.03; the data do
+not separate them. (iii) The optimiser stops on a small step while the gradient is still large, which points to kinks
+in the model (thresholds at $d_0$ and the surface) or to the coarse derivative step (0.01). (iv) What holds from
+every start: the later-years gain over E7t (0.11–0.13 m, outside bootstrap noise in all), drainage near 60 mm/yr, the
+fit to the prior (1.09–1.12 against 1.49) and fewer reversals. E9d passes the adoption rule as written (GRACE +3.3%)
+but on a single fit and with $s_{d2}$ at its bound in every region, so it is not adopted on that alone.
+
+*Rule for choosing a fit from here on:* $b$ pinned to its prior of 1.5 (it is not identifiable beside $k$), three
+starts, the fit with the lowest final cost is the candidate, the adoption rule is applied to that fit, and the spread
+across starts is reported with it. Running: E8s–E8u (E8l so pinned, seeds 1–3) and E9e–E9g (E9d so pinned, seeds 1–3).
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
