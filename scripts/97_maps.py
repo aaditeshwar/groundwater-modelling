@@ -98,7 +98,8 @@ def draw(xy, cls, order, colors, title, path, panels):
 
 
 def bins(x, edges, labels):
-    return pd.cut(x, edges, labels=labels, right=False).astype(object).where(np.isfinite(x), "no data")
+    x = pd.Series(np.asarray(x, dtype=float))
+    return pd.cut(x, edges, labels=labels, right=False).astype(object).where(np.isfinite(x), "no data").values
 
 
 def layer_drought(D, p, xy):
