@@ -898,7 +898,7 @@ def setup_well_limit(D):
     # bottom of the hard-rock shallow store: depth where 75% of the dug and shallow tube wells are shallower
     j75 = np.argmax(D.dry1 >= 0.75, axis=1)
     D.bottom1 = np.where(hr & D.wl_has & (D.dry1[:, -1] >= 0.75), WL_GRID[j75], np.inf)
-    cap_ = float(os.environ.get("BOTTOM_CAP", "0") or 0)
+    cap_ = float(os.environ.get("BOTTOM_CAP", "25") or 0)  # default 25 m (agreed 25 Dec); BOTTOM_CAP=0 for none
     if cap_ > 0:
         # BOTTOM_CAP=<m> (2026-12-25): the weathered zone is at most this deep, whatever the dug wells say (north
         # Karnataka's MI dug wells reach 38-56 m: wells dug into the fractured zone, not a deeper weathered zone)

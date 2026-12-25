@@ -37,7 +37,7 @@ Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md
 | U3 droughts in a row | E7t | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
 | U4 a new industry | E7t | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
 | U5 how many more borewells | E7t | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
-| U6 works and crops | E7t | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
+| U6 works and crops | E7t | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna; bottom = the smaller of the MI dug-well 75th percentile and 25 m, `BOTTOM_CAP` default); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
 
 Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
 `SY_LAYERS` (rejected: wells much worse, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;

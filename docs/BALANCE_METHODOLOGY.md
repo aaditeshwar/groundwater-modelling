@@ -1434,7 +1434,12 @@ checked as well.
 (50–150 mm) and 66 room of 150 mm or more. "Full" means filled up to $d_0$ (2.6–6.4 m below ground by region), not to
 the surface. The model is wetter than the wells in November (median depth 2.1 m against 3.5 m at 473 wells), so the
 map probably understates the room; 262 MWS have a bucket under 100 mm (basalt 750–1,000 mm: median 161 mm), which
-alone makes them fill. On E7t 83% are full (3,655; E7r 86%), 285 have little room, 396 some, 70 room of 150 mm or more; $d_0$ moved deeper in granite/gneiss above 750 mm (5.2 → 10.7 m and 2.8 → 7.5 m), which makes MWS there look full sooner.
+alone makes them fill. **Bottom capped at 25 m (agreed 25 Dec, `BOTTOM_CAP`, now the default)**: the bottom is the
+smaller of the MI Census dug-well 75th percentile and 25 m. North Karnataka's dug wells reach 38–56 m, which means
+wells dug into the fractured zone, not a weathered zone that deep. Pelletier's thickness is used only as a check: its
+average-thickness layer (median 1.45 m) is not yet understood, and its upland regolith is an uncalibrated model.
+On E7t the cap lowers the median bucket from 478 to 286 mm but hardly changes the classes (82.7% full against
+83.0%), since most MWS fill to $d_0$ well above the bottom; it also gives a bottom to 106 MWS that had none. On E7t 83% are full (3,655; E7r 86%), 285 have little room, 396 some, 70 room of 150 mm or more; $d_0$ moved deeper in granite/gneiss above 750 mm (5.2 → 10.7 m and 2.8 → 7.5 m), which makes MWS there look full sooner.
 
 ### 13.5 U4: a new industry
 
