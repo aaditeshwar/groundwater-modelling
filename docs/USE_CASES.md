@@ -10,9 +10,9 @@ sample results are in `BALANCE_METHODOLOGY.md` §13.
 1. **Build the basin inputs** (once per basin): `scripts/92_run_subbasin_pipeline.py`.
 2. **Calibrate** (once, or when inputs change): `scripts/94_run_variant.py <run name> <switches>`. The run folder
    (`gw-var/<run name>`) keeps the fitted parameters and a `switches.json` with the run's settings. The current
-   upper Krishna (KRU) default is `E7r` (E7k on the corrected ET table, `ET_TAG=_v2`; `K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
+   upper Krishna (KRU) default is `E7t` (E7k on the corrected ET table, `ET_TAG=_v2`, with the deep store held near the class value where a region has few deep wells, `DEEP_SHRINK=10`; `K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
    GAUGE_SCREEN=1 STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9 GRACE=grace_KRU_yearly.csv GRACE_W=100 ANCHOR=none
-   A_MAX=2 LAT_CAP=1 ET_TAG=_v2`); E7k (same without `ET_TAG`) until 25 Dec 10:00, `E5scr` before that.
+   A_MAX=2 LAT_CAP=1 ET_TAG=_v2 DEEP_SHRINK=10`); E7r (without `DEEP_SHRINK`) 10:00–11:00, E7k (without either) until 25 Dec 10:00, `E5scr` before that.
 3. **Query**: `python scripts/96_query.py gw-var/<run> usecase=<U1..U6> mws=<uid> [parameters]`.
 
 The query reads the run's `switches.json`, so the model is simulated with the settings it was fitted with. For a
@@ -32,12 +32,12 @@ Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md
 
 | Use-case | Run | Switches at query time | Why |
 |---|---|---|---|
-| U1 water table, U1.1 village balance (past years) | E7r | none | E7k's model on the corrected recharge-timing table (§12.7 of the methodology; E7k rests on the faulty one): wells with districts left out 4.03 m (3.93 m without one Khanapur borewell, as E7k), shallow 3.50 m, baseflow r 0.56, storage matching GRACE; the well limit, deep lateral flow, layered Sy and terrain did not improve the fit |
-| U2 rabi water (past years; future with `years=`) | E7r | none | as U1; pumping is an input for past years, so a limit adds nothing there |
-| U3 droughts in a row | E7r | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
-| U4 a new industry | E7r | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
-| U5 how many more borewells | E7r | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
-| U6 works and crops | E7r | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
+| U1 water table, U1.1 village balance (past years) | E7t | none | E7k's model on the corrected recharge-timing table (§12.7 of the methodology; E7k rests on the faulty one): with the deep store held where deep wells are few: wells with districts left out 3.96 m, shallow 3.52 m, deep 6.23 m, baseflow r 0.57, storage matching GRACE, baseflow r 0.56, storage matching GRACE; the well limit, deep lateral flow, layered Sy and terrain did not improve the fit |
+| U2 rabi water (past years; future with `years=`) | E7t | none | as U1; pumping is an input for past years, so a limit adds nothing there |
+| U3 droughts in a row | E7t | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
+| U4 a new industry | E7t | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
+| U5 how many more borewells | E7t | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
+| U6 works and crops | E7t | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
 
 Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
 `SY_LAYERS` (rejected: wells much worse, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
@@ -246,6 +246,8 @@ drainage threshold, so mostly in the dry season.
 like 2024, the rest of the year and pumping as 2024; extra May depth per MWS in classes. `layer=room`: room left in
 the weathered zone after the monsoon (`SHALLOW_BOTTOM=1`) and how often it is full, which says where works can add
 storage (supply side) and where the answer is demand side. Outputs in the run folder (`data/processed/map_*.csv`,
-`figures/map_*.png`). On E7r: drought median extra fall 0.57 m shallow, 0.52 m deep; 287 MWS (6%) still shallower
-after the drought (recharge timing in the soil bucket); 86% of hard-rock MWS full after the monsoon in most years,
-read with care where $d_0$ is deep (granite/gneiss above 750 mm, $d_0$ 7.5–10.7 m). U5.1 (borewell headroom) to come.
+`figures/map_*.png`). `layer=headroom` (U5.1): new bores of 25 m3/day added in batches of MWS that do not touch, the most bores before a
+lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (`depth_limit=`); each MWS is tested
+alone, so headrooms do not add up. On E7t: drought median extra fall 0.62 m shallow, 0.58 m deep; 360 MWS (8%)
+shallower after the drought (shown as their own class: uncertain, not drought-proof); 83% of hard-rock MWS full
+after the monsoon in most years ("full" = up to $d_0$, not the surface); headroom median 20 bores (2.3 per 100 ha).

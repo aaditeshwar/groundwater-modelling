@@ -1264,7 +1264,14 @@ that times the recharge would be computed after recharge was taken out of the bu
 accounting, where recharge should be subtracted. E7t tests `DEEP_SHRINK=10`: a hard-rock region's deep-store
 parameters (sy2, sd2, leakage c, deep share f) get a prior width of SIG_REGION × √(n_deep/10), at least a fifth,
 recounted in each left-out fold without that fold's wells; KRU has 52 deep wells, and 10 of its 12 hard-rock regions
-have fewer than 10 (three none). 53 now saves each fold's parameters (`closed_fold_params.csv.gz`). Next after that: tie sd2 and leakage more firmly to the
+have fewer than 10 (three none). 53 now saves each fold's parameters (`closed_fold_params.csv.gz`). E7t (1,168 s): all wells 3.96 m (E7r 4.03),
+shallow 3.52 (3.50), deep 6.23 (6.67), later years 3.18 (3.20), baseflow RMSE 0.79, r 0.57, KGE 0.12 (0.81, 0.55,
+0.07), storage +36.5 mm/yr (r 0.92). The Khanapur borewell left out: RMSE 10.3 m, r 0.94 (E7r 20.9 m, r −0.45), every
+predicted change now of the right sign; without it all 3.94 m in both, deep 6.15 against 6.22 m. In the full fit
+the region's sd2 is 0.025 (E7r 0.008), so a millimetre moves the level a third as much. With Belagavi left out the
+region's deep parameters still sit 5–10 prior widths from the class value (sy2, sd2, leakage c), so something besides
+deep wells pulls them, likely shallow wells through leakage; and the hard-rock class deep share f moves from 0.44 to
+0.78, so that share leans on one district. **E7t is the KRU default.** Not done: tie sd2 and leakage more firmly to the
 hard-rock mean where a region has few deep wells; save each left-out fold's parameters.
 
 ## 13. Use-cases: methods and sample results
@@ -1393,7 +1400,7 @@ May after the second year, shallow and deep store, in classes. Only the kharif d
 pumping in every season, are the normal year's, so the map shows what the rain does. The first version, which
 replayed whole years, put 27% of MWS shallower after the drought: more March–May recharge in 2023 than in 2024, and
 CoRE's lower 2023 kharif pumping cutting the leakage to the deep store. With the kharif alone 16% stayed shallower,
-which led to the input bug above. On E7r the median extra fall is 0.57 m (shallow) and 0.52 m (deep), p90 2.4 and 2.0 m; 287 MWS (6%) stay shallower in the shallow store (12 in the deep), still from the bucket's recharge timing, to be checked with the v3 table.
+which led to the input bug above. On E7t the median extra fall is 0.62 m (shallow) and 0.58 m (deep), p90 2.4 and 2.1 m; 360 MWS (8%) stay shallower in the shallow store (12 in the deep; E7r 287), from the bucket's recharge timing; the map shows them as a class of their own, to be read as uncertain, not drought-proof.
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 
@@ -1402,7 +1409,7 @@ which led to the input bug above. On E7r the median extra fall is 0.57 m (shallo
 (50–150 mm) and 66 room of 150 mm or more. "Full" means filled up to $d_0$ (2.6–6.4 m below ground by region), not to
 the surface. The model is wetter than the wells in November (median depth 2.1 m against 3.5 m at 473 wells), so the
 map probably understates the room; 262 MWS have a bucket under 100 mm (basalt 750–1,000 mm: median 161 mm), which
-alone makes them fill. On E7r 86% are full (3,805), 288 have little room, 248 some, 65 room of 150 mm or more; $d_0$ moved deeper in granite/gneiss above 750 mm (5.2 → 10.7 m and 2.8 → 7.5 m), which makes MWS there look full sooner.
+alone makes them fill. On E7t 83% are full (3,655; E7r 86%), 285 have little room, 396 some, 70 room of 150 mm or more; $d_0$ moved deeper in granite/gneiss above 750 mm (5.2 → 10.7 m and 2.8 → 7.5 m), which makes MWS there look full sooner.
 
 ### 13.5 U4: a new industry
 
@@ -1500,14 +1507,15 @@ going dry in a bad year?"
 
 ![U5 for a community: (a) the extra yearly fall of the borewell level over the last eight years with N new borewells, against a limit of 10 cm a year (method A); (b) the extra share of existing open wells and borewells that go dry in the driest May, from the well depths of the Minor Irrigation Census, against a limit of 5% (method B).](figures/fig_uc_u5_kru.png){width=85%}
 
-*U5.1 map (`97_maps.py layer=headroom`, E7r).* New bores of 25 m³/day for 60 rabi and 60 summer days are added
+*U5.1 map (`97_maps.py layer=headroom`, first on E7r; E7t below).* New bores of 25 m³/day for 60 rabi and 60 summer days are added
 to many MWS in one replay, in 15 batches whose members neither touch nor share a neighbour or a drainage link
 (distance-2 colouring), for 5 to 640 bores over two cycles of 2017–24; 121 replays take 25 s. The headroom is the
 most bores before the first count that gives a lasting extra decline of the May level above 0.1 m/yr or a May level
 more than 1 m deeper on average over the last cycle (a fall that levels off still dries wells, so the trend alone was
 too lenient: it gave a median of 40 bores). Median 20 bores (2.4 per 100 ha); 68 MWS none, 669 5–10, 3,378 20–40,
 398 80–160, 2 more. The depth test binds almost everywhere (84%), so the 1 m limit sets the map and should be
-chosen with the users. At the example MWS the batched replay gives the same extra decline as the single-MWS query to
+chosen with the users. On E7t: median 20 bores (2.3 per 100 ha); 61 none, 846 5–10, 3,237 20–40, 367 80–160, 4
+more. At the example MWS the batched replay gives the same extra decline as the single-MWS query to
 three decimals, so neighbours in a batch do not interfere. Each MWS is tested alone: the headrooms do not add up over
 a tehsil.
 
