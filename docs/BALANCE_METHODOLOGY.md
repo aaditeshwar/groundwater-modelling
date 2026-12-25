@@ -1433,6 +1433,38 @@ Most of the baseflow gain survives (KGE .26 against .12), and deep wells stay be
 are slightly worse. So E7t stays. What cuts drainage is the baseflow weight, which rests on 3 gauges and 37
 gauge-seasons; a weight between (20) is the next thing to try.
 
+*Diagnostics on the saved runs, no refit (`94_diagnostics.py`, plan A11, 25 December).* Before more refits, four
+checks of what the comparisons above can bear.
+
+(a) *Are the score gaps real?* Paired bootstrap of the left-out predictions (60 tehsils resampled, 14–16 for deep
+wells, so the ranges may be somewhat narrow; baseflow by gauge-year). E8h minus E7t: deep wells −0.40 m (90% range
+−0.70 to −0.17), shallow wells +0.09 m (+0.05 to +0.14), baseflow r +0.08 (+0.04 to +0.12); later years not
+separable from zero except shallow wells, +0.13 m. E8a minus E7t: baseflow r −0.20 (−0.32 to −0.11), wells not
+separable. So the trade-off is real and not noise: E8h gains 0.4 m on borewells and loses 0.1 m on open wells.
+
+(b) *Where the drainage goes (E7t, hard rock, mm).* Drainage is 9.9 / 20.3 / 7.7 in kharif / rabi / summer, 38 a
+year; pumping from the deep store is 18.5 / 16.4 / 17.7, nearly flat, which is doubtful for irrigation and bears on
+the deep store's wrong season (to be traced to its source). Recharge in March–May is 25 mm and recharge from other
+sources 16 mm, which keeps the shallow store draining in summer. The yearly terms sum to a net storage gain of about
+85 mm, which has to be explained before the terms are used further.
+
+(c) *What the baseflow target is.* Above the three scored gauges (003, 007, 040-UKDPUNE) the model drains only
+1–3 mm a year. The observed rabi baseflow comes almost wholly from three years (2019: 17 mm, 2020: 3.6, 2022: 5.1;
+other years under 0.2), while the model gives about 1 mm in every year; observed kharif baseflow by the same filter
+is 140–370 mm against under 1 mm modelled. The target is therefore a wet-year pulse in three catchments that the
+model hardly drains, not the basin's dry-season drainage; raising its weight (E8d–E8h) changed drainage over the
+whole basin to fit it.
+
+(d) *Can the structure fit it?* The E7t parameters replayed over a grid of the hard-rock drainage coefficient
+(×0.25 to ×4) and exponent (fitted, 1.5 to 3): rabi and summer baseflow move together, their ratio never passes
+about 2 where the wells still fit (observed about 200), and no cell beats the fit. The drainage law alone cannot dry
+the streams in summer or give the wet-year pulse; the threshold depth $d_0$, held fixed here, is the next thing to
+vary.
+
+*Consequences.* A slow deep-store source for streams is ruled out (summer baseflow is already too high). The
+baseflow weight should not be raised further on this target. Next (plan A11 rest, A12): the $d_0$ grid, the storage
+closure, the seasonal split of pumping, regulation above the three gauges, then one structural refit.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
