@@ -287,14 +287,19 @@ def main():
                 un = dict(unmet_m3_yr=round(d_un * D.area[i] * 10), unmet_share=round(d_un / max(dem, 1e-9), 3))
             rows.append(dict(bores=nb, extra_m3_year=nb * m3d * (dR + dZ), **un,
                              extra_decline_m_yr=round(np.polyfit(last, z.loc[last].values, 1)[0], 3),
+                             extra_may_depth_m=round(float(z.loc[last].mean()), 2),
                              deepest_may_m=round(smay.loc[last, col].max(), 2),
                              **{f"extra_dry_{k}": (None if dry[k] is None or dry0[k] is None else round(dry[k] - dry0[k], 3))
                                 for k in ("dug", "tube")}))
         t = pd.DataFrame(rows)
         print(t.to_string(index=False))
-        lim, dl = num("limit", 0.1), num("dry_limit", 0.05)
-        a_ok = t[t.extra_decline_m_yr <= lim]
-        print(f"(A) no lasting decline (<= {lim} m/yr): up to {int(a_ok.bores.max()) if len(a_ok) else 0} bores "
+        lim, dl, dlim = num("limit", 0.1), num("dry_limit", 0.05), num("depth_limit", 1.0)
+        # (A) as 97_maps headroom: the most bores before the first count with a lasting extra decline above limit or a
+        # May level more than depth_limit deeper on average over the last cycle
+        bad = (t.extra_decline_m_yr > lim) | (t.extra_may_depth_m > dlim)
+        a_n = int(t.bores[: bad.values.argmax()].max()) if bad.any() and bad.values.argmax() > 0 else \
+            (0 if bad.any() else int(t.bores.max()))
+        print(f"(A) no lasting decline (<= {lim} m/yr) and May level at most {dlim:g} m deeper: up to {a_n} bores "
               f"of those tried")
         if "unmet_share" in t:
             # with WELL_LIMIT, B is the share of pumping that goes unmet (anchored depths, MI Census well depths)
