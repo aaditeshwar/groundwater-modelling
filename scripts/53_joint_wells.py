@@ -552,9 +552,20 @@ def resid(z, D, ob, A):
                            s1_resid(D), grace_resid(D, p, dd1, dd2)])
 
 
+# START_SEED=<n> (2026-12-26, plan A12): the first fit starts from the usual start plus normal noise (sd START_SD,
+# default 0.3, in the fitted z units), to see how far the scores and parameters depend on the start: E8l, E8n and E8o
+# (GRACE weight 100, 200, 300) gave median b of 1.08, 1.80, 1.05 and k of .36 and .03, so the fits do not settle on
+# one solution. MAX_NFEV=<n> overrides the cap of 50 function evaluations per fit (the fits may stop at the cap).
+START_SEED = _os.environ.get("START_SEED", "")
+START_SD = float(_os.environ.get("START_SD", "0.3") or 0.3)
+MAX_NFEV = int(_os.environ.get("MAX_NFEV", "0") or 0)
+
+
 def fit_phys(D, ob, A, z0):
     res = least_squares(resid, z0, args=(D, ob, A), method="trf", diff_step=1e-2,
-                        max_nfev=15 if b49.QUICK else 50)
+                        max_nfev=MAX_NFEV or (15 if b49.QUICK else 50))
+    print(f"    fit: status {res.status} ({'stopped at the evaluation cap' if res.status == 0 else 'converged'}), "
+          f"{res.nfev} evaluations, cost {res.cost:.1f}, optimality {res.optimality:.3g}", flush=True)
     return res.x
 
 
@@ -732,7 +743,11 @@ def main():
 
     # temporal
     tr = ob[ob.year <= 2021].reset_index(drop=True)
-    z, g, coefs, _ = alternate(D, W, tr, D.z0_all)
+    z_start = D.z0_all
+    if START_SEED:
+        z_start = D.z0_all + np.random.default_rng(int(START_SEED)).normal(0, START_SD, len(D.z0_all))
+        print(f"start jittered: seed {START_SEED}, sd {START_SD}", flush=True)
+    z, g, coefs, _ = alternate(D, W, tr, z_start)
     am = amp_values(W, g, coefs, ob.well.unique())
     allp = ob.copy()
     allp["pred_mws"] = predict(D, z, ob)
