@@ -1419,8 +1419,19 @@ about twice GRACE's. Its rabi baseflow is still well under the observed. E8c did
 narrowed $b$ but left the median at 1.29. With the wider bound, $s_{d2}$ goes to about 0.19–0.20 in basalt above
 1,000 mm, so it is still not identified by these data. E7t stays the default.
 
-*Next (running, E8g/E8h):* E8f with $s_{d2}$ back to 0.08, and E8d, each with the GRACE weight tripled (100 → 300), to see
-whether the baseflow gain survives when the storage swing must match GRACE.
+*Holding storage to GRACE (E8g, E8h, tried, not adopted).* E8f with the $s_{d2}$ bound back at 0.08 (E8g) and E8d
+(E8h), each with the GRACE weight tripled (100 → 300):
+
+| Run | LOO all / shallow / deep (m) | Temporal | Baseflow RMSE / r / KGE | GRACE mm/yr (obs 33.8) | Nov>May | $b$ | Drainage, mm/yr | R / Z baseflow, mm |
+|---|---|---|---|---|---|---|---|---|
+| E7t | 3.96 / 3.52 / 6.23 | 3.18 | .79 / .57 / .12 | 36.5 | 381 | 1.46 | 37.5 | .98 / .67 |
+| E8g | 3.96 / 3.60 / 5.91 | 3.21 | .74 / .61 / .26 | 47.2 | 184 | 2.28 | 10.3 | 1.32 / .40 |
+| E8h | 3.96 / 3.61 / 5.83 | 3.24 | .74 / .62 / .26 | 43.6 | 224 | 2.89 | 12.6 | 1.32 / .43 |
+
+Most of the baseflow gain survives (KGE .26 against .12), and deep wells stay better than E7t, but storage still gains
+10–13 mm/yr more than GRACE, drainage stays at a third of E7t's or less, and shallow wells and the later-years test
+are slightly worse. So E7t stays. What cuts drainage is the baseflow weight, which rests on 3 gauges and 37
+gauge-seasons; a weight between (20) is the next thing to try.
 
 ## 13. Use-cases: methods and sample results
 
