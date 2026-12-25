@@ -730,6 +730,7 @@ def main():
                              **b49.metrics(gg.ddtw, gg[m])))
         rows.append(dict(test="temporal", subset=sub, target="anomaly", method="pred",
                          **b49.metrics(gg.ddtw - gg.clim, gg.hybrid - gg.clim)))
+    tep.round(3).to_csv(P / "jointw_predictions_temporal.csv.gz", index=False)  # per change, for scores by year
     print(f"temporal done ({time.time() - t0:.0f}s)", flush=True)
 
     sf_rows = []
