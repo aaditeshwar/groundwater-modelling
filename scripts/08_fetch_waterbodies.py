@@ -19,7 +19,7 @@ Output:
   data/interim/waterbodies_basin.csv.gz   one row per waterbody x year: wb_id, type, on_drainage_line,
                                           max_stream_order, max_catchment_ha, area_ored_ha, mws_uid_list, year,
                                           area_ha, k, kr, krz (%)
-  data/interim/waterbody_spread_mws.csv.gz  per MWS x water year x season (K, R, Z) x class (river, drainage,
+  data/interim/waterbody_spread_mws_api.csv.gz  per MWS x water year x season (K, R, Z) x class (river, drainage,
                                           canal, other): water spread ha (a waterbody touching several MWS is
                                           split equally among them)
 Seasonal spread: K = area x k/100, R = area x kr/100, Z = area x krz/100 (water present through that season).
@@ -39,7 +39,7 @@ f07 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(f07)
 OUT = ROOT / "data" / "raw" / "core_stack" / "waterbodies"
 TABLE = ROOT / "data" / "interim" / "waterbodies_basin.csv.gz"
-SPREAD = ROOT / "data" / "interim" / "waterbody_spread_mws.csv.gz"
+SPREAD = ROOT / "data" / "interim" / "waterbody_spread_mws_api.csv.gz"  # 08b writes the main table
 
 
 def fetch(pilots, key_file, sleep):
