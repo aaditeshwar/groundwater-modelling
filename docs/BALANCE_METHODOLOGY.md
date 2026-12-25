@@ -797,7 +797,9 @@ season (gauges); skill is against predicting no change.
 | *E7b* | *E7a + rain-recharge factor fitted (`ANCHOR=none`)* | **3.89** / **0.52** / **0.28** | **3.49** / **0.53** / **0.28** | **5.99** / **0.53** / **0.28** | 3.19 / 0.54 | 0.80 / +0.13 / 0.55 / 0.10 |
 | *E7d* | *E7b + GRACE (weight 1)* | 3.92 / 0.51 / 0.27 | 3.48 / 0.53 / 0.28 | 6.16 / 0.48 / 0.24 | 3.17 / 0.55 | 0.80 / +0.15 / 0.56 / 0.09 |
 | *E7f* | *E7b + GRACE (weight 100)* | 3.96 / 0.50 / 0.25 | 3.53 / 0.51 / 0.26 | 6.18 / 0.48 / 0.23 | 3.21 / 0.53 | 0.80 / +0.14 / 0.56 / 0.10 |
-| E7g | E7f with the recharge factor capped at 2 (`A_MAX=2`): new KRU default | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
+| E7g | E7f with the recharge factor capped at 2 (`A_MAX=2`) | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
+| *E7j* | *E7g + `SPILL=1` (water above the surface to the stream as drainage)* | 4.16 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.50 / 0.39 / 0.15 | 3.24 / 0.50 | 1.68 / +1.20 / 0.04 / −1.82 |
+| E7k | E7g + lateral flow capped (`LAT_CAP=1`): new KRU default | **3.93** / **0.51** / **0.26** | **3.50** / **0.52** / **0.27** | 6.15 / 0.50 / 0.24 | 3.18 / 0.54 | 0.80 / +0.14 / 0.56 / 0.09 |
 | *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
 | *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
 | *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
@@ -1177,10 +1179,21 @@ so their factor is set by it. The shallow-trend target (E7h, E7i) has little eff
 the deep wells worse in Bagalkot and Belagavi (E7i: 7.67 m): not adopted. One region shows the recharge factor is
 poorly pinned: basalt 750–1,000 mm moves from 3.9 to 1.1 times CGWB between E7d and E7f with little change in fit.
 
-**E7g becomes the KRU default** (stage-1 prior σ 1.9, GRACE weight 100, recharge factor fitted up to 2): better than
-E5scr on every group of wells with districts left out and on baseflow, storage matching GRACE. Still open: the water
-dropped at the surface (to test: E7g with `SPILL=1`, watching baseflow), the three alluvium MWS, and why the wells
-ask for more recharge than CGWB's (the fixed hard-rock specific yield is the first suspect).
+E7g was better than E5scr on every group of wells with districts left out and on baseflow, with storage matching
+GRACE. Two fixes followed. *Lateral flow capped* (`LAT_CAP=1`, E7k): the overshoot was wider than Gokak (15 MWS had
+seasonal lateral flows above 1,000 mm in E7g, none in E7k); with the cap the wells improve again (all 3.93 m, shallow
+3.50 m, deep 6.15 m), baseflow and storage are unchanged (mean +37 mm a year, r 0.93 with GRACE). *Water above the
+surface:* sent to the stream as drainage (`SPILL=1`, E7j) it closes the books but makes the modelled baseflow about
+three times the observed (bias +1.20 in log) and the wells worse: rejected; physically this water is mostly quick
+(saturation-excess) runoff, not baseflow. `SPILL_QUICK=1` books it as its own term, quick runoff, which closes the
+balance (about 55 mm a year in E7k) without changing depths, drainage or scores (E7l, the same scores as E7k
+expected).
+
+**E7k is the KRU default** (E7g + `LAT_CAP=1`; with `SPILL_QUICK=1` once E7l confirms): stage-1 prior σ 1.9, GRACE
+weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells
+4.08 → 3.93 m (skill 0.21 → 0.26), shallow 3.59 → 3.50 m, deep 6.56 → 6.15 m, baseflow r 0.39 → 0.56. Still open: the
+quick spill does not yet reach the stream network downstream, and why the wells ask for more recharge than CGWB's
+(the three basalt regions sit at the cap; the fixed hard-rock specific yield is the first suspect).
 
 ## 13. Use-cases: methods and sample results
 
