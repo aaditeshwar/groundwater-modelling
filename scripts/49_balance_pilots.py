@@ -139,6 +139,13 @@ SY1 = {"alluvium": 0.12, "basalt": 0.02, "granite_gneiss": 0.015, "sedimentary":
 #   which sets the long-term trend. Within the year d2 = d2(June) - cumulative dS2 / (1000 sy2); at the end of the
 #   summer season it is set to d2(June) - net yearly dS2 / (1000 sd2). sd2 fitted per region (0.2-8%, prior 1.5%).
 DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
+# DUAL_ADD=1 (2026-12-25): with DUAL_S2, the deep head is a slow drained level (sd2) moved every season, plus an
+#   elastic swing (sy2) for the season's departure from the usual seasonal path (the running mean of past years' net
+#   change, spread by days), which is zero in May. Before, November and February used sy2 for the whole change since
+#   June and May used sd2: a kharif deficit dropped November by several metres and May all but undid it with no water
+#   coming in (381 hard-rock MWS, 27% of basalt < 750 mm, November > 2 m deeper than May in E7t)
+DUAL_ADD = os.environ.get("DUAL_ADD", "0") == "1"
+FRAC_YEAR = np.cumsum(np.array([153.0, 120.0, 92.0])) / 365.0
 CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
 # where < 20 % of both-level pairs fall over the monsoon by > 1 m; never scored in validation
@@ -957,6 +964,7 @@ def simulate(D, p, keep=False):
         D.dis_cap = np.array([FALL_M_MONTH.get(t, 0.185) for t in D.subtype]) * p["sy1"] * 1000 / 30.0
     d1, d2 = D.d1_0.copy(), D.d2_0.copy()
     d2y, cum2 = d2.copy(), np.zeros(n)  # DUAL_S2: deep head at the start of the water year, cumulative dS2
+    ymean2 = np.zeros(n)  # DUAL_ADD: running mean of the deep store's net yearly change (mm)
     off1, off2 = np.zeros(n), np.zeros(n)  # WELL_LIMIT: measured minus modelled depth, set each November
     dd1 = np.zeros((n, len(YEARS), 3))
     dd2 = np.zeros_like(dd1)
@@ -1115,7 +1123,16 @@ def simulate(D, p, keep=False):
             a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
             nd1 = np.clip(d1 + a1, 0.0, 200.0)
             nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
-            if DUAL_S2:
+            if DUAL_S2 and DUAL_ADD:
+                cum2 = cum2 + dS2
+                slow = d2y - cum2 / (p["sd2"] * 1000)
+                # no swing in the first year (no usual path yet) nor in May
+                swing = 0.0 if (s == 2 or yi == 0) else -(cum2 - FRAC_YEAR[s] * ymean2) / (p["sy2"] * 1000)
+                nd2 = np.where(hr, np.clip(slow + swing, 0.0, 300.0), nd1)
+                if s == 2:
+                    ymean2 = np.where(yi == 0, cum2, 0.5 * ymean2 + 0.5 * cum2)
+                    d2y, cum2 = nd2.copy(), np.zeros(n)
+            elif DUAL_S2:
                 cum2 = cum2 + dS2
                 sto = p["sy2"] if s < 2 else p["sd2"]  # elastic within the year, drained for the year's net change
                 nd2 = np.where(hr, np.clip(d2y - cum2 / (sto * 1000), 0.0, 300.0), nd1)
