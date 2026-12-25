@@ -464,15 +464,18 @@ def load():
               f"water share K {np.median(D.wshare[:, :, 0]):.4f}; industry median {np.median(ind):.2f} mm/yr, "
               f"90th pct {np.quantile(ind, 0.9):.2f}")
     if os.environ.get("Z_RECH", "keep") != "keep":
-        # Z_RECH=next|none (2026-12-25): the soil bucket's March-May spill gave dry-season rises of the water table in
+        # Z_RECH=next|none|carry:<f> (2026-12-25): the soil bucket's March-May spill gave dry-season rises of the water table in
         # 10% of MWS-years (2017, 2021: up to 5 m) that the wells do not show (rises > 1 m in 9% of their Nov-May pairs,
         # the model's 24-34%). Dry soil and high ET in the hot season take most pre-monsoon rain, and CGWB's May
         # readings are made before the late-May storms. next: move that recharge to the following monsoon (same yearly
         # total); none: drop it.
+        # carry:f: a share f moves to the next monsoon, the rest is lost to the hot season's ET
         zr = D.rshape[:, :, 2].copy()
         D.rshape[:, :, 2] = 0.0
-        if os.environ["Z_RECH"] == "next":
-            D.rshape[:, 1:, 0] += zr[:, :-1]
+        zmode = os.environ["Z_RECH"]
+        fcar = 1.0 if zmode == "next" else float(zmode.split(":")[1]) if zmode.startswith("carry:") else 0.0
+        if fcar > 0:
+            D.rshape[:, 1:, 0] += fcar * zr[:, :-1]
         print(f"Z_RECH={os.environ['Z_RECH']}: March-May recharge share moved/dropped (median {np.median(zr):.2f})",
               flush=True)
 
