@@ -89,6 +89,13 @@ def setup():
     if ke.exists() and D.kre_names:
         u = pd.read_csv(ke).set_index("group").u
         zk[D.n_kc:] = [u.get(g, 0.0) for g in D.kre_names]
+    zf_ = P / "jointw_zfinal.npy"
+    if zf_.exists():
+        # full precision where the run saved it (the CSV files above are rounded to 3 decimals, which moved
+        # thresholds such as channel seepage at d0 and put a replay up to 2-3 m off at a few MWS; 93, 25 Dec)
+        zf = np.load(zf_)
+        if len(zf) == len(zp) + len(zl) + len(zk):
+            zp, zl, zk = zf[:len(zp)], zf[len(zp):len(zp) + len(zl)], zf[len(zp) + len(zl):]
     j52.apply_withdrawal(D, zl)
     D.use_reset = False
     return D, j53.params(D, zp, zk)
