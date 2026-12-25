@@ -64,6 +64,14 @@ DAYS = np.array([153.0, 120.0, 92.0])
 B_CHANNEL = 0.05
 RET = np.array([0.30, 0.20, 0.20])
 YEARS = list(range(2017, 2025))
+# NOWCAST=<water year> (2026-12-25, plan A3): add water years up to that one to the inputs, for queries that step a
+# saved run forward (96_query.py start=now years=2025); never for fitting. CoRE's fortnightly rain, runoff and ET
+# reach June 2026; inputs that end in 2024 (pumping, ET by cover, homes and animals) are carried forward from 2024,
+# and the recharge timing of the new years is 2024's scaled by the season's rain surplus against 2024's
+NOWCAST = int(os.environ.get("NOWCAST", "0") or 0)
+NFIT = len(YEARS)
+if NOWCAST > YEARS[-1]:
+    YEARS = list(range(2017, NOWCAST + 1))
 NAMES = ["a", "sy1", "k", "d0", "logT", "sy2", "c", "s", "e", "b", "f", "sd2", "logT2", "sym"]
 # bounds and priors per class (hard-rock-only parameters unused on alluvium)
 BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5, 20.0), logT=(np.log(10), np.log(5000)),
@@ -407,7 +415,7 @@ def load():
                 a[D.ix[u], yi[y], s] = v
         return a
     D.sp, D.dg, D.q = cube("sp"), cube("dg"), cube("runoff_mm")
-    mean_sp = D.sp.sum(axis=2).mean(axis=1)
+    mean_sp = D.sp[:, :NFIT].sum(axis=2).mean(axis=1)  # NFIT: years the runs are fitted on (NOWCAST adds years)
     rr = np.array(cgwb_rain_recharge(uids).values, dtype=float)
     for c in ["alluvium", "hard_rock"]:
         m = D.cls == c
@@ -431,7 +439,8 @@ def load():
     D.wshare, D.treegw = np.zeros((D.n, ny, ns)), np.zeros((D.n, ny, ns))
     D.ind1, D.ind2 = np.zeros((D.n, ns)), np.zeros((D.n, ns))
     pk = cube("precip_mm")[:, :, 0]
-    D.kratio = np.nan_to_num(pk / np.where(pk.mean(axis=1) > 0, pk.mean(axis=1), np.nan)[:, None], nan=1.0)
+    pkm = pk[:, :NFIT].mean(axis=1)
+    D.kratio = np.nan_to_num(pk / np.where(pkm > 0, pkm, np.nan)[:, None], nan=1.0)
     D.pa1, D.pa2 = np.zeros((D.n, ny, ns)), np.zeros((D.n, ny, ns))
     if SY_NORMS:
         sn = pd.read_csv(P / "sy_norms_mws.csv", dtype={"uid": str}).set_index("uid").sy_rec
@@ -459,7 +468,7 @@ def load():
         D.treegw[ii, yy, ss] = e.tree_gw.fillna(0).values
         spill = np.zeros((D.n, ny, ns))
         spill[ii, yy, ss] = e.spill.fillna(0).values
-        ms = spill.sum(axis=2).mean(axis=1)
+        ms = spill[:, :NFIT].sum(axis=2).mean(axis=1)
         sh = np.nan_to_num(spill / np.where(ms > 0, ms, np.nan)[:, None, None])
         has = ms > 0
         D.rshape[has] = sh[has]
@@ -496,6 +505,9 @@ def load():
     hr = D.cls == "hard_rock"
     D.W1 = np.where(hr[:, None, None], D.W1, D.W)
     D.W2 = np.where(hr[:, None, None], D.W2, 0.0)
+
+    if NOWCAST:
+        carry_forward(D)
 
     # routing of runoff from upstream pilot MWS
     con = pd.read_csv(I / "mws_connectivity.csv.gz", dtype={"uid": str})
@@ -682,6 +694,32 @@ def load():
     if WELL_LIMIT or SHALLOW_BOTTOM or SY_LAYERS:
         setup_well_limit(D)
     return D
+
+
+def carry_forward(D, last_fit=2024):
+    """NOWCAST: fill the years after last_fit in the yearly input cubes that their tables lack (all zero) with
+    last_fit's values, and scale the recharge timing by the rain surplus of each season against last_fit's"""
+    j0 = YEARS.index(last_fit)
+    from_fortnight = {"sp", "dg", "q", "kratio"}
+    filled = []
+    for name, v in list(vars(D).items()):
+        if name in from_fortnight or not isinstance(v, np.ndarray) or v.ndim < 2 or v.shape[0] != D.n \
+                or v.shape[1] != len(YEARS):
+            continue
+        for j in range(j0 + 1, len(YEARS)):
+            # per MWS: rows with nothing in the new year but something in last_fit
+            ax_ = tuple(range(1, v[:, j].ndim))
+            rows = (~np.any(v[:, j] != 0, axis=ax_) if ax_ else v[:, j] == 0) & \
+                (np.any(v[:, j0] != 0, axis=ax_) if ax_ else v[:, j0] != 0)
+            if not rows.any():
+                continue
+            v[rows, j] = v[rows, j0]
+            if name == "rshape":
+                ratio = np.clip(np.nan_to_num(D.sp[:, j] / np.where(D.sp[:, j0] > 0, D.sp[:, j0], np.nan), nan=1.0),
+                                0.0, 3.0)
+                v[rows, j] = v[rows, j0] * ratio[rows]
+            filled.append(f"{name} {YEARS[j]} ({rows.sum()} MWS)")
+    print("NOWCAST: carried forward from " + str(last_fit) + ": " + (", ".join(filled) or "nothing"), flush=True)
 
 
 def set_deep_shrink(D, exclude=None, quiet=False):

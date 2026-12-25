@@ -395,6 +395,26 @@ def main():
         t, _, s_, _ = compare(x1, x2 if x2.any() else None, cyc, label, cap=cap)
         print(f"{label}: change of the water level in May, m (negative = water higher):")
         print(t[["step", "water_year", "dtw1", "dtw2"]].round(2).to_string(index=False))
+    elif UC == "NOW":
+        # nowcast (plan A3): the saved run stepped forward from its last state (start=now) through new water years
+        # (years=2025 with NOWCAST=2025 so the inputs hold them); the levels of November and May, against the same
+        # seasons of the run's last fitted year. The test of this mode is the later-years test (fitted on 2017-21,
+        # scored on 2022-23): stepping through a fitted year only reproduces the fit
+        if ARGS.get("start") != "now" or "years" not in ARGS:
+            sys.exit("usecase=NOW needs start=now years=<new water years> (and NOWCAST=<last of them>)")
+        b = s95.simulate_seq(D, p, cyc)
+        x = b[(b.uid == u) & b.season.isin(["K", "Z"])][["water_year", "season", "dtw1", "dtw2"]].copy()
+        f_fit = RUN / "data" / "processed" / "jointw_pilots_mws.csv.gz"
+        e = pd.read_csv(f_fit, dtype={"uid": str}, usecols=["uid", "year", "season", "dtw1", "dtw2"])
+        e = e[(e.uid == u) & (e.year == e.year.max())].set_index("season")
+        x["dtw1_last_fitted"] = x.season.map(e.dtw1)
+        x["dtw2_last_fitted"] = x.season.map(e.dtw2)
+        x["month"] = np.where(x.season == "K", "November " + x.water_year.astype(str),
+                              "May " + (x.water_year + 1).astype(str))
+        t = x.drop(columns="season")
+        print(f"nowcast: depth to water (m below ground), against the same season of {int(e.index.size and e.year.max())} "
+              f"(last fitted year)")
+        print(t.round(2).to_string(index=False))
     else:
         sys.exit(f"unknown usecase {UC}")
     t.to_csv(P_OUT / f"query_{OUT}.csv", index=False)
