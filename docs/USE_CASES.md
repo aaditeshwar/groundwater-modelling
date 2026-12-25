@@ -241,6 +241,34 @@ water from the stream in the monsoon and return part of it in the dry season (dr
 Seepage changes only where the stream loses water to the ground: in the model, where the water table is below the
 drainage threshold, so mostly in the dry season.
 
+### U3.1: Which MWS suffer most in a run of droughts? (map)
+
+`python scripts/97_maps.py <run> layer=drought`. Two replays of the whole basin: two kharifs like the driest
+(2023) against two like a normal one (2024), the rest of the year and pumping as 2024. Output per MWS: extra May depth
+after the second drought year, shallow and deep store, in classes; MWS that come out shallower are their own class
+(uncertain, not drought-proof). Methodology §13.9.
+
+### U5.1: How many more borewells can each MWS take? (map)
+
+`python scripts/97_maps.py <run> layer=headroom [depth_limit=1] [limit=0.1]`. Method A of U5 for every MWS at once,
+in batches of MWS that neither touch nor share a neighbour or drainage link. Headroom = the most new bores (25 m³/day,
+60 rabi + 60 summer days) before a lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (the
+precautionary limit). Each MWS is tested alone, so headrooms do not add up. Methodology §13.10.
+
+### Storage room: where can works add water? (map)
+
+`python scripts/97_maps.py <run> layer=room`. Room left in the weathered zone after the monsoon (bottom = MI dug-well
+75th percentile, at most 25 m) and the share of years it is full: full most years → demand side; room → supply side.
+Methodology §13.11.
+
+### Nowcast: what does this year look like?
+
+`python scripts/96_query.py <run> usecase=NOW mws=<uid> start=now years=2025 NOWCAST=2025`. Methodology §13.12.
+
+### Figures
+
+`python scripts/fig_query.py <query name>` draws the community figure of any query from what it wrote.
+
 ## 4. Planned (not yet in the script)
 
 - U1 and U2 for past years read from the calibrated run, with uncertainty ranges; depth ranges to be saved by the
