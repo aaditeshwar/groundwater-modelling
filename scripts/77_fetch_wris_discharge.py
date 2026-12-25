@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = "https://indiawris.gov.in/Dataset/River Water Discharge"
 SIZE = 1000
 S = requests.Session()
-S.headers.update({"Accept": "application/json", "User-Agent": "groundwater-modelling (IIT Delhi research)"})
+S.headers.update({"Accept": "application/json"})  # generic User-Agent (agreed 25 Dec 2026): names no project or institution
 
 
 def repaired_bundle(host="indiawris.gov.in"):
