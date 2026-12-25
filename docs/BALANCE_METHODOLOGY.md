@@ -1484,7 +1484,19 @@ baseflow, so the loss follows the leakage timing (less water left in the shallow
 not the stepping; the baseflow score rests on 4 gauges and 37 gauge-seasons. E9c adds `SUB_SHAPE=1` (part 2: each
 season's recharge spread by CoRE's fortnightly rain surplus, channel inflow by runoff, pumping by the irrigation
 deficit), running; replayed with E9a's parameters it gives 308 reversals and a deep dry-season gain of 6 mm, so the
-input shapes alone do not settle the dry season either. (Replays and queries through 95 now read the run's full-precision parameters;
+input shapes alone do not settle the dry season either. E9c (8,250 s): worse than E9a on every well test (all 4.00 m,
+shallow 3.60, deep 6.10, later years 3.17), reversal 354, baseflow r 0.31; only storage comes closer to GRACE (+34.1
+mm/yr). Not adopted; SUB_SHAPE dropped for now.
+
+*Why baseflow falls (gauge check, 25 Dec).* At the three scored KRU gauges the rivers carry 3.91 mm in the rabi and
+0.02 mm in the summer (means; the median rabi season is 0.05 mm and one, 040 in 2019, 37.8 mm). E7t gives 0.98 and
+0.67: too little in the rabi and far too much in the summer, so its drainage is already too even; E8a, E9a and E9c
+give 0.77–0.78 and 0.70–0.71, and 87% of the extra error is the rabi. The drainage exponent b collapses towards 1 as
+the scheme changes (median 1.46 in E7t, 1.31 E8a, 1.11 E9a, 1.02 E9c in hard rock): near-linear drainage carries
+on into the summer. The wells pull towards it and the three gauges against it, and with 37 gauge-seasons the wells
+win; the deep store's sd2 sits at its 0.08 bound in E8a, E9a and E9c. Choices for the next runs (asked of the user):
+hold b near E7t's values (or a tighter prior) in E8a/E9a; a larger weight on the baseflow targets; a prior or
+higher bound for sd2. (Replays and queries through 95 now read the run's full-precision parameters;
 the 3-decimal CSV files had put a few MWS up to 2–3 m off.)
 
 *E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
