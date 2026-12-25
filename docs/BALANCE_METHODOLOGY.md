@@ -1219,7 +1219,12 @@ fitting on 2017–21 and predicting ahead: without the pre-monsoon recharge the 
 emptier and takes in too much (2022 storage +47 mm in E7m against +10 in E7k and −27 in GRACE). The choice between E7k
 (better on later years and GRACE's yearly pattern, r 0.93 against 0.74) and E7m (better on districts left out, on
 the dry-season changes, no false rises) is left open for now; E7k stays the default and U1 marks its May levels of
-2017 and 2021 as uncertain. The temporal-test predictions are now saved (53), so they can be scored by year.
+2017 and 2021 as uncertain. The temporal-test predictions are now saved (53). Split by year (E7k2 and E7m2, reruns of E7k and E7m;
+E7k2 reproduces E7k's scores exactly, so the runs are repeatable), the whole gap is the 2022 monsoon at shallow wells:
+the wells rose 2.10 m on average, E7m predicts 3.22 m (RMSE 3.86 m) and E7k 1.22 m (2.84 m). Elsewhere E7m is level or
+better (November 2022–May 2023, shallow: 2.58 against 2.92 m; 2023 monsoon: 2.61 against 2.65 m). E7m's weakness is
+one unusual monsoon after a very wet March–May, not a general failure ahead; E7k undershoots the same monsoon by
+nearly as much. With a test of 2022 and one more monsoon, this does not settle the choice by itself.
 
 **E7k is the KRU default** (E7g + `LAT_CAP=1`): stage-1 prior σ 1.9, GRACE
 weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells
