@@ -1261,7 +1261,10 @@ worsen (3.58 against 3.50 m; Radhanagari, Khanapur, Gaganbavda) and the later-ye
 storage +30.5 mm/yr (r 0.92). Without the Khanapur well: all 3.97 against 3.94 m, deep 6.10 against 6.22 m. **Not
 adopted**: no better on the wells, the table depends on a fitted run, and it is circular for timing, since the spill
 that times the recharge would be computed after recharge was taken out of the bucket; v3 stays for the ET and tree
-accounting, where recharge should be subtracted. Next: tie sd2 and leakage more firmly to the
+accounting, where recharge should be subtracted. E7t tests `DEEP_SHRINK=10`: a hard-rock region's deep-store
+parameters (sy2, sd2, leakage c, deep share f) get a prior width of SIG_REGION × √(n_deep/10), at least a fifth,
+recounted in each left-out fold without that fold's wells; KRU has 52 deep wells, and 10 of its 12 hard-rock regions
+have fewer than 10 (three none). 53 now saves each fold's parameters (`closed_fold_params.csv.gz`). Next after that: tie sd2 and leakage more firmly to the
 hard-rock mean where a region has few deep wells; save each left-out fold's parameters.
 
 ## 13. Use-cases: methods and sample results
