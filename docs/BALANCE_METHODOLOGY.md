@@ -1491,6 +1491,17 @@ going dry in a bad year?"
 
 ![U5 for a community: (a) the extra yearly fall of the borewell level over the last eight years with N new borewells, against a limit of 10 cm a year (method A); (b) the extra share of existing open wells and borewells that go dry in the driest May, from the well depths of the Minor Irrigation Census, against a limit of 5% (method B).](figures/fig_uc_u5_kru.png){width=85%}
 
+*U5.1 map (`97_maps.py layer=headroom`, E7r).* New bores of 25 m³/day for 60 rabi and 60 summer days are added
+to many MWS in one replay, in 15 batches whose members neither touch nor share a neighbour or a drainage link
+(distance-2 colouring), for 5 to 640 bores over two cycles of 2017–24; 121 replays take 25 s. The headroom is the
+most bores before the first count that gives a lasting extra decline of the May level above 0.1 m/yr or a May level
+more than 1 m deeper on average over the last cycle (a fall that levels off still dries wells, so the trend alone was
+too lenient: it gave a median of 40 bores). Median 20 bores (2.4 per 100 ha); 68 MWS none, 669 5–10, 3,378 20–40,
+398 80–160, 2 more. The depth test binds almost everywhere (84%), so the 1 m limit sets the map and should be
+chosen with the users. At the example MWS the batched replay gives the same extra decline as the single-MWS query to
+three decimals, so neighbours in a batch do not interfere. Each MWS is tested alone: the headrooms do not add up over
+a tehsil.
+
 ### 13.7 U6: supply-side works and crop changes
 
 *Method.* Demand side: a change of crop on an area is a change of irrigation draw (area × difference in irrigation
