@@ -455,6 +455,14 @@ def load():
         sh = np.nan_to_num(spill / np.where(ms > 0, ms, np.nan)[:, None, None])
         has = ms > 0
         D.rshape[has] = sh[has]
+        ind = industrial_mm(uids)
+        hr0 = D.cls == "hard_rock"
+        for k in range(ns):
+            D.ind1[:, k] = np.where(hr0, 0.0, ind) * DAYS[k] / DAYS.sum()
+            D.ind2[:, k] = np.where(hr0, ind, 0.0) * DAYS[k] / DAYS.sum()
+        print(f"closed balance: recharge timing from spill (root scale {ROOT_SCALE}); seepage driver median "
+              f"water share K {np.median(D.wshare[:, :, 0]):.4f}; industry median {np.median(ind):.2f} mm/yr, "
+              f"90th pct {np.quantile(ind, 0.9):.2f}")
     if os.environ.get("Z_RECH", "keep") != "keep":
         # Z_RECH=next|none (2026-12-25): the soil bucket's March-May spill gave dry-season rises of the water table in
         # 10% of MWS-years (2017, 2021: up to 5 m) that the wells do not show (rises > 1 m in 9% of their Nov-May pairs,
@@ -467,14 +475,6 @@ def load():
             D.rshape[:, 1:, 0] += zr[:, :-1]
         print(f"Z_RECH={os.environ['Z_RECH']}: March-May recharge share moved/dropped (median {np.median(zr):.2f})",
               flush=True)
-        ind = industrial_mm(uids)
-        hr0 = D.cls == "hard_rock"
-        for k in range(ns):
-            D.ind1[:, k] = np.where(hr0, 0.0, ind) * DAYS[k] / DAYS.sum()
-            D.ind2[:, k] = np.where(hr0, ind, 0.0) * DAYS[k] / DAYS.sum()
-        print(f"closed balance: recharge timing from spill (root scale {ROOT_SCALE}); seepage driver median "
-              f"water share K {np.median(D.wshare[:, :, 0]):.4f}; industry median {np.median(ind):.2f} mm/yr, "
-              f"90th pct {np.quantile(ind, 0.9):.2f}")
 
     w = pd.read_csv(P / "gw_withdrawals_pilots.csv.gz", dtype={"uid": str})
     w["s"] = w.season.map({"kharif": 0, "rabi": 1, "zaid": 2})
