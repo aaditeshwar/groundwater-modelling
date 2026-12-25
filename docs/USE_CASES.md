@@ -56,6 +56,12 @@ jumped by 0.5 m in the first year because channel seepage switched on fully when
 which `CHANNEL_RAMP` smooths but at a small cost to the fit (E7q, not adopted), so near $d_0$ the open-well
 column can jump in a year where the table crosses it.
 
+**E7k/E7t against E7m (decided 25 Dec).** Moving the March–May recharge to the next monsoon (E7m, refitted on the
+fixed table as E7w) fits wells better with districts left out (3.89 against 3.96 m) and removes false dry-season
+rises, but predicts later years worse (3.54 against 3.18 m, the 2022 monsoon at shallow wells). The default keeps
+E7t; for U1 in past years the dry-season rises are marked, and for nowcasts the later-years score is the one that
+matters.
+
 **Nowcast (built 25 Dec).** `python scripts/96_query.py gw-var/E7t usecase=NOW mws=<uid> start=now years=2025
 NOWCAST=2025`: the saved run from its state of May 2025 through water year 2025, with CoRE's 2025 rain, runoff and
 ET; pumping is carried from 2024 (its table ends there; the run prints what it carried); November and May levels

@@ -1427,6 +1427,33 @@ fix (a slow drained level each season with an elastic swing on top that returns 
 switching coefficients in May) needs a decision and a refit; the kharif borewell pumping of those MWS should be
 checked as well.
 
+*E7x (`DUAL_ADD=1`, approved 25 Dec): not adopted.* The deep head as a slow drained level moved every season, plus an
+elastic swing about the usual seasonal path (the running mean of past years' net change spread by days), zero in May.
+Shallow wells 3.47 m (E7t 3.52), baseflow r 0.60 (0.57), but deep wells fail: 7.41 m, r −0.30 (6.23 m, r 0.47), and
+the later-years test 3.34 m (3.18). The swing comes out the wrong way round, which points to the cause behind both
+this and the November-deeper-than-May reversal: in the model the deep store loses water in the monsoon (kharif
+borewell pumping above leakage), while deep wells rise in the monsoon. Leakage from the shallow store, proportional to
+the head difference, is too small then, so the deep store lacks monsoon recharge; neither bookkeeping can fix a
+balance with the wrong sign. Next: a share of the monsoon recharge passing straight to the fractured zone (through
+fractures and borewell shafts, as Ballukraya & Srinivasan describe), fitted per class.
+
+*E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
+(3.52), deep 6.23 (6.23), but later years 3.54 (3.18) and baseflow r 0.53 (0.57). **The same trade-off as E7k against
+E7m, so E7t stays the default (decided 25 Dec)**: moving March–May recharge to the next monsoon fits the wells better
+across space and removes false dry-season rises, but predicts later years worse (the 2022 monsoon at shallow wells),
+and the later-years test is the one a nowcast depends on.
+
+*A8, gauge graph (approved 25 Dec), first step.* Stage 1 with `--increments`: a gauge with gauges upstream is trained
+on its baseflow less that measured at its nearest upstream gauges (regulated ones included), over the intervening
+area. Of the 59 Krishna gauges 29 have a gauge upstream, but in half the matched seasons (48 of 97) the increment is
+zero or negative: between gauges the river loses water (reservoirs, canal off-takes, evaporation, seepage), so
+dropping those seasons keeps only gaining reaches and biases the prior high (median K 1.09 against 0.48 mm/day), and
+the leave-one-gauge-out skill falls (r 0.81, skill 0.53, against 0.84 and 0.63 on 17 headwater-and-whole gauges).
+Not adopted as is; the losses are information, and the next version should model them (a loss term per reach with a
+dam or canal between gauges) instead of dropping them. The four KRU stage-2 gauges have no gauge upstream, so stage 2
+in KRU is unchanged by A8 either way.
+
+
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 
 *Storage room map (`97_maps.py layer=room`, E7k2 with `SHALLOW_BOTTOM=1`).* At the end of the monsoon 81% of KRU's
