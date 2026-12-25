@@ -145,6 +145,7 @@ DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
 #   June and May used sd2: a kharif deficit dropped November by several metres and May all but undid it with no water
 #   coming in (381 hard-rock MWS, 27% of basalt < 750 mm, November > 2 m deeper than May in E7t)
 DUAL_ADD = os.environ.get("DUAL_ADD", "0") == "1"
+LEAK_MID = os.environ.get("LEAK_MID", "0") == "1"  # leakage from mid-season heads (see simulate)
 FRAC_YEAR = np.cumsum(np.array([153.0, 120.0, 92.0])) / 365.0
 CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
@@ -1093,6 +1094,16 @@ def simulate(D, p, keep=False):
             dS1 = R + D.ro[:, s] + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                 D.ind1[:, s] - D.pa1[:, yi, s]
             dS2 = L - W2 - D.ind2[:, s] - D.pa2[:, yi, s] + lat2 + R2
+            if LEAK_MID:
+                # leakage from the mid-season head difference, not the start's: with one step a season, the monsoon
+                # rise of the shallow table drove leakage only from November, so the deep store filled in the rabi and
+                # summer while deep wells fall then (diagnostic 25 Dec: deep store +23 mm over the dry season against
+                # a 2.4 m fall in the wells). Two passes settle the dependence of the mid-season heads on L itself
+                for _ in range(2):
+                    d1m = d1 - 0.5 * dS1 / (p["sy1"] * 1000)
+                    d2m = d2 - 0.5 * dS2 / (p["sy2"] * 1000)
+                    Ln = np.where(hr, p["c"] * (d2m - d1m), 0.0)
+                    dS1, dS2, L = dS1 + L - Ln, dS2 - L + Ln, Ln
             a1 = -dS1 / (p["sy1"] * 1000)
             room1 = bucket1 = None
             if SHALLOW_BOTTOM or SY_LAYERS:
