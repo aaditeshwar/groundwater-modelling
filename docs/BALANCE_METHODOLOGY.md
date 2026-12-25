@@ -1247,7 +1247,16 @@ month taking that MWS's mean ET and cover shares for the same calendar month; on
 a stop if months repeat. The table was also built with a model folder that holds no KRU MWS, so the rain recharge
 subtracted from the bucket input and the trees' groundwater use were zero. E7r (E7k on the fixed table, `ET_TAG=_v2`)
 tests the two fixes alone; a v3 table built from E7k2's own recharge follows. Every closed-balance score above rests
-on the faulty table and is re-scored by E7r.
+on the faulty table. E7r (1,349 s): wells with districts left out 4.03 m (E7k 3.93), shallow 3.50 (3.50), deep 6.67
+(6.15), later years 3.20 (3.18), baseflow r 0.55 (0.56), storage +37.3 mm/yr against GRACE's +33.8 (r 0.92). 85% of
+the added deep error is one 35 m borewell at Khanapur (MWS 18_72291, schist/quartzite 750–1,000 mm, six readings):
+with Belagavi district left out its region keeps only three shallow wells, nothing holds the deep parameters (sd2
+about 0.008, so 1 mm moves the level 0.12 m), and the predicted swing flips sign; its two 25 m swings rest on one
+May 2018 reading at 34.3 m, nearly the well's depth (likely a pumping level). Without it E7r and E7k are level (all
+3.93 against 3.92 m, deep 6.22 against 6.14 m). **E7r replaces E7k as the KRU default**: its inputs are right, and the
+loss is one poorly held left-out case. Next: a v3 table built from E7r's own recharge and depths (so recharge is
+taken out of the bucket input and trees can draw on groundwater), refit E7s; tie sd2 and leakage more firmly to the
+hard-rock mean where a region has few deep wells; save each left-out fold's parameters.
 
 ## 13. Use-cases: methods and sample results
 
@@ -1375,7 +1384,7 @@ May after the second year, shallow and deep store, in classes. Only the kharif d
 pumping in every season, are the normal year's, so the map shows what the rain does. The first version, which
 replayed whole years, put 27% of MWS shallower after the drought: more March–May recharge in 2023 than in 2024, and
 CoRE's lower 2023 kharif pumping cutting the leakage to the deep store. With the kharif alone 16% stayed shallower,
-which led to the input bug above; the map is redrawn on E7r.
+which led to the input bug above. On E7r the median extra fall is 0.57 m (shallow) and 0.52 m (deep), p90 2.4 and 2.0 m; 287 MWS (6%) stay shallower in the shallow store (12 in the deep), still from the bucket's recharge timing, to be checked with the v3 table.
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 
@@ -1384,7 +1393,7 @@ which led to the input bug above; the map is redrawn on E7r.
 (50–150 mm) and 66 room of 150 mm or more. "Full" means filled up to $d_0$ (2.6–6.4 m below ground by region), not to
 the surface. The model is wetter than the wells in November (median depth 2.1 m against 3.5 m at 473 wells), so the
 map probably understates the room; 262 MWS have a bucket under 100 mm (basalt 750–1,000 mm: median 161 mm), which
-alone makes them fill. To be redrawn on E7r.
+alone makes them fill. On E7r 86% are full (3,805), 288 have little room, 248 some, 65 room of 150 mm or more; $d_0$ moved deeper in granite/gneiss above 750 mm (5.2 → 10.7 m and 2.8 → 7.5 m), which makes MWS there look full sooner.
 
 ### 13.5 U4: a new industry
 
