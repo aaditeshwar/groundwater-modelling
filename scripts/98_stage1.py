@@ -87,6 +87,10 @@ def upsets(links):
     return up
 
 
+SPREAD = None  # (fr_net, fr_canal): per (wy, s) x uid, waterbody spread as a share of the MWS area (A8 --losses)
+EOPEN = np.array([4.0, 3.5, 6.0])  # open-water evaporation, mm/day, kharif / rabi / summer (Deccan pan, about 0.8 x)
+
+
 def features(U, wb, p, area, dams, dd):
     """per (year, season) for a catchment U (set of uids): area-weighted wb and rain, and static terms"""
     a = area.reindex(list(U)).fillna(0)
@@ -99,6 +103,14 @@ def features(U, wb, p, area, dams, dd):
     f["dams"] = dams
     if dd is not None:
         f["ddens"] = float(np.nansum(dd.reindex(a.index).values * a.values) / max(A, 1e-9))
+    if SPREAD is not None:
+        # surface water on the river network and in canals over the catchment (share of its area), the change of the
+        # network's water since the season before (storage filled or drawn down), and open-water evaporation (mm/day)
+        fn, fc = SPREAD
+        f["fr_net"] = (fn.reindex(columns=a.index).fillna(0) * a.values).sum(axis=1).reindex(f.index).fillna(0) / max(A, 1e-9)
+        f["fr_canal"] = (fc.reindex(columns=a.index).fillna(0) * a.values).sum(axis=1).reindex(f.index).fillna(0) / max(A, 1e-9)
+        f["dfr_net"] = f.fr_net.diff()
+        f["evap"] = f.fr_net * EOPEN[[k[1] for k in f.index]]
     return f
 
 
@@ -123,11 +135,15 @@ def main():
     ap.add_argument("--exclude", default="", help="gauges left out of training (e.g. the stage-2 gauges, so their "
                     "data are not used twice)")
     ap.add_argument("--store", default="", help="useful-water-datasets store root (for dline drainage density)")
+    ap.add_argument("--losses", action="store_true", help="with --increments: keep losing seasons (target asinh, so "
+                    "negatives are allowed) and add surface-water loss features from the waterbody spread (A8)")
+    ap.add_argument("--spread", default="", help="waterbody spread per MWS (08b); default data/interim/"
+                    "waterbody_spread_mws.csv.gz")
     ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
                     "between them adds (plan A8)")
     a = ap.parse_args()
-    global SFX
-    SFX = "_inc" if a.increments else ""  # outputs beside the ones earlier runs used
+    global SFX, SPREAD
+    SFX = ("_incloss" if a.losses else "_inc") if a.increments else ""  # beside the outputs earlier runs used
     I = Path(a.root) / "data" / "interim"
     tag = f"basin_{a.basin}"
     # inputs: fortnightly hydrology for every MWS of the basin, seasonal mm/day
@@ -147,6 +163,16 @@ def main():
     wb, p = wb.sort_index(), p.sort_index()
     area = f.drop_duplicates("uid").set_index("uid").area_ha
     print(f"hydrology: {wb.shape[1]} MWS, {len(wb)} seasons", flush=True)
+    if a.losses:
+        sp = pd.read_csv(a.spread or (I / "waterbody_spread_mws.csv.gz"), dtype={"uid": str})
+        sp["s"] = sp.season.map({"K": 0, "R": 1, "Z": 2})
+        sp["key"] = list(zip(sp.water_year, sp.s))
+        sp["frac"] = sp.spread_ha / sp.uid.map(area).values
+        fn = sp[sp.cls.isin(["river", "drainage"])].pivot_table(index="key", columns="uid", values="frac", aggfunc="sum")
+        fc = sp[sp.cls == "canal"].pivot_table(index="key", columns="uid", values="frac", aggfunc="sum")
+        SPREAD = (fn.reindex(wb.index).fillna(0), fc.reindex(wb.index).fillna(0))
+        print(f"waterbody spread for {sp.uid.nunique()} MWS (median network share in kharif "
+              f"{np.nanmedian(fn.values):.4f})", flush=True)
     dd = None
     if a.store:
         parts = []
@@ -206,18 +232,23 @@ def main():
                 n_inc += 1
                 if q <= 0:
                     n_neg += 1
-                    continue
+                    if not a.losses:
+                        continue
             mmd = q * 86.4 / A
-            rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=np.log(mmd + EPS),
+            # with --losses the target is asinh(mm/day / 2 EPS): about log(mm/day / EPS) for gains, and defined for the
+            # losing seasons a reach shows between gauges
+            yv = np.arcsinh(mmd / (2 * EPS)) if a.losses else np.log(mmd + EPS)
+            rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=yv,
                              **F.loc[[(wy, s)]].iloc[0].to_dict()))
     T = pd.DataFrame(rows).dropna()
     if a.increments:
         print(f"increments: {T[T.kind == 'increment'].gauge.nunique()} gauges trained on what their own catchment adds "
               f"({(T.kind == 'increment').sum()} seasons); {n_neg} of {n_inc} gauge-seasons with an increment <= 0 "
-              f"dropped", flush=True)
+              f"{'kept (asinh target)' if a.losses else 'dropped'}", flush=True)
     for k in range(3):
         T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
-    feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
+    feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "fr_net", "fr_canal", "dfr_net",
+                         "evap", "s_R", "s_Z"] if c in T]
     print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
     X, y, gs = T[feats].values, T.y.values, T.gauge.values
     # leave one gauge out, choosing alpha
@@ -241,6 +272,15 @@ def main():
     sig = {k: float(np.sqrt(np.mean((pred - y)[T.s.values == k] ** 2))) for k in range(3) if (T.s.values == k).any()}
     r = np.corrcoef(pred, y)[0, 1]
     skill = 1 - np.sum((pred - y) ** 2) / np.sum((clim - y) ** 2)
+    if a.losses:
+        # comparable with the base run: the gauges trained on their whole catchment, back in log space
+        mw = (T.kind == "whole").values
+        lo = lambda z: np.log(np.maximum(2 * EPS * np.sinh(z), 0.0) + EPS)  # noqa: E731
+        yl, pl = lo(y[mw]), lo(pred[mw])
+        print(f"whole-catchment gauges, log space: RMSE {np.sqrt(np.mean((pl - yl) ** 2)):.2f}, r "
+              f"{np.corrcoef(pl, yl)[0, 1]:.2f} ({mw.sum()} seasons); increments, asinh space: r "
+              f"{np.corrcoef(pred[~mw], y[~mw])[0, 1]:.2f}, share of losing seasons predicted as losing "
+              f"{np.mean(pred[~mw][y[~mw] < 0] < 0) if (y[~mw] < 0).any() else float('nan'):.2f}", flush=True)
     print(f"leave one gauge out: RMSE {rmse:.2f} (log), r {r:.2f}, skill against the seasonal mean of the other "
           f"gauges {skill:.2f}; alpha {alpha}; sigma by season " + ", ".join(f"{SEAS[k]} {v:.2f}" for k, v in sig.items()))
     T.groupby("gauge").apply(lambda x: pd.Series({"n": len(x), "rmse": np.sqrt(np.mean((x.pred_logo - x.y) ** 2)),
@@ -285,6 +325,8 @@ def main():
             x = row.to_dict()
             x.update({f"s_{SEAS[k]}": float(s == k) for k in range(3)})
             mu = float(fit(np.array([[x[c] for c in feats]]))[0])
+            if a.losses:
+                mu = float(np.log(max(2 * EPS * np.sinh(mu), 0.0) + EPS))  # back to log(mm/day + EPS) for stage 2
             out.append(dict(uid=u, area_km2=round(A), year=wy, season=SEAS[s], mean_log=round(mu, 3),
                             sigma_log=round(sig.get(s, rmse), 3), mm_day=round(max(np.exp(mu) - EPS, 0.0), 4)))
     P = pd.DataFrame(out)
