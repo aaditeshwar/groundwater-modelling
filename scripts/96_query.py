@@ -181,6 +181,13 @@ def main():
                                                                 if c in x]
             t = x[x.season.isin(["K", "Z"])][cols]
             t["month"] = t.season.map({"K": "November", "Z": "May"})
+            # a shallow table that rises by more than 1 m from November to May is mostly the soil bucket's
+            # pre-monsoon recharge, which the wells rarely show (methodology §12.7): marked, not hidden
+            nov = t[t.season == "K"].set_index("water_year").dtw1
+            t["note"] = ""
+            z = t.season == "Z"
+            rise = nov.reindex(t.loc[z, "water_year"]).values - t.loc[z, "dtw1"].values
+            t.loc[z, "note"] = np.where(rise > 1.0, "uncertain: dry-season rise", "")
             t = t.drop(columns="season")
             print("depth to water (m below ground): open wells = shallow store, borewells = deep store")
             print(t.round(2).to_string(index=False))
