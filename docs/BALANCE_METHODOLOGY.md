@@ -1521,6 +1521,27 @@ closed-station screen, and the earlier record of the KRU stations. Also approved
 levels and HydroBASINS upstream areas (to pair GRRR outlets). GRRR is to be tested against the 141 clean gauge-seasons
 before any use as a prior (plan A13).
 
+*With the lost recharge booked (E8l, E8m; 25 December, 23:57).* E8l is E8k with `SPILL_QUICK=1`; E8m is E8l with
+the prior at its own spread (`STAGE1_SIGMA=1.0`).
+
+| | E7t | E8k | E8l | E8m |
+|---|---|---|---|---|
+| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.92 / 3.54 / 5.95 | 3.91 / 3.54 / 5.89 | 3.97 / 3.57 / 6.08 |
+| Wells, later years (m) | 3.18 | 3.06 | 3.09 | 3.11 |
+| GRACE, mm/yr (obs 33.8) | 36.5 | 31.6 | 29.5 | 31.1 |
+| November deeper than May, MWS | 381 | 286 | 302 | 298 |
+| $s_{d2}$ median (range) | .045 (.003–.079) | .079 (all) | .063 (.038–.077) | .080 (all) |
+| Drainage / quick runoff from full stores, mm/yr | 38 / not booked | 61 / not booked | 63 / 60 | 63 / 60 |
+| RMS against the rebuilt prior (log) | 1.49 | 1.09 | 1.12 | 1.00 |
+
+E8l keeps E8k's gains (bootstrap against E7t: deep wells −0.34 m, 90% range −0.58 to −0.02; later years, open wells
+−0.09 m, −0.14 to −0.05; shallow with districts left out +0.02, within noise), the shallow store's balance now
+closes, and $s_{d2}$ leaves its bound in every hard-rock region. It is *not yet adopted*: its storage swing is 12.7%
+below GRACE's, outside the 10% agreed. The tighter prior (E8m) fits the nodes better but costs well skill and sends
+$s_{d2}$ back to its bound. To check: the water leaving full stores is 60 mm a year, 25 mm of it in November–May,
+which is high for quick runoff (recharge from canals and tanks arriving at stores already at the surface is the likely
+source). Running: E8n and E8o (E8l with the GRACE weight at 200 and 300), E9d (E8l with 8 substeps).
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
