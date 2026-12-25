@@ -80,6 +80,11 @@ BOUNDS = {"alluvium": dict(a=(0.2, 5.0), sy1=(0.03, 0.25), k=(0.0, 0.8), d0=(0.5
           "hard_rock": dict(a=(0.2, 5.0), sy1=(0.005, 0.08), k=(0.0, 0.8), d0=(0.5, 25.0), logT=(np.log(0.5), np.log(500)),
                             sy2=(0.001, 0.05), c=(0.0, 50.0), s=(0.0, 30.0), e=(0.0, 2.0), b=(1.0, 3.0), f=(0.0, 1.0),
                             sd2=(0.002, 0.08), logT2=(np.log(0.5), np.log(500)), sym=(0.2, 1.0), r2=(0.0, 0.9))}
+if os.environ.get("SD2_MAX"):
+    # SD2_MAX=<v> (2026-12-25): a higher upper bound for the deep store's drained storage sd2, which sat at 0.08 in every
+    # hard-rock region in E8a, E9a and E9c (a fitted value at its bound is not identified by the data)
+    for _c in BOUNDS:
+        BOUNDS[_c]["sd2"] = (BOUNDS[_c]["sd2"][0], float(os.environ["SD2_MAX"]))
 PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=1.0, r2=0.0),
          "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=0.5, r2=0.0)}
 USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
@@ -282,6 +287,7 @@ DEEP_RULE = os.environ.get("DEEP_RULE", "default")
 # alluvium 0.17 (12, few); schist-quartzite takes granite's. Cap in mm/day = fall x Sy1 x 1000 / 30.
 DIS_CAP = os.environ.get("DIS_CAP", "0") == "1"
 CLASS_SIG = {kv.split(":")[0]: float(kv.split(":")[1]) for kv in os.environ.get("CLASS_SIG", "").split(",") if ":" in kv}
+REGION_SIG = {kv.split(":")[0]: float(kv.split(":")[1]) for kv in os.environ.get("REGION_SIG", "").split(",") if ":" in kv}
 DIS_D0 = os.environ.get("DIS_D0", "0") == "1"  # drainage never takes the table below d0 within a season
 # CLOSED=1 (environment; water-balance plan step 6, 2026-12-20): the shallow store gets the terms the closure audit
 # (63) found missing or unaccounted, each from data or with a physical bound:
@@ -714,6 +720,13 @@ def load():
                      for kind, c, nm in layout])
     D.zprior = D.z0.copy()
     D.zsig = np.array([SIG_CLASS if kind == "class" else SIG_REGION for kind, _, _ in layout])
+    if REGION_SIG:
+        # REGION_SIG=b:0.2 (2026-12-25): narrower region priors for the named parameters (logit units), holding the
+        # regions near their class value (the drainage exponent b fell from 1.46 to about 1 as the step changed, which
+        # let drainage run on into the summer and cost the baseflow score)
+        for j, (kind, c, nm) in enumerate(layout):
+            if kind == "region" and nm in REGION_SIG:
+                D.zsig[j] = REGION_SIG[nm]
     if CLASS_SIG:
         # CLASS_SIG=f:0.5,sd2:0.5 (2026-12-25): narrower class priors for the named parameters (logit units). With
         # DIS_D0 the fit ran the hard-rock deep share f to 1 and sd2 to its bound 0.08 in every region (E7u): with
