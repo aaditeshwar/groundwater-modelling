@@ -1254,8 +1254,14 @@ with Belagavi district left out its region keeps only three shallow wells, nothi
 about 0.008, so 1 mm moves the level 0.12 m), and the predicted swing flips sign; its two 25 m swings rest on one
 May 2018 reading at 34.3 m, nearly the well's depth (likely a pumping level). Without it E7r and E7k are level (all
 3.93 against 3.92 m, deep 6.22 against 6.14 m). **E7r replaces E7k as the KRU default**: its inputs are right, and the
-loss is one poorly held left-out case. Next: a v3 table built from E7r's own recharge and depths (so recharge is
-taken out of the bucket input and trees can draw on groundwater), refit E7s; tie sd2 and leakage more firmly to the
+loss is one poorly held left-out case. A v3 table built from E7r's own recharge and depths (recharge taken out of the
+bucket input, trees drawing on groundwater: 67 and 1.2 mm/yr) was refitted as E7s (1,180 s): baseflow improves (RMSE
+0.78, r 0.61, KGE 0.13, against 0.81, 0.55, 0.07; four gauges, 37 gauge-seasons), deep wells 6.24 m, but shallow wells
+worsen (3.58 against 3.50 m; Radhanagari, Khanapur, Gaganbavda) and the later-years test too (3.23 against 3.20 m);
+storage +30.5 mm/yr (r 0.92). Without the Khanapur well: all 3.97 against 3.94 m, deep 6.10 against 6.22 m. **Not
+adopted**: no better on the wells, the table depends on a fitted run, and it is circular for timing, since the spill
+that times the recharge would be computed after recharge was taken out of the bucket; v3 stays for the ET and tree
+accounting, where recharge should be subtracted. Next: tie sd2 and leakage more firmly to the
 hard-rock mean where a region has few deep wells; save each left-out fold's parameters.
 
 ## 13. Use-cases: methods and sample results
