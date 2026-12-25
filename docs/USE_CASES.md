@@ -252,7 +252,9 @@ like 2024, the rest of the year and pumping as 2024; extra May depth per MWS in 
 the weathered zone after the monsoon (`SHALLOW_BOTTOM=1`) and how often it is full, which says where works can add
 storage (supply side) and where the answer is demand side. Outputs in the run folder (`data/processed/map_*.csv`,
 `figures/map_*.png`). `layer=headroom` (U5.1): new bores of 25 m3/day added in batches of MWS that do not touch, the most bores before a
-lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (`depth_limit=`); each MWS is tested
+lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (`depth_limit=`; a precautionary limit,
+agreed 25 Dec: a fall people would notice, not the depth at which bores fail, which in hard rock is set by the
+unknown depth of the yielding fractures; shown beside the share of wells that would go dry, methodology §13.6); each MWS is tested
 alone, so headrooms do not add up. On E7t: drought median extra fall 0.62 m shallow, 0.58 m deep; 360 MWS (8%)
 shallower after the drought (shown as their own class: uncertain, not drought-proof); 83% of hard-rock MWS full
 after the monsoon in most years ("full" = up to $d_0$, not the surface); headroom median 20 bores (2.3 per 100 ha).

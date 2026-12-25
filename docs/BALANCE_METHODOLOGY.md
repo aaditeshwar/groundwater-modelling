@@ -1544,7 +1544,16 @@ most bores before the first count that gives a lasting extra decline of the May 
 more than 1 m deeper on average over the last cycle (a fall that levels off still dries wells, so the trend alone was
 too lenient: it gave a median of 40 bores). Median 20 bores (2.4 per 100 ha); 68 MWS none, 669 5–10, 3,378 20–40,
 398 80–160, 2 more. The depth test binds almost everywhere (84%), so the 1 m limit sets the map and should be
-chosen with the users. On E7t: median 20 bores (2.3 per 100 ha); 61 none, 846 5–10, 3,237 20–40, 367 80–160, 4
+chosen with the users. **The 1 m limit is a precautionary limit (agreed 25 Dec)**, not a failure threshold: a
+fall of the May level that people would notice. In hard rock a borewell fails when the water table drops below its
+last water-yielding fracture, not below its bottom (Ballukraya & Srinivasan 2019, Current Science 117: borewells
+completed in a dewatered zone show deeper water levels the deeper they are, and only yielding borewells with a joint
+below the water level show the regional water table); bores are drilled far deeper than the water level, but the
+depth of the yielding fractures is unknown, and drilling deeper often adds no water. Failing farmers rarely drill
+again: in a Karnataka survey over 60% had a well dry up and fewer than a quarter meant to drill another, mostly for
+the cost (Blakeslee, Fishman & Srinivasan 2020, American Economic Review). So no "buffer" norm can be read off
+drilling practice; the answer is stated with the 1 m limit, beside it the share of existing wells that would go dry
+by the MI Census depths (method B), and a less cautious 2 m can be shown alongside (`depth_limit=`). On E7t: median 20 bores (2.3 per 100 ha); 61 none, 846 5–10, 3,237 20–40, 367 80–160, 4
 more. At the example MWS the batched replay gives the same extra decline as the single-MWS query to
 three decimals, so neighbours in a batch do not interfere. Each MWS is tested alone: the headrooms do not add up over
 a tehsil.
