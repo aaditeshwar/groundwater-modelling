@@ -171,8 +171,10 @@ def main():
                 iv = iv[iv.uid == u]
                 x = x.merge(iv.drop(columns=[c for c in iv.columns if c.endswith("_p50")]), on=["uid", "year", "season"],
                             how="left")
-            print(f"read from the saved run ({f_fit.parent.parent.name}): final fit"
-                  + (" with 10th-90th percentile ranges from its 40 parameter sets" if f_int.exists() else ""))
+            rng_ = f_int.exists() and ("dtw1_p10" in x if UC == "U1" else "dS1_p10" in x)
+            print(f"read from the saved run ({RUN.name}): final fit"
+                  + (" with 10th-90th percentile ranges from its 40 parameter sets" if rng_ else
+                     " (no ranges saved for this; rerun the variant to get them)"))
         else:
             b = s95.simulate_seq(D, p, once)
             x = b[b.uid == u].copy()
@@ -180,7 +182,9 @@ def main():
             cols = ["water_year", "season", "dtw1", "dtw2"] + [c for c in ("dtw1_p10", "dtw1_p90", "dtw2_p10", "dtw2_p90")
                                                                 if c in x]
             t = x[x.season.isin(["K", "Z"])][cols]
-            t["month"] = t.season.map({"K": "November", "Z": "May"})
+            # the date of the reading: November of the water year, May of the next calendar year
+            t["month"] = np.where(t.season == "K", "November " + t.water_year.astype(str),
+                                  "May " + (t.water_year + 1).astype(str))
             # a shallow table that rises by more than 1 m from November to May is mostly the soil bucket's
             # pre-monsoon recharge, which the wells rarely show (methodology §12.7): marked, not hidden
             nov = t[t.season == "K"].set_index("water_year").dtw1
