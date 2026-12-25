@@ -1405,7 +1405,14 @@ more than 0.5 m are basalt above 1,000 mm): with one step a season, drainage is 
 of the season, so after a normal monsoon fills the aquifer to the surface, the rabi drains 75 mm from 52 mm stored
 above $d_0$ and the table overshoots well below $d_0$ (to 4.1 m at MWS 25_9583, $d_0$ 2.6 m); the drought year never
 fills, skips the overshoot and ends its summer shallower. `DIS_D0=1` lets a season's drainage take the table down to
-$d_0$ but not below (E7u).
+$d_0$ but not below (E7u, 804 s): the shallower MWS fall to 238 (31 by more than 0.5 m, against 206), but wells
+4.01 m (E7t 3.96), deep 6.42 (6.23), later years 3.22 (3.18), baseflow r 0.50 (0.57), and the fit ran the hard-rock
+deep share f to 0.97–1.00 and sd2 to its bound 0.08 in every region, with $d_0$ as deep as 17 m: with less shallow
+drainage, the wells' falls were put on pumping everything from a large deep store. Not adopted; E7v adds narrower
+class priors on f and sd2 (`CLASS_SIG=f:0.5,sd2:0.5`). A second structural point found on the way: at some MWS
+and parameter sets the borewell level is deeper in November than in May (35 against 18 m at 18_100348, in the fitted
+2024 too), from the deep store's small within-year storage (sy2) with kharif pumping, reset in summer by the yearly
+balance with sd2; to be counted and checked.
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 

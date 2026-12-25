@@ -56,7 +56,12 @@ jumped by 0.5 m in the first year because channel seepage switched on fully when
 which `CHANNEL_RAMP` smooths but at a small cost to the fit (E7q, not adopted), so near $d_0$ the open-well
 column can jump in a year where the table crosses it.
 
-**Nowcast (planned).** Stepping the saved run through a year it was fitted on reproduces the fit, so the check of
+**Nowcast (built 25 Dec).** `python scripts/96_query.py gw-var/E7t usecase=NOW mws=<uid> start=now years=2025
+NOWCAST=2025`: the saved run from its state of May 2025 through water year 2025, with CoRE's 2025 rain, runoff and
+ET; pumping is carried from 2024 (its table ends there; the run prints what it carried); November and May levels
+against the run's last fitted year. MWS whose CoRE inputs end in June 2025 (15 in KRU, 14 of them in Jath) are
+flagged "not a forecast". Example, 18_44157: November 2025 3.5 m (open wells) and 8.8 m (borewells), 0.6 and 0.2 m
+shallower than November 2024. Earlier plan text:  Stepping the saved run through a year it was fitted on reproduces the fit, so the check of
 predicting ahead is the temporal test (fitted on 2017–21, scored on 2022–23). The nowcast itself is `start=now` with
 `years=` set to a new water year once its inputs are in: CoRE already serves rain, runoff and ET to June 2026 (water
 year 2025) for 4,500 of KRU's 4,515 MWS; the pumping and ET-by-cover inputs end in 2024 and would be carried forward
