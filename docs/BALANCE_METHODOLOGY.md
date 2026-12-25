@@ -1430,9 +1430,13 @@ checked as well.
 *E7x (`DUAL_ADD=1`, approved 25 Dec): not adopted.* The deep head as a slow drained level moved every season, plus an
 elastic swing about the usual seasonal path (the running mean of past years' net change spread by days), zero in May.
 Shallow wells 3.47 m (E7t 3.52), baseflow r 0.60 (0.57), but deep wells fail: 7.41 m, r −0.30 (6.23 m, r 0.47), and
-the later-years test 3.34 m (3.18). The swing comes out the wrong way round, which points to the cause behind both
-this and the November-deeper-than-May reversal: in the model the deep store loses water in the monsoon (kharif
-borewell pumping above leakage), while deep wells rise in the monsoon. Leakage from the shallow store, proportional to
+the later-years test 3.34 m (3.18); storage +41.6 mm/yr (r 0.89); sd2 at its bound 0.08 in all 12 hard-rock regions.
+The November reversal falls in basalt below 750 mm (343 → 17 MWS) but spreads elsewhere (1,137 MWS in all; basalt
+above 1,000 mm 693 of 1,162): the usual path spreads the year's gain by days (42% by November), but the model's deep
+store gains about 70 mm a year of which only 5 mm in the kharif and 45 mm in the rabi, so November reads as a
+shortfall every year. That points to the cause behind both this and the E7t reversal: in the model the deep store
+gains little or loses water in the monsoon (kharif borewell pumping against leakage) and fills in the rabi, while deep
+wells rise in the monsoon. (E7w for comparison: storage +34.0 mm/yr but r 0.75; reversal 334 MWS.) Leakage from the shallow store, proportional to
 the head difference, is too small then, so the deep store lacks monsoon recharge; neither bookkeeping can fix a
 balance with the wrong sign. Next: a share of the monsoon recharge passing straight to the fractured zone (through
 fractures and borewell shafts, as Ballukraya & Srinivasan describe), fitted per class.
