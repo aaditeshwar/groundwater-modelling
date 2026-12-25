@@ -1,0 +1,171 @@
+#!/usr/bin/env python
+"""Diagnostics on saved runs, no refit (plan A11, 25 Dec 2026).
+
+  python scripts/94_diagnostics.py boot <run A> <run B> [n=2000]
+      are the score differences between two runs larger than noise? Paired bootstrap over districts (wells) and
+      gauge-years (baseflow) of the saved left-out predictions.
+  python scripts/94_diagnostics.py flux <run> [SWITCH=value ...]
+      where the drainage goes: hard-rock terms by season, and drainage against observed baseflow above each gauge
+      (pass SF_SEASONS=K,R,Z to see the kharif as well).
+  python scripts/94_diagnostics.py grid <run> [SWITCH=value ...]
+      can the structure fit the dry-season baseflow at all? The run's parameters replayed with the hard-rock drainage
+      coefficient scaled and the exponent set, over a grid; baseflow at the gauges, drainage and well error for each.
+"""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+MODE = sys.argv[1]
+
+
+def rmse(e):
+    return float(np.sqrt(np.nanmean(np.asarray(e) ** 2)))
+
+
+def boot():
+    A, B = Path(sys.argv[2]), Path(sys.argv[3])
+    n = int(dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a).get("n", 2000))
+    rng = np.random.default_rng(1)
+    print(f"paired bootstrap, {B.name} minus {A.name} (negative = {B.name} better), {n} resamples")
+    for test, f in (("districts left out", "jointw_predictions_spatial.csv.gz"),
+                    ("later years", "jointw_predictions_temporal.csv.gz")):
+        a = pd.read_csv(A / "data" / "processed" / f, low_memory=False)
+        b = pd.read_csv(B / "data" / "processed" / f, low_memory=False)
+        keys = [c for c in ("well", "year", "span", "season") if c in a and c in b]
+        m = a.merge(b, on=keys, suffixes=("_a", "_b"))
+        obs = m["ddtw_a"] if "ddtw_a" in m else m["ddtw"]
+        m["ea"], m["eb"] = (m.pred_a - obs) ** 2, (m.pred_b - obs) ** 2
+        deep = (m["deep_a"] if "deep_a" in m else m["deep"]).astype(bool)
+        cl = next((c for c in ("district", "district_a", "tehsil", "tehsil_a", "well") if c in m), "well")
+        for sub, sel in (("all", np.ones(len(m), bool)), ("shallow", ~deep.values), ("deep", deep.values)):
+            x = m[sel]
+            g = x.groupby(cl)[["ea", "eb"]].agg(["sum", "count"])
+            sa, sb, cnt = g[("ea", "sum")].values, g[("eb", "sum")].values, g[("ea", "count")].values
+            d0 = np.sqrt(sb.sum() / cnt.sum()) - np.sqrt(sa.sum() / cnt.sum())
+            ix = rng.integers(0, len(g), (n, len(g)))
+            d = np.sqrt(sb[ix].sum(1) / cnt[ix].sum(1)) - np.sqrt(sa[ix].sum(1) / cnt[ix].sum(1))
+            lo, hi = np.percentile(d, [5, 95])
+            print(f"  {test:19s} {sub:8s} RMSE {np.sqrt(sa.sum() / cnt.sum()):.2f} -> "
+                  f"{np.sqrt(sb.sum() / cnt.sum()):.2f} m, diff {d0:+.2f} (90% {lo:+.2f} to {hi:+.2f}), "
+                  f"share of resamples with B better {np.mean(d < 0):.0%}; {len(g)} clusters by {cl}, {len(x)} rows")
+    fa, fb = A / "data" / "processed" / "jointw_streamflow.csv", B / "data" / "processed" / "jointw_streamflow.csv"
+    if fa.exists() and fb.exists():
+        a, b = pd.read_csv(fa), pd.read_csv(fb)
+        for lab in [x for x in a.fit.unique() if x in set(b.fit)]:
+            m = a[a.fit == lab].merge(b[b.fit == lab], on=["gauge", "yi", "s"], suffixes=("_a", "_b"))
+            lo_ = np.log(m.obs_mm_a + 1)
+            la, lb = np.log(m.model_mm_a.clip(lower=0) + 1), np.log(m.model_mm_b.clip(lower=0) + 1)
+            cid = (m.gauge.astype(str) + "_" + m.yi.astype(str)).values
+            cu = np.unique(cid)
+            rows = [np.where(cid == c)[0] for c in cu]
+
+            def sc(ii):
+                o, x, y = lo_.values[ii], la.values[ii], lb.values[ii]
+                return rmse(y - o) - rmse(x - o), np.corrcoef(y, o)[0, 1] - np.corrcoef(x, o)[0, 1]
+            d0 = sc(np.arange(len(m)))
+            ds = np.array([sc(np.concatenate([rows[j] for j in rng.integers(0, len(cu), len(cu))]))
+                           for _ in range(n)])
+            print(f"  baseflow [{lab}] log RMSE diff {d0[0]:+.2f} (90% {np.nanpercentile(ds[:, 0], 5):+.2f} to "
+                  f"{np.nanpercentile(ds[:, 0], 95):+.2f}); r diff {d0[1]:+.2f} (90% "
+                  f"{np.nanpercentile(ds[:, 1], 5):+.2f} to {np.nanpercentile(ds[:, 1], 95):+.2f}); "
+                  f"{len(cu)} gauge-years, {len(m)} gauge-seasons, {m.gauge.nunique()} gauges")
+
+
+def load_run():
+    run = Path(sys.argv[2])
+    args = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
+    sw = json.loads((run / "switches.json").read_text()) if (run / "switches.json").exists() else {}
+    sw.update({k: v for k, v in args.items() if k.isupper()})
+    sys.argv = [sys.argv[0], str(run), "mws=auto", "cycles=1"] + [f"{k}={v}" for k, v in sw.items()]
+    spec = importlib.util.spec_from_file_location("s95", ROOT / "scripts" / "95_scenarios.py")
+    s95 = importlib.util.module_from_spec(spec)
+    sys.modules["s95"] = s95
+    spec.loader.exec_module(s95)
+    D, p = s95.setup()
+    return run, s95, D, p
+
+
+def gauge_table(D, j53, extra=None):
+    x = D.sf_obs.copy()
+    x["model_mm"] = j53.sf_model(D)
+    x["season"] = x.s.map({0: "K", 1: "R", 2: "Z"})
+    return x
+
+
+def flux():
+    run, s95, D, p = load_run()
+    b49, j53 = s95.b49, s95.j53
+    dd1, dd2, terms = b49.simulate(D, p, keep=True)
+    t = pd.concat(terms, ignore_index=True)
+    hr = D.cls == "hard_rock"
+    h = t[t.uid.isin(set(np.array(D.uids)[hr]))]
+    cols = [c for c in ("recharge", "recharge2", "other_recharge", "channel", "return", "W1", "W2", "shortfall1",
+                        "shortfall2", "discharge", "spill", "seepage", "tree_gw", "leakage", "lateral", "dS1", "dS2")
+            if c in h]
+    g = h.groupby("season")[cols].mean().reindex(["K", "R", "Z"])
+    g.loc["year"] = g.sum()
+    print(f"{run.name}: hard-rock MWS, mean mm per season (simple mean over {hr.sum()} MWS and the years)")
+    print(g.round(1).T.to_string())
+    if len(getattr(D, "sf_obs", [])):
+        x = gauge_table(D, j53)
+        print("\ngauges scored (code, catchment km2, model cover): " +
+              "; ".join(f"{c} {A:.0f} km2 {cov:.0%}" for c, _, A, cov in D.sf))
+        print("baseflow above each gauge, mean mm per season: observed (Lyne-Hollick) and modelled drainage")
+        print(x.groupby(["gauge", "season"])[["obs_mm", "model_mm"]].agg(["mean", "count"]).round(2).to_string())
+        print("by water year (all gauges):")
+        x["wy"] = [b49.YEARS[i] for i in x.yi]
+        print(x.pivot_table(index="wy", columns="season", values=["obs_mm", "model_mm"]).round(2).to_string())
+        fg = j53.I / f"basin_{j53.BASIN}_gauges_mws.csv"
+        if fg.exists():
+            gm = pd.read_csv(fg)
+            keep = [c for c in ("stationCode", "stationName", "river", "share_above_dams", "drainage_km2",
+                                "raster_catch_km2", "flag") if c in gm]
+            print(gm[gm.stationCode.isin([c for c, *_ in D.sf])][keep].to_string(index=False))
+
+
+def grid():
+    run, s95, D, p0 = load_run()
+    b49, j53 = s95.b49, s95.j53
+    hr = D.cls == "hard_rock"
+    hi = b49.BOUNDS["hard_rock"]["k"][1]
+    ob = D.ob[D.ob.source != "jaldoot"] if "source" in D.ob else D.ob
+    deep = ob.deep.values
+    rows = []
+    for b in (None, 1.5, 2.0, 2.5, 3.0):
+        for ks in (0.25, 0.5, 1.0, 2.0, 4.0):
+            p = dict(p0)
+            p["k"] = np.where(hr, np.clip(p0["k"] * ks, 0, hi), p0["k"])
+            if b is not None:
+                p["b"] = np.where(hr, b, p0["b"])
+            dd1, dd2, terms = b49.simulate(D, p, keep=True)
+            t = pd.concat(terms, ignore_index=True)
+            h = t[t.uid.isin(set(np.array(D.uids)[hr]))]
+            err = b49.predict_obs(D, ob, dd1, dd2) - ob.ddtw.values
+            x = gauge_table(D, j53)
+            m = x.groupby("season")[["obs_mm", "model_mm"]].mean()
+            lr = rmse(np.log(x.model_mm.clip(lower=0) + 1) - np.log(x.obs_mm + 1))
+            ny = h.year.nunique()
+            hk = h[h.season == "K"]
+            rows.append(dict(b="fit" if b is None else b, k_scale=ks,
+                             **{f"model_{s}": round(m.model_mm.get(s, np.nan), 2) for s in m.index},
+                             bf_logrmse=round(lr, 2),
+                             drain_mm_yr=round(h.discharge.sum() / ny / hr.sum(), 1),
+                             kharif_gain_mm=round((hk.dS1 + hk.dS2).mean(), 0),
+                             wells_all=round(rmse(err), 2), wells_shallow=round(rmse(err[~deep]), 2),
+                             wells_deep=round(rmse(err[deep]), 2)))
+            print(rows[-1], flush=True)
+    x = gauge_table(D, j53)
+    print("observed baseflow, mean mm per season: " +
+          ", ".join(f"{s} {v:.2f}" for s, v in x.groupby("season").obs_mm.mean().items()))
+    out = run / "data" / "processed" / "diag_grid.csv"
+    pd.DataFrame(rows).to_csv(out, index=False)
+    print(f"written {out}")
+
+
+if __name__ == "__main__":
+    {"boot": boot, "flux": flux, "grid": grid}[MODE]()
