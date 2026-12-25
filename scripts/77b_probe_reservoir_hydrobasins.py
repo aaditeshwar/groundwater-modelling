@@ -21,6 +21,7 @@ spec = importlib.util.spec_from_file_location("w77", ROOT / "scripts" / "77_fetc
 w77 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(w77)
 S = w77.S
+S.headers["User-Agent"] = requests.utils.default_user_agent()  # generic: the probe names no project or institution
 BASE = "https://indiawris.gov.in"
 
 
