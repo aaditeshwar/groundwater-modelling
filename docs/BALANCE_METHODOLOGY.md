@@ -1400,7 +1400,12 @@ May after the second year, shallow and deep store, in classes. Only the kharif d
 pumping in every season, are the normal year's, so the map shows what the rain does. The first version, which
 replayed whole years, put 27% of MWS shallower after the drought: more March–May recharge in 2023 than in 2024, and
 CoRE's lower 2023 kharif pumping cutting the leakage to the deep store. With the kharif alone 16% stayed shallower,
-which led to the input bug above. On E7t the median extra fall is 0.62 m (shallow) and 0.58 m (deep), p90 2.4 and 2.1 m; 360 MWS (8%) stay shallower in the shallow store (12 in the deep; E7r 287), from the bucket's recharge timing; the map shows them as a class of their own, to be read as uncertain, not drought-proof.
+which led to the input bug above. On E7t the median extra fall is 0.62 m (shallow) and 0.58 m (deep), p90 2.4 and 2.1 m; 360 MWS (8%) stay shallower in the shallow store (12 in the deep; E7r 287), from the bucket's recharge timing; the map shows them as a class of their own, to be read as uncertain, not drought-proof. The cause, at 255 of the 360 (167 of the 206 rising
+more than 0.5 m are basalt above 1,000 mm): with one step a season, drainage is computed from the level at the start
+of the season, so after a normal monsoon fills the aquifer to the surface, the rabi drains 75 mm from 52 mm stored
+above $d_0$ and the table overshoots well below $d_0$ (to 4.1 m at MWS 25_9583, $d_0$ 2.6 m); the drought year never
+fills, skips the overshoot and ends its summer shallower. `DIS_D0=1` lets a season's drainage take the table down to
+$d_0$ but not below (E7u).
 
 ![U3 for a community: the borewell level in May through one, two or three drought years in a row (the driest kharif of 2017–24, repeated; shaded) against normal years, at the example MWS.](figures/fig_uc_u3_kru.png){width=75%}
 

@@ -251,3 +251,10 @@ lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (`depth
 alone, so headrooms do not add up. On E7t: drought median extra fall 0.62 m shallow, 0.58 m deep; 360 MWS (8%)
 shallower after the drought (shown as their own class: uncertain, not drought-proof); 83% of hard-rock MWS full
 after the monsoon in most years ("full" = up to $d_0$, not the surface); headroom median 20 bores (2.3 per 100 ha).
+
+**Figures (`fig_query.py`).** Every query writes `query_<name>.csv` and `query_<name>.json` (use-case, MWS, run,
+limits); `python scripts/fig_query.py <name>` draws the community figure from those two alone: U1 November/May depths
+(line = middle of the 40 parameter sets, shaded = their range, open dots where the model is unsure), U2 monsoon gain
+with the wheat area it could irrigate, U3 how much lower the May level is than with normal monsoons (the difference,
+since both sequences can rise together), U4/U6 the extra May depth by year, U5 extra depth and lasting decline against
+new borewells with the limits and the answer.

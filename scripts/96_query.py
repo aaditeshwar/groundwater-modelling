@@ -185,8 +185,9 @@ def main():
             if f_int.exists():
                 iv = pd.read_csv(f_int, dtype={"uid": str})
                 iv = iv[iv.uid == u]
-                x = x.merge(iv.drop(columns=[c for c in iv.columns if c.endswith("_p50")]), on=["uid", "year", "season"],
-                            how="left")
+                keep50 = {"dtw1_p50", "dtw2_p50"}  # the medians of the depths are kept for the U1 figure
+                x = x.merge(iv.drop(columns=[c for c in iv.columns if c.endswith("_p50") and c not in keep50]),
+                            on=["uid", "year", "season"], how="left")
             rng_ = f_int.exists() and ("dtw1_p10" in x if UC == "U1" else "dS1_p10" in x)
             print(f"read from the saved run ({RUN.name}): final fit"
                   + (" with 10th-90th percentile ranges from its 40 parameter sets" if rng_ else
@@ -195,8 +196,8 @@ def main():
             b = s95.simulate_seq(D, p, once)
             x = b[b.uid == u].copy()
         if UC == "U1":
-            cols = ["water_year", "season", "dtw1", "dtw2"] + [c for c in ("dtw1_p10", "dtw1_p90", "dtw2_p10", "dtw2_p90")
-                                                                if c in x]
+            cols = ["water_year", "season", "dtw1", "dtw2"] + [c for c in ("dtw1_p10", "dtw1_p50", "dtw1_p90", "dtw2_p10",
+                                                                           "dtw2_p50", "dtw2_p90") if c in x]
             t = x[x.season.isin(["K", "Z"])][cols]
             # the date of the reading: November of the water year, May of the next calendar year
             t["month"] = np.where(t.season == "K", "November " + t.water_year.astype(str),

@@ -52,17 +52,21 @@ if UC == "U1":
             continue
         if f"{col}_p10" in t:
             ax.fill_between(x, t[f"{col}_p10"], t[f"{col}_p90"], color=c, alpha=0.15, linewidth=0)
-        ax.plot(x, t[col], color=c, lw=1.5, label=lab)
+        # the line is the median of the 40 settings where the query has it: the best fit can sit at one edge of a
+        # lopsided range and would read as the best case
+        yv = t[f"{col}_p50"] if f"{col}_p50" in t else t[col]
+        ax.plot(x, yv, color=c, lw=1.5, label=lab)
         unsure = (t.get("note", pd.Series([""] * len(t))).fillna("") != "").values if col == "dtw1" else \
             np.zeros(len(t), bool)
-        ax.plot(x[~unsure], t[col][~unsure], "o", color=c, ms=4)
+        ax.plot(x[~unsure], yv[~unsure], "o", color=c, ms=4)
         if unsure.any():
-            ax.plot(x[unsure], t[col][unsure], "o", mfc="white", mec=c, ms=5, label="model unsure (dry-season rise)")
+            ax.plot(x[unsure], yv[unsure], "o", mfc="white", mec=c, ms=5, label="model unsure (dry-season rise)")
     ax.set_xticks(x[::2], [m.replace("November", "Nov").replace("May", "May") for m in t.month[::2]], rotation=45,
                   ha="right")
     depth_axis(ax)
     title = "Water level in November and May"
-    note = "Shaded: range from 40 equally good model settings." if "dtw1_p10" in t else ""
+    note = ("Line: middle of 40 equally good model settings; shaded: their range (10th-90th percentile)."
+            if "dtw1_p50" in t else "Shaded: range from 40 equally good model settings." if "dtw1_p10" in t else "")
 elif UC == "U2":
     y = t.water_year.values
     g = t.gain_m3.values / 1e3
@@ -79,16 +83,24 @@ elif UC == "U2":
     note = "Labels: wheat area that water could irrigate in rabi." + (" Bars: range from 40 model settings."
                                                                        if err is not None else "")
 elif UC == "U3":
+    # the drought's effect is the gap to the same years with normal monsoons: drawn as that difference, since both
+    # sequences can rise or fall together for other reasons (the level rising through a replay would read as
+    # "droughts raise the water")
     col = "dtw2" if meta["hard_rock"] else "dtw1"
-    w = t.pivot_table(index="step", columns="case", values=col)
-    for k, case in enumerate(w.columns):
-        dr = case.startswith("drought")
-        ax.plot(w.index + 1, w[case], "-o", ms=3, lw=1.5 if dr else 1.0,
-                color=DP if dr else GREY, alpha=1.0 if dr else min(1.0, 0.6 + 0.1 * k), label=case)
+    w = t.pivot_table(index="step", columns="case", values=col, sort=False)
+    cases = list(dict.fromkeys(t.case))
+    pairs = [(a, b) for a, b in zip(cases[::2], cases[1::2])]
+    shades = ["#fc9272", "#ef3b2c", "#99000d"]
+    for k, (dr, nm) in enumerate(pairs):
+        n = dr.count(",") + 1
+        ax.plot(w.index + 1, w[dr] - w[nm], "-o", ms=3, lw=1.5, color=shades[min(k, 2)],
+                label=f"{n} drought year{'s' if n > 1 else ''} in a row")
+    ax.axhline(0, color=GREY, lw=0.8)
     ax.set_xlabel("year of the replay")
-    depth_axis(ax)
-    title = f"{'Borewell' if meta['hard_rock'] else 'Open-well'} level in May through droughts in a row"
-    note = "Red: drought years in the sequence; grey: the same years with a normal monsoon instead."
+    ax.set_ylabel("May level deeper than with normal\nmonsoons (m)")
+    title = f"How much lower the {'borewell' if meta['hard_rock'] else 'open-well'} level is in May after droughts"
+    dyr = pairs[0][0].replace("droughts ", "").split(",")[0] if pairs else ""
+    note = f"Drought: the kharif of {dyr}, repeated; compared with the same years with a normal monsoon instead."
 elif UC in ("U4", "U6"):
     x = np.arange(len(t))
     wdt = 0.38
