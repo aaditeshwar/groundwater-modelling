@@ -1441,6 +1441,18 @@ the head difference, is too small then, so the deep store lacks monsoon recharge
 balance with the wrong sign. Next: a share of the monsoon recharge passing straight to the fractured zone (through
 fractures and borewell shafts, as Ballukraya & Srinivasan describe), fitted per class.
 
+*Monsoon recharge straight to the fractured zone (`DEEP_RECH=1`, approved 25 Dec): not adopted.* A fitted share r2
+of the hard-rock rain recharge goes to the deep store directly (through fractures and borewell shafts) instead of
+only by leakage. E7y (E7t + DEEP_RECH): the deep store's mean kharif gain rises from 11 to 18 mm, now above its rabi
+gain (11 mm), but the November reversal barely falls (381 → 364; basalt < 750 mm 343 → 271, schist 6 → 58); wells
+4.03 m (E7t 3.96), deep 6.56 (6.23), later years 3.18, baseflow r 0.51 (0.57), storage +40.8 mm/yr (r 0.90). Fitted
+r2 about 0.35 in granite-gneiss, 0.59 in schist < 750 mm, 0.20 in basalt < 750 mm, near 0 in the wetter basalt and
+schist. E7z (with DUAL_ADD too) is worse (all 4.42 m, deep 8.31 m, later years 4.50 m; reversal 1,070). In E7x, E7y
+and E7z sd2 runs to (or next to) its upper bound 0.08 in almost every hard-rock region (E7t 0.003–0.078): the fit
+wants the deep level to move little from year to year, which points at the deep store's yearly balance (kharif
+borewell pumping, leakage) rather than at its storage bookkeeping. Next: check the CoRE/MI borewell pumping by
+season against the deep wells' own yearly change, before another structural change.
+
 *E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
 (3.52), deep 6.23 (6.23), but later years 3.54 (3.18) and baseflow r 0.53 (0.57). **The same trade-off as E7k against
 E7m, so E7t stays the default (decided 25 Dec)**: moving March–May recharge to the next monsoon fits the wells better
