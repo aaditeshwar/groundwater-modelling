@@ -28,10 +28,16 @@ R = Nov-Feb, Z = Mar-May):
                  It is drawn from the surface water bodies, not the soil.
 Outputs: data/processed/et_by_cover_mws.csv.gz  per MWS x water year x season, mm over the MWS:
            et_<cover>, et_soil_<cover>, crop_green, crop_blue, tree_gw, gap_<cover>, soil_spill, theta_end
-Usage  : python scripts/62_et_by_cover.py [repo_root] [model_processed_dir]
+Usage  : python scripts/62_et_by_cover.py [repo_root] [model_processed_dir] [ROOT_SCALE=2.5] [ET_TAG=_v2]
 """
+import os
 import sys
 from pathlib import Path
+
+# KEY=value arguments (ROOT_SCALE=2.5 ET_TAG=_v2) set the environment switches, for launchers that take no env prefix
+for _a in [a for a in sys.argv[1:] if "=" in a and not a.startswith("/")]:
+    os.environ[_a.split("=", 1)[0]] = _a.split("=", 1)[1]
+    sys.argv.remove(_a)
 
 import numpy as np
 import pandas as pd
