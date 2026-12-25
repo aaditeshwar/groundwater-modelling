@@ -1098,12 +1098,12 @@ def simulate(D, p, keep=False):
                 # leakage from the mid-season head difference, not the start's: with one step a season, the monsoon
                 # rise of the shallow table drove leakage only from November, so the deep store filled in the rabi and
                 # summer while deep wells fall then (diagnostic 25 Dec: deep store +23 mm over the dry season against
-                # a 2.4 m fall in the wells). Two passes settle the dependence of the mid-season heads on L itself
-                for _ in range(2):
-                    d1m = d1 - 0.5 * dS1 / (p["sy1"] * 1000)
-                    d2m = d2 - 0.5 * dS2 / (p["sy2"] * 1000)
-                    Ln = np.where(hr, p["c"] * (d2m - d1m), 0.0)
-                    dS1, dS2, L = dS1 + L - Ln, dS2 - L + Ln, Ln
+                # a 2.4 m fall in the wells). Solved exactly (implicit midpoint): with A1, A2 the season's other terms,
+                # L = c (d2 - d1 - (A2 + L) / (2000 sy2) + (A1 - L) / (2000 sy1)), stable for any c
+                A1, A2 = dS1 + L, dS2 - L
+                u1, u2 = 1.0 / (2000 * p["sy1"]), 1.0 / (2000 * p["sy2"])
+                Ln = np.where(hr, p["c"] * (d2 - d1 - A2 * u2 + A1 * u1) / (1.0 + p["c"] * (u1 + u2)), 0.0)
+                dS1, dS2, L = A1 - Ln, A2 + Ln, Ln
             a1 = -dS1 / (p["sy1"] * 1000)
             room1 = bucket1 = None
             if SHALLOW_BOTTOM or SY_LAYERS:
