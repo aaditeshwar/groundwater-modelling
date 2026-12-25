@@ -45,6 +45,8 @@ import os as _os
 ROOT_SCALE = float(_os.environ.get("ROOT_SCALE", "1"))
 ROOT_DEPTH = {k: v * ROOT_SCALE for k, v in ROOT_DEPTH.items()}
 SUFFIX = "" if ROOT_SCALE == 1 else "_rs%g" % ROOT_SCALE
+# ET_TAG (environment): appended to the output name, so a rebuilt table sits beside the one earlier runs used
+SUFFIX += _os.environ.get("ET_TAG", "")
 CROP_CLASSES = ["single_kharif", "single_nonkharif", "double", "triple"]
 CROP_SEASONS = {"single_kharif": {"K"}, "single_nonkharif": {"R"}, "double": {"K", "R"}, "triple": {"K", "R", "Z"}}
 TREE_REACH_M = 6.0
@@ -115,10 +117,35 @@ def main():
     d = pd.to_datetime(f.date)
     f["cal_year"], f["cal"] = d.dt.year, d.dt.month
     F = f.groupby(["uid", "cal_year", "cal"]).agg(P=("precip_mm", "sum"), Q=("runoff_mm", "sum")).reset_index()
+    # every month of the ET record for every MWS (fix 2026-12-25): the ET table lacks whole months for many MWS
+    # (July 2024 at 1,930 of 4,515 KRU MWS, July 2020, July-August 2025), and stepping only through months with ET
+    # rows left their rain out of the bucket. A missing month takes that MWS's mean ET and cover shares for the same
+    # calendar month over the other years.
+    t0, t1 = W.cal_year.mul(12).add(W.cal).agg(["min", "max"])
+    ym = np.arange(t0, t1 + 1)
+    cy, cm = (ym - 1) // 12, (ym - 1) % 12 + 1
+    grid = pd.DataFrame({"uid": np.repeat(W.uid.unique(), len(ym)), "cal_year": np.tile(cy, W.uid.nunique()),
+                         "cal": np.tile(cm, W.uid.nunique())})
+    grid["season"] = season_of_cal(grid.cal.values)
+    grid["year"] = np.where(grid.cal >= 6, grid.cal_year, grid.cal_year - 1)
+    filled = {}
+    for name, T in (("W", W), ("SH", SH)):
+        cols = [c for c in T.columns if c not in ("uid", "year", "season", "cal_year", "cal")]
+        G = grid.merge(T.drop(columns=["year", "season"]), on=["uid", "cal_year", "cal"], how="left")
+        miss = G[cols].isna().all(axis=1)
+        clim = G.groupby(["uid", "cal"])[cols].transform("mean")
+        G[cols] = G[cols].fillna(clim).fillna(0.0)
+        filled[name] = int(miss.sum())
+        if name == "W":
+            W = G
+        else:
+            SH = G
+    print(f"ET months missing and filled from the same month's mean: {filled['W']} MWS-months "
+          f"({filled['W'] / len(grid):.1%})")
     W = W.merge(F, on=["uid", "cal_year", "cal"], how="left")
     J = pd.read_csv(RUN / "jointw_pilots_mws.csv.gz", dtype={"uid": str})[["uid", "year", "season", "recharge",
                                                                            "dtw1"]]
-    W = W.merge(J, on=["uid", "year", "season"], how="left")
+    W = W.merge(J.drop_duplicates(["uid", "year", "season"]), on=["uid", "year", "season"], how="left")
     wsum = W.groupby(["uid", "year", "season"]).apply(lambda g: (g.P - g.Q).clip(lower=0).sum(),
                                                        include_groups=False).rename("pq_season")
     W = W.join(wsum, on=["uid", "year", "season"])
@@ -128,6 +155,12 @@ def main():
     B = B.rename(columns={"wyear": "year"})
     B["blue_crop"] = B.blue_mm - B.blue_orchard_mm
     B = B[["uid", "year", "season", "blue_crop", "blue_orchard_mm"]]
+    # one row per MWS and season (fix 2026-12-25): the table has a row per tehsil where an MWS spans tehsils, and
+    # merging those repeated the months, so their rain and ET ran through the bucket two to four times. Each row is
+    # mm over the MWS from its tehsil's rates, so the mean is taken.
+    nb = len(B)
+    B = B.groupby(["uid", "year", "season"], as_index=False).mean(numeric_only=True)
+    print(f"blue water: {nb} rows -> {len(B)} (one per MWS, year and season)")
     W = W.merge(B, on=["uid", "year", "season"], how="left").fillna({"blue_crop": 0, "blue_orchard_mm": 0})
     nmon = W.groupby(["uid", "year", "season"]).cal.transform("size")
     W["irr_crop"] = W.blue_crop / nmon
@@ -138,6 +171,10 @@ def main():
     for c in covers:
         if c not in W:
             W[c] = 0.0
+    dup = W.duplicated(["uid", "cal_year", "cal"]).sum()
+    if dup:
+        sys.exit(f"{dup} repeated MWS-months before the bucket: check the merges")
+    W = W.sort_values(["uid", "cal_year", "cal"])
     rows = []
     for uid, g in W.groupby("uid", sort=False):
         sh = SH[SH.uid == uid].set_index(["cal_year", "cal"])

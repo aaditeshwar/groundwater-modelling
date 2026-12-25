@@ -448,6 +448,7 @@ def load():
         print(f"homes and animals: median {np.median(D.pa1.sum(axis=2).mean(axis=1) + D.pa2.sum(axis=2).mean(axis=1)):.1f} mm/yr from groundwater")
     if CLOSED:
         suf = "" if float(ROOT_SCALE) == 1 else "_rs%g" % float(ROOT_SCALE)
+        suf += os.environ.get("ET_TAG", "")  # ET_TAG=_v2: the table rebuilt with all months and one blue-water row
         e = pd.read_csv(P / f"et_by_cover_mws{suf}.csv.gz", dtype={"uid": str})
         e = e[e.uid.isin(D.ix) & e.year.isin(YEARS)]
         ii, yy, ss = e.uid.map(D.ix).values, e.year.map(yi).values, e.season.map({"K": 0, "R": 1, "Z": 2}).values
