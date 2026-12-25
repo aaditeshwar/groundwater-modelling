@@ -109,11 +109,26 @@ def layer_drought(D, p, xy):
     log(f"driest kharif {YEARS0[dry]} (basin median {kr[dry]:.2f} of normal), reference {YEARS0[mid]} "
         f"({kr[mid]:.2f}); replays of {len(before) + 2} years")
     last = len(before) + 1
+    # only the kharif differs: the drought year keeps its June-October inputs but takes the normal year's
+    # November-May inputs (rain, ET, pumping), so a wetter or drier dry season in the drought year does not count
+    # as drought (first version: 27% of MWS came out shallower after the drought, from more March-May recharge in
+    # 2023 than in 2024)
+    saved = {}
+    for name, v in s95.year_arrays(D).items():
+        if v.ndim == 3 and v.shape[2] == 3:
+            saved[name] = v[:, dry].copy()
+            v[:, dry, 1:] = v[:, mid, 1:]
+    log("seasonal inputs with the kharif from the drought year, rabi and summer from the normal year: "
+        + ", ".join(sorted(saved)))
+    log("yearly inputs kept from the drought year: "
+        + ", ".join(sorted(k for k, v in s95.year_arrays(D).items() if v.ndim == 2)))
     zz = {}
     for case, seq in (("drought", before + [dry, dry]), ("normal", before + [mid, mid])):
         t = s95.simulate_seq(D, p, seq)
         zz[case] = t[(t.step == last) & (t.season == "Z")].set_index("uid").reindex(D.uids)
         log(f"{case} replay done")
+    for name, v0 in saved.items():
+        getattr(D, name)[:, dry] = v0
     hr = np.array([c == "hard_rock" for c in D.cls])
     d1 = (zz["drought"].dtw1 - zz["normal"].dtw1).values
     d2 = np.where(hr, (zz["drought"].dtw2 - zz["normal"].dtw2).values, np.nan)
@@ -122,7 +137,7 @@ def layer_drought(D, p, xy):
                             may_dtw1_normal=zz["normal"].dtw1.values, extra_drop_shallow_m=d1,
                             may_dtw2_drought=np.where(hr, zz["drought"].dtw2.values, np.nan),
                             may_dtw2_normal=np.where(hr, zz["normal"].dtw2.values, np.nan), extra_drop_deep_m=d2))
-    edges, labels = [-np.inf, 0.5, 1, 2, 4, np.inf], ["< 0.5 m", "0.5-1 m", "1-2 m", "2-4 m", "> 4 m"]
+    edges, labels = [-np.inf, -0.1, 0.5, 1, 2, 4, np.inf], ["shallower", "< 0.5 m", "0.5-1 m", "1-2 m", "2-4 m", "> 4 m"]
     out["class_shallow"] = bins(d1, edges, labels)
     out["class_deep"] = bins(d2, edges, labels)
     f = P_OUT / f"map_drought{TAG}.csv"
@@ -134,9 +149,9 @@ def layer_drought(D, p, xy):
         log(f"{c}: " + ", ".join(f"{k} {v}" for k, v in out[c].value_counts().reindex(labels + ['no data']).fillna(0)
                                  .astype(int).items()))
     if xy is not None:
-        draw(xy, out.set_index("uid"), labels, ["#c6dbef", "#6baed6", "#2171b5", "#e6550d", "#7f2704"],
-             f"U3.1 drought sensitivity: extra fall of the May water table after two driest kharifs "
-             f"({YEARS0[dry]}) against two normal ones ({YEARS0[mid]})", FIG / f"map_drought{TAG}.png",
+        draw(xy, out.set_index("uid"), labels, ["#a1d99b", "#c6dbef", "#6baed6", "#2171b5", "#e6550d", "#7f2704"],
+             f"U3.1 drought sensitivity: extra fall of the May water table after two kharifs as dry as "
+             f"{YEARS0[dry]} against two as {YEARS0[mid]} (rest of the year as {YEARS0[mid]})", FIG / f"map_drought{TAG}.png",
              [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Deep store (borewells, hard rock)")])
 
 
