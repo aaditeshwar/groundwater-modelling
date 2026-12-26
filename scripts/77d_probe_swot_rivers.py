@@ -1,0 +1,149 @@
+"""Probe: which river reaches of a sub-basin does SWOT observe, how often, and how well in the dry season?
+
+Why (26 Dec 2026, methodology 12.9 issue 4): after the closed-station screen the upper-Krishna model has no
+streamflow target inside the basin. SWOT (launched Dec 2022; 21-day orbit from Aug 2023) measures the water surface
+elevation and width of rivers wider than about 100 m, per reach of about 10 km. If it sees the reaches at the seasonal
+CWC stations through the dry season, it can show whether the river kept flowing and how fast its level fell.
+
+Source: NASA Earthdata GIS feature service of the SWOT river reach product, version D (public, no key):
+  https://gis.earthdata.nasa.gov/image/rest/services/C3233944997_POCLOUD/SWOT_L2_HR_RiverSP_reach_vD_BASIC/FeatureServer/1
+Every row is one overpass of one reach. Only this host is contacted; no key is read or sent.
+
+    python scripts/77d_probe_swot_rivers.py [repo_root] [--sub KRU] [--pad 0.05]
+Input : data/interim/mws_centroids_pilots.csv (uid, lon, lat) for the bounding box
+Output: data/raw/swot/<sub>_reach_obs.csv (rows as served, chosen fields), data/raw/swot/<sub>_reach_summary.csv,
+        printed summary
+"""
+import argparse
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+URL = ("https://gis.earthdata.nasa.gov/image/rest/services/C3233944997_POCLOUD/"
+       "SWOT_L2_HR_RiverSP_reach_vD_BASIC/FeatureServer/1")
+WISH = ["reach_id", "river_name", "time_str", "date_time", "p_lon", "p_lat", "wse", "wse_u", "width", "width_u",
+        "slope", "reach_q", "reach_q_b", "xovr_cal_q", "ice_clim_f", "dark_frac", "obs_frac_n", "partial_f",
+        "p_width", "p_length", "cycle_id", "pass_id", "crid"]
+FILL = -1e11  # SWOT fill values are about -1e12
+S = requests.Session()
+S.headers["User-Agent"] = "python-requests (research)"
+
+
+def get(url, params, tries=5):
+    for k in range(tries):
+        try:
+            r = S.get(url, params=params, timeout=120)
+            if r.status_code == 200:
+                j = r.json()
+                if "error" not in j:
+                    return j
+                print("  service error:", str(j["error"])[:300])
+            else:
+                print("  http", r.status_code)
+        except Exception as e:  # noqa: BLE001
+            print("  ", type(e).__name__, str(e)[:200])
+        time.sleep(5 * (k + 1))
+    raise SystemExit("the service did not answer")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root", nargs="?", default=str(Path(__file__).resolve().parents[1]))
+    ap.add_argument("--sub", default="KRU")
+    ap.add_argument("--pad", type=float, default=0.05)
+    a = ap.parse_args()
+    root = Path(a.root)
+    c = pd.read_csv(root / "data/interim/mws_centroids_pilots.csv", dtype={"uid": str}).drop_duplicates("uid")
+    w, s, e, n = c.lon.min() - a.pad, c.lat.min() - a.pad, c.lon.max() + a.pad, c.lat.max() + a.pad
+    print(f"{a.sub}: {len(c)} MWS, box W {w:.2f} S {s:.2f} E {e:.2f} N {n:.2f}")
+    meta = get(URL, {"f": "json"})
+    have = [f["name"] for f in meta.get("fields", [])]
+    print("fields served:", ", ".join(have))
+    fields = [f for f in WISH if f in have]
+    base = {"f": "json", "where": "1=1", "geometry": f"{w},{s},{e},{n}", "geometryType": "esriGeometryEnvelope",
+            "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": ",".join(fields),
+            "returnGeometry": "false", "orderByFields": "reach_id,date_time" if "date_time" in have else "reach_id"}
+    cnt = get(URL + "/query", {**base, "returnCountOnly": "true"}).get("count")
+    print("rows in the box:", cnt)
+    rows, off, step = [], 0, int(meta.get("maxRecordCount", 2000))
+    while True:
+        j = get(URL + "/query", {**base, "resultOffset": off, "resultRecordCount": step})
+        ft = j.get("features", [])
+        rows += [f["attributes"] for f in ft]
+        print(f"  {len(rows)} rows")
+        if len(ft) < step and not j.get("exceededTransferLimit"):
+            break
+        off += len(ft)
+        if not ft:
+            break
+    d = pd.DataFrame(rows)
+    out = root / "data/raw/swot"
+    out.mkdir(parents=True, exist_ok=True)
+    d.to_csv(out / f"{a.sub}_reach_obs.csv", index=False)
+    if d.empty:
+        raise SystemExit("no rows")
+    t = pd.to_datetime(d.date_time, unit="ms") if "date_time" in d else pd.to_datetime(d.time_str, errors="coerce")
+    d["t"] = t
+    d["ok"] = d.wse > FILL if "wse" in d else False
+    if "reach_q" in d:
+        d["good"] = d.ok & (d.reach_q <= 1)  # 0 good, 1 suspect, 2 degraded, 3 bad
+    else:
+        d["good"] = d.ok
+    d["dry"] = d.t.dt.month.isin([1, 2, 3, 4, 5])
+    g = d.groupby("reach_id")
+    sm = pd.DataFrame(dict(
+        river=g.river_name.first() if "river_name" in d else "",
+        lon=g.p_lon.first() if "p_lon" in d else np.nan, lat=g.p_lat.first() if "p_lat" in d else np.nan,
+        prior_width_m=g.p_width.first() if "p_width" in d else np.nan,
+        passes=g.size(), with_height=g.ok.sum(), good=g.good.sum(),
+        dry_passes=g.dry.sum(), dry_good=g.apply(lambda x: int((x.good & x.dry).sum())),
+        first=g.t.min().dt.date, last=g.t.max().dt.date,
+        width_med_m=g.apply(lambda x: x.loc[x.good & (x.width > FILL), "width"].median() if "width" in x else np.nan),
+        wse_range_m=g.apply(lambda x: (x.loc[x.good, "wse"].quantile(.95) - x.loc[x.good, "wse"].quantile(.05))
+                            if x.good.sum() >= 5 else np.nan),
+        dry_fall_m=g.apply(lambda x: dry_fall(x)))).reset_index()
+    # inside the sub-basin: within about 3 km of an MWS centroid
+    if sm.lon.notna().any():
+        dd = np.hypot((sm.lon.values[:, None] - c.lon.values[None, :]) * np.cos(np.radians(16.5)),
+                      sm.lat.values[:, None] - c.lat.values[None, :]).min(axis=1) * 111
+        sm["km_to_mws"] = dd.round(1)
+        sm["inside"] = dd < 3
+    sm.round(2).to_csv(out / f"{a.sub}_reach_summary.csv", index=False)
+    ins = sm[sm.inside] if "inside" in sm else sm
+    print(f"\nreaches in the box {len(sm)}, inside the sub-basin {len(ins)}; rows {len(d)}, "
+          f"{d.t.min().date()} to {d.t.max().date()}")
+    print(f"inside: passes per reach median {ins.passes.median():.0f}; with a good height median {ins.good.median():.0f}; "
+          f"reaches with 10+ good heights {int((ins.good >= 10).sum())}; with 5+ good dry-season heights "
+          f"{int((ins.dry_good >= 5).sum())}")
+    if "river" in ins:
+        by = ins.groupby("river").agg(reaches=("reach_id", "size"), good=("good", "median"),
+                                      dry_good=("dry_good", "median"), width=("width_med_m", "median"),
+                                      wse_range=("wse_range_m", "median"), dry_fall=("dry_fall_m", "median"))
+        print("\nby river (medians over its reaches):")
+        print(by.sort_values("reaches", ascending=False).round(2).to_string())
+    print("\nall reaches inside:")
+    pd.set_option("display.width", 250)
+    print(ins.drop(columns=[x for x in ["inside"] if x in ins]).round(2).to_string(index=False))
+
+
+def dry_fall(x):
+    """Median over dry seasons of (height in April-May) minus (height in December-January): negative = falling."""
+    x = x[x.good]
+    if len(x) < 6:
+        return np.nan
+    wy = np.where(x.t.dt.month >= 6, x.t.dt.year, x.t.dt.year - 1)
+    out = []
+    for y in np.unique(wy):
+        k = x[wy == y]
+        a_ = k[k.t.dt.month.isin([12, 1])].wse
+        b_ = k[k.t.dt.month.isin([4, 5])].wse
+        if len(a_) and len(b_):
+            out.append(b_.median() - a_.median())
+    return float(np.median(out)) if out else np.nan
+
+
+if __name__ == "__main__":
+    main()
