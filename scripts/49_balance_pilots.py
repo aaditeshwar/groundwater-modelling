@@ -158,6 +158,16 @@ CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
 # where < 20 % of both-level pairs fall over the monsoon by > 1 m; never scored in validation
 JALDOOT = float(os.environ.get("JALDOOT", "0"))
+# JAN_TARGET=w (plan A7b, 26 Dec 2026): the January campaign reading of the observation wells as an extra target.
+# WHY: the fit sees only May and November, so the dry-season fall (November to May) is one number and the model is
+# free to place it early (rabi) or late (summer); how fast the level falls just after the monsoon is what the
+# drainage rate does, and nothing in the wells pins it. The November-to-January change (span 2) is predicted as
+# JAN_FRAC of the modelled rabi-season change (rabi runs 10 November - 28 February; the January campaign is in
+# the first ten days of January: about 0.55 of the season) and enters the fit with weight w. These rows are fitted
+# to, not scored: the tests keep to the May-November and November-May changes so that runs stay comparable.
+# August (within the monsoon) is not used: the rise is not even through the season. 0 (default) = off.
+JAN_TARGET = float(os.environ.get("JAN_TARGET", "0"))
+JAN_FRAC = float(os.environ.get("JAN_FRAC", "0.55"))
 # DROP_TEHSILS=a,b,...: leave these tehsils out of the run entirely (e.g. to fit the old pilot set on new inputs)
 DROP_TEHSILS = [t.strip() for t in os.environ.get("DROP_TEHSILS", "").split(",") if t.strip()]
 # T_PRIORS=pdf (2026-12-22, methodology §12): prior transmissivity per aquifer sub-type from the hydrogeology chapters
@@ -662,7 +672,7 @@ def load():
 
     # observations
     lv = pd.read_csv(I / "wells_levels_pilots.csv.gz", dtype={"station_id": str}, low_memory=False)
-    lv = lv[lv.season.isin(["season2", "season4"])].copy()
+    lv = lv[lv.season.isin(["season2", "season4"] + (["season1"] if JAN_TARGET > 0 else []))].copy()
     # QA (2026-12-20): (i) one record per physical station: the same well listed under two sources (India-WRIS,
     # CGWB dug wells, ABY with a 'W' prefix) counted two or three times and with slightly different readings
     # -> merged under one id, median reading per season; (ii) readings deeper than the well (+2 m) are dry-well
@@ -702,7 +712,7 @@ def load():
           f"{int(spike.sum())} isolated spikes dropped")
     lv["deep"] = deep_rule(lv)
     lv["year_end"] = np.where(lv.season == "season4", lv.year, lv.year - 1)
-    lv["after"] = np.where(lv.season == "season4", "K", "Z")
+    lv["after"] = lv.season.map({"season4": "K", "season2": "Z", "season1": "J"})  # J: January of the next year
     o = lv.groupby(["source", "station_id", "uid", "deep", "year_end", "after"]).dtw_m.median().reset_index()
     if HARM_TARGET:
         # smoothed May / Nov depths from each well's level-and-amplitude harmonic fit (70); raw kept for scoring
@@ -728,9 +738,16 @@ def load():
                 rows.append((src, sid, u, deep, y, 0, b - a, rb - ra))
             if pd.notna(rb) and pd.notna(rc):
                 rows.append((src, sid, u, deep, y, 1, c2 - b, rc - rb))
+            if JAN_TARGET > 0:
+                rj = rr.get((y, "J"))
+                if pd.notna(rb) and pd.notna(rj):  # November to January: raw readings (no harmonic for January)
+                    rows.append((src, sid, u, deep, y, 2, rj - rb, rj - rb))
     ob = pd.DataFrame(rows, columns=["source", "station_id", "uid", "deep", "year", "span", "ddtw", "ddtw_raw"])
     ob = ob[(ob.ddtw_raw.abs() < 30) & ob.ddtw.notna()].reset_index(drop=True)
-    ob["wt"] = 1.0
+    ob["wt"] = np.where(ob.span == 2, JAN_TARGET, 1.0)
+    if JAN_TARGET > 0:
+        print(f"JAN_TARGET: {int((ob.span == 2).sum())} November-January changes from "
+              f"{ob[ob.span == 2].station_id.nunique()} wells, weight {JAN_TARGET}, {JAN_FRAC} of the rabi change")
     if JALDOOT > 0:
         jp = pd.read_csv(I / "jaldoot_pairs_pilots.csv", dtype={"well_id": str, "uid": str})
         ws = jp[jp.both].groupby("state").f_wrongsign.mean()
@@ -1298,13 +1315,13 @@ def simulate(D, p, keep=False):
 
 
 def predict_obs(D, ob, dd1, dd2):
-    span0 = np.where(ob.span == 0, 1.0, 0.0)
-    k1 = dd1[ob.i.values, ob.yi.values, 0]
-    rz1 = dd1[ob.i.values, ob.yi.values, 1] + dd1[ob.i.values, ob.yi.values, 2]
-    k2 = dd2[ob.i.values, ob.yi.values, 0]
-    rz2 = dd2[ob.i.values, ob.yi.values, 1] + dd2[ob.i.values, ob.yi.values, 2]
-    v1 = span0 * k1 + (1 - span0) * rz1
-    v2 = span0 * k2 + (1 - span0) * rz2
+    # span 0: May-November (kharif); 1: November-May (rabi + summer); 2: November-January (JAN_FRAC of rabi)
+    sp_ = ob.span.values
+    i_, y_ = ob.i.values, ob.yi.values
+    v1 = np.where(sp_ == 0, dd1[i_, y_, 0], np.where(sp_ == 2, JAN_FRAC * dd1[i_, y_, 1],
+                                                     dd1[i_, y_, 1] + dd1[i_, y_, 2]))
+    v2 = np.where(sp_ == 0, dd2[i_, y_, 0], np.where(sp_ == 2, JAN_FRAC * dd2[i_, y_, 1],
+                                                     dd2[i_, y_, 1] + dd2[i_, y_, 2]))
     use2 = ob.deep.values & (D.cls[ob.i.values] == "hard_rock")
     return np.where(use2, v2, v1)
 
@@ -1343,7 +1360,8 @@ def metrics(o, p):
 def vertical(D, ob):
     sy = np.array([SY1[t] for t in D.subtype])
     dg = D.dg[ob.i.values, ob.yi.values]
-    v = np.where(ob.span.values == 0, dg[:, 0], dg[:, 1] + dg[:, 2])
+    v = np.where(ob.span.values == 0, dg[:, 0], np.where(ob.span.values == 2, JAN_FRAC * dg[:, 1],
+                                                         dg[:, 1] + dg[:, 2]))
     return -v / (sy[ob.i.values] * 1000)
 
 

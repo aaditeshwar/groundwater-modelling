@@ -695,7 +695,7 @@ def transfer(D, W, ob, src):
         rg = {t[7:]: v for t, v in zip(cc.term, cc.coef) if t.startswith("region:")}
         coefs[cls] = (b, rg)
     am = amp_values(W, pd.DataFrame(columns=["n", "ls"]), coefs, ob.well.unique(), use_own=False)
-    x = ob[ob.source != "jaldoot"].copy()
+    x = ob[(ob.source != "jaldoot") & (ob.span <= 1)].copy()  # span 2 (JAN_TARGET) is fitted to, not scored
     x["pred_mws"] = predict(D, z, x)
     x["A"] = x.well.map(am).values
     x["pred"] = x.pred_mws * x.A
@@ -755,7 +755,7 @@ def main():
     allp["pred"] = allp.pred_mws * allp.A
     if "ddtw_raw" in allp:  # HARM_TARGET: fitted to smoothed levels, scored on the raw readings
         allp["ddtw"] = allp.ddtw_raw
-    allp = allp[allp.source != "jaldoot"]  # Jaldoot is fitted to, never scored
+    allp = allp[(allp.source != "jaldoot") & (allp.span <= 1)]  # Jaldoot and January rows: fitted to, never scored
     trp, tep = allp[allp.year <= 2021], allp[allp.year >= 2022].copy()
     clim = trp.groupby(["well", "span"]).ddtw.mean()
     tep["clim"] = pd.Series(list(zip(tep.well, tep.span))).map(clim).values
@@ -821,7 +821,7 @@ def main():
         fold_z.append((t if isinstance(t, str) else "|".join(t), zt))
         g2, c2 = fit_amp(W, trn, predict(D, zt, trn))
         a2 = amp_values(W, g2, c2, tst.well.unique(), use_own=False)
-        tst = tst[tst.source != "jaldoot"].copy()
+        tst = tst[(tst.source != "jaldoot") & (tst.span <= 1)].copy()
         tst["pred_mws"] = predict(D, zt, tst)
         tst["A"] = tst.well.map(a2).values
         tst["pred"] = tst.pred_mws * tst.A

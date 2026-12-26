@@ -7,7 +7,8 @@ CWC stations through the dry season, it can show whether the river kept flowing 
 
 Source: NASA Earthdata GIS feature service of the SWOT river reach product, version D (public, no key):
   https://gis.earthdata.nasa.gov/image/rest/services/C3233944997_POCLOUD/SWOT_L2_HR_RiverSP_reach_vD_BASIC/FeatureServer/1
-Every row is one overpass of one reach. Only this host is contacted; no key is read or sent.
+Every row is one overpass of one reach. The position of a reach comes from NASA's Hydrocron service
+(soto.podaac.earthdatacloud.nasa.gov, public). Only these two hosts are contacted; no key is read or sent.
 
     python scripts/77d_probe_swot_rivers.py [repo_root] [--sub KRU] [--pad 0.05]
 Input : data/interim/mws_centroids_pilots.csv (uid, lon, lat) for the bounding box
@@ -62,58 +63,52 @@ def main():
     ap.add_argument("root", nargs="?", default=str(Path(__file__).resolve().parents[1]))
     ap.add_argument("--sub", default="KRU")
     ap.add_argument("--pad", type=float, default=0.05)
+    ap.add_argument("--refetch", action="store_true", help="download the rows again even if they are saved")
+    ap.add_argument("--min-good", type=int, default=5, help="place only reaches with this many good heights")
     a = ap.parse_args()
     root = Path(a.root)
     c = pd.read_csv(root / "data/interim/mws_centroids_pilots.csv", dtype={"uid": str}).drop_duplicates("uid")
     w, s, e, n = c.lon.min() - a.pad, c.lat.min() - a.pad, c.lon.max() + a.pad, c.lat.max() + a.pad
     print(f"{a.sub}: {len(c)} MWS, box W {w:.2f} S {s:.2f} E {e:.2f} N {n:.2f}")
-    URL = meta = None
-    for u in CANDIDATES:
-        print("trying", u)
-        meta = get(u, {"f": "json"}, tries=2, soft=True)
-        if meta and meta.get("fields"):
-            URL = u
-            break
-    if URL is None:
-        raise SystemExit("none of the known addresses of the service answered")
-    have = [f["name"] for f in meta.get("fields", [])]
-    print("fields served:", ", ".join(have))
-    fields = [f for f in WISH if f in have]
-    base = {"f": "json", "where": "1=1", "geometry": f"{w},{s},{e},{n}", "geometryType": "esriGeometryEnvelope",
-            "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": ",".join(fields),
-            "returnGeometry": "false", "orderByFields": "reach_id,date_time" if "date_time" in have else "reach_id"}
-    cnt = get(URL + "/query", {**base, "returnCountOnly": "true"}).get("count")
-    print("rows in the box:", cnt)
-    rows, off, step = [], 0, int(meta.get("maxRecordCount", 2000))
-    while True:
-        j = get(URL + "/query", {**base, "resultOffset": off, "resultRecordCount": step})
-        ft = j.get("features", [])
-        rows += [f["attributes"] for f in ft]
-        print(f"  {len(rows)} rows")
-        if len(ft) < step and not j.get("exceededTransferLimit"):
-            break
-        off += len(ft)
-        if not ft:
-            break
-    d = pd.DataFrame(rows)
-    # where each reach is: the middle of its line (one small request per reach)
-    pos = {}
-    if "p_lon" not in d and len(d):
-        for rid in d.reach_id.unique():
-            j = get(URL + "/query", {"f": "json", "where": f"reach_id='{rid}'", "outFields": "reach_id",
-                                     "returnGeometry": "true", "outSR": 4326, "resultRecordCount": 1,
-                                     "maxAllowableOffset": 0.005}, tries=3, soft=True)
-            try:
-                xy = np.concatenate([np.array(p_)[:, :2] for p_ in j["features"][0]["geometry"]["paths"]])
-                pos[rid] = xy.mean(axis=0)
-            except Exception:  # noqa: BLE001
-                pos[rid] = (np.nan, np.nan)
-        d["p_lon"] = d.reach_id.map(lambda r: pos[r][0])
-        d["p_lat"] = d.reach_id.map(lambda r: pos[r][1])
-        print(f"  placed {int(pd.notna(d.p_lon).groupby(d.reach_id).first().sum())} of {d.reach_id.nunique()} reaches")
     out = root / "data/raw/swot"
     out.mkdir(parents=True, exist_ok=True)
-    d.to_csv(out / f"{a.sub}_reach_obs.csv", index=False)
+    f_obs = out / f"{a.sub}_reach_obs.csv"
+    if f_obs.exists() and not a.refetch:
+        d = pd.read_csv(f_obs, dtype={"reach_id": str})
+        print(f"reusing {f_obs.name}: {len(d)} rows")
+    else:
+        URL = meta = None
+        for u in CANDIDATES:
+            print("trying", u)
+            meta = get(u, {"f": "json"}, tries=2, soft=True)
+            if meta and meta.get("fields"):
+                URL = u
+                break
+        if URL is None:
+            raise SystemExit("none of the known addresses of the service answered")
+        have = [f["name"] for f in meta.get("fields", [])]
+        print("fields served:", ", ".join(have))
+        fields = [f for f in WISH if f in have]
+        base = {"f": "json", "where": "1=1", "geometry": f"{w},{s},{e},{n}", "geometryType": "esriGeometryEnvelope",
+                "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": ",".join(fields),
+                "returnGeometry": "false", "orderByFields": "reach_id,date_time" if "date_time" in have else "reach_id"}
+        cnt = get(URL + "/query", {**base, "returnCountOnly": "true"}).get("count")
+        print("rows in the box:", cnt)
+        rows, off, step = [], 0, int(meta.get("maxRecordCount", 2000))
+        while True:
+            j = get(URL + "/query", {**base, "resultOffset": off, "resultRecordCount": step})
+            ft = j.get("features", [])
+            rows += [f["attributes"] for f in ft]
+            print(f"  {len(rows)} rows")
+            if len(ft) < step and not j.get("exceededTransferLimit"):
+                break
+            off += len(ft)
+            if not ft:
+                break
+        d = pd.DataFrame(rows)
+        d.to_csv(f_obs, index=False)  # saved before anything else is asked of the servers
+        print(f"saved {f_obs.name}: {len(d)} rows")
+    d["reach_id"] = d.reach_id.astype(str)
     if d.empty:
         raise SystemExit("no rows")
     t = pd.to_datetime(d.date_time, unit="ms") if "date_time" in d else pd.to_datetime(d.time_str, errors="coerce")
@@ -124,6 +119,12 @@ def main():
     else:
         d["good"] = d.ok
     d["dry"] = d.t.dt.month.isin([1, 2, 3, 4, 5])
+    ngood = d.groupby("reach_id").good.sum()
+    print(f"reaches {d.reach_id.nunique()}; with {a.min_good}+ good heights {int((ngood >= a.min_good).sum())}; "
+          f"rows with a height {int(d.ok.sum())}, good {int(d.good.sum())}")
+    pos = place(out / f"{a.sub}_reach_pos.csv", list(ngood[ngood >= a.min_good].index))
+    for k_ in ("p_lon", "p_lat", "p_width"):
+        d[k_] = d.reach_id.map(pos[k_].astype(float)) if len(pos) else np.nan
     g = d.groupby("reach_id")
     sm = pd.DataFrame(dict(
         river=g.river_name.first() if "river_name" in d else "",
@@ -159,6 +160,47 @@ def main():
     print("\nall reaches inside:")
     pd.set_option("display.width", 250)
     print(ins.drop(columns=[x for x in ["inside"] if x in ins]).round(2).to_string(index=False))
+
+
+HYDROCRON = "https://soto.podaac.earthdatacloud.nasa.gov/hydrocron/v1/timeseries"
+
+
+def place(f_pos, reaches):
+    """Middle point and prior width of each reach, from Hydrocron (public NASA service, no key): one small request per
+    reach, saved as it goes so that a rerun only asks for what is missing; stops after 15 failures in a row."""
+    import io
+    pos = pd.read_csv(f_pos, dtype={"reach_id": str}).set_index("reach_id") if f_pos.exists() else \
+        pd.DataFrame(columns=["p_lon", "p_lat", "p_width"], index=pd.Index([], name="reach_id"))
+    todo = [r for r in reaches if r not in pos.index]
+    print(f"placing reaches: {len(pos)} saved, {len(todo)} to ask")
+    bad = 0
+    for n_, rid in enumerate(todo):
+        try:
+            r = S.get(HYDROCRON, params={"feature": "Reach", "feature_id": rid, "start_time": "2024-01-01T00:00:00Z",
+                                         "end_time": "2024-12-31T00:00:00Z", "output": "csv",
+                                         "fields": "reach_id,time_str,p_lon,p_lat,p_width"},
+                      headers={"Accept": "text/csv"}, timeout=40)
+            if r.status_code == 200 and "p_lon" in r.text[:200]:
+                q = pd.read_csv(io.StringIO(r.text))
+                pos.loc[rid] = [float(q.p_lon.iloc[0]), float(q.p_lat.iloc[0]), float(q.p_width.iloc[0])]
+                bad = 0
+            else:
+                bad += 1
+                if bad <= 3:
+                    print(f"  {rid}: http {r.status_code} {r.text[:120]!r}")
+        except Exception as e:  # noqa: BLE001
+            bad += 1
+            print(f"  {rid}: {type(e).__name__}")
+        if bad >= 15:
+            print("  15 failures in a row: stopping the placing step")
+            break
+        if (n_ + 1) % 50 == 0:
+            pos.to_csv(f_pos)
+            print(f"  {n_ + 1} of {len(todo)} asked, {len(pos)} placed")
+        time.sleep(0.2)
+    pos.to_csv(f_pos)
+    print(f"placed {len(pos)} reaches")
+    return pos
 
 
 def dry_fall(x):
