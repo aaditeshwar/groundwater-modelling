@@ -95,9 +95,51 @@ def era5():
     import xarray as xr
     out = RAW / "era5"
     out.mkdir(parents=True, exist_ok=True)
-    # plain https to the public bucket: the gs:// route stalled on this machine (its sign-in check tries IPv6)
-    ds = xr.open_zarr("https://storage.googleapis.com/gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3",
-                      chunks=None, consolidated=True)
+    # plain https with `requests`, IPv4 only: on this machine both gcsfs and fsspec's https client stalled (they try
+    # IPv6 first and there is no IPv6 route). zarr reads from any mapping of key -> bytes, so a small one is enough.
+    import socket
+    from collections.abc import MutableMapping
+    import requests
+    import urllib3.util.connection as _uc
+    _uc.allowed_gai_family = lambda: socket.AF_INET
+    base = "https://storage.googleapis.com/gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3"
+    ses = requests.Session()
+
+    class Store(MutableMapping):
+        def __getitem__(self, k):
+            for _ in range(4):
+                try:
+                    r = ses.get(f"{base}/{k}", timeout=120)
+                except requests.RequestException:
+                    time.sleep(3)
+                    continue
+                if r.status_code == 200:
+                    return r.content
+                if r.status_code in (403, 404):
+                    raise KeyError(k)
+                time.sleep(3)
+            raise KeyError(k)
+
+        def __contains__(self, k):
+            try:
+                self[k]
+                return True
+            except KeyError:
+                return False
+
+        def __setitem__(self, k, v):
+            raise PermissionError("read-only")
+
+        def __delitem__(self, k):
+            raise PermissionError("read-only")
+
+        def __iter__(self):
+            return iter(())
+
+        def __len__(self):
+            return 0
+    print("opening the ERA5 store (index file)...", flush=True)
+    ds = xr.open_zarr(Store(), chunks=None, consolidated=True)
     vs = [f"volumetric_soil_water_layer_{k}" for k in (1, 2, 3, 4)]
     last = pd.Timestamp(ds.attrs.get("valid_time_stop", str(ds.time.values[-1])))
     print(f"ERA5 (ARCO) open; valid to {last.date()}; variables present: {[v for v in vs if v in ds]}", flush=True)
