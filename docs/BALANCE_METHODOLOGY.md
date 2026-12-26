@@ -931,6 +931,16 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    alone. Candidates: river water levels at the seasonal stations through the dry season; reservoir inflows; the
    wider gauge set of CAMELS-IND for stage 1; and Google's streamflow reanalysis, as a check only, since it is model
    output.
+   *SWOT river heights, first look (26 December).* The SWOT satellite has measured river surface heights since
+   July 2023, about every ten days. Of the 466 reaches of its river database inside the basin, 263 are plain river
+   reaches, and 260 of those have ten or more usable heights (a median of about 85 passes, 30 of them in January to
+   May), including all 95 that are under 50 m wide, well below the mission's stated 100 m. So coverage is not the
+   limit. What the heights mean is: 133 further reaches are marked as dams or weirs and 40 as reservoirs, and
+   the fall from December–January to April–May is near zero or positive on several rivers (Ghataprabha +0.03 m,
+   Malaprabha +0.60 m), as it would be behind weirs that hold water or below dams that release it. A river level
+   held by a weir says nothing about drainage from the ground. Before these heights are used, they have to be
+   checked against gauge levels at a few stations and restricted to reaches without a weir downstream; nearly all
+   usable heights also carry the "suspect" quality flag, and ranges of 6–17 m on narrow rivers suggest outliers.
 5. *Dry-season rises.* Recharge in March–May is booked to the season it falls in and gives rises of the open-well
    level in some dry seasons; they are marked as unsure in the outputs.
 6. *January well readings do not pin the drainage rate.* With May and November alone the dry-season fall is one
