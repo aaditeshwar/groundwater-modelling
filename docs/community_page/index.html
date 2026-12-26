@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groundwater questions for our village</title>
+<meta name="claude:search" content="Cards for village meetings on groundwater in the upper Krishna basin. A Questions tab shows where the micro-watershed lies, from India down to the village area, beside groups of question cards: what has happened, what is coming, and what if. Each card has a chart or map and a list of cautions. A second tab explains the method with a stocks and flows diagram. A draft field guide for facilitators and communities.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{ /* a field guide: one column of cards, question first, picture, then two columns (reading it / cautions) */
+--paper:#f3f5f4;--card:#ffffff;--ink:#16242b;--muted:#51626b;--line:#d3dbdd;--water:#17618f;--waterbg:#e3eff6;
+--yes:#1f7a4d;--yesbg:#dff1e7;--care:#8a5a00;--carebg:#fbeecb;--no:#9b2f3c;--nobg:#f7dfe2;
+--display:"Bitter",Georgia,serif;--body:"Atkinson Hyperlegible",Verdana,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#10191d;--card:#18252b;--ink:#e8eff1;--muted:#a5b5bc;--line:#2f4048;--water:#7fc0e8;--waterbg:#1c3442;--yes:#7fd3a6;--yesbg:#173a29;--care:#f0c56a;--carebg:#3d3113;--no:#f09aa5;--nobg:#42202a}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#10191d;--card:#18252b;--ink:#e8eff1;--muted:#a5b5bc;--line:#2f4048;--water:#7fc0e8;--waterbg:#1c3442;--yes:#7fd3a6;--yesbg:#173a29;--care:#f0c56a;--carebg:#3d3113;--no:#f09aa5;--nobg:#42202a}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 var(--body)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+main{max-width:1040px;margin:0 auto;padding:28px 18px 64px;display:flex;flex-direction:column;gap:26px}
+h1{font:700 clamp(28px,5vw,42px)/1.12 var(--display);margin:0;text-wrap:balance}
+h2{font:700 clamp(20px,3vw,26px)/1.2 var(--display);margin:0;text-wrap:balance;flex:1 1 320px}
+h3{font:700 13px/1.3 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+p{margin:0 0 8px;max-width:66ch}a{color:var(--water)}
+.lede{font-size:19px;color:var(--muted);max-width:62ch}
+.draft{background:var(--carebg);color:var(--care);border:1px solid var(--care);border-radius:8px;padding:12px 16px;font-weight:700}
+.draft span{font-weight:400;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.panel ul,.care ul{margin:0;padding-left:20px}.panel li,.care li{margin:0 0 6px}
+.key{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:8px}
+.chip{font:700 13px/1 var(--body);padding:7px 11px;border-radius:999px;white-space:nowrap}
+.chip.yes{background:var(--yesbg);color:var(--yes)}.chip.care{background:var(--carebg);color:var(--care)}.chip.no{background:var(--nobg);color:var(--no)}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
+nav a{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:15px;line-height:1.3}
+nav a:hover,nav a:focus-visible{border-color:var(--water);outline:2px solid var(--water);outline-offset:1px}
+nav a span{font:700 14px var(--display);color:var(--water);min-width:2.2em}
+.dot{margin-left:auto;flex:0 0 10px;height:10px;border-radius:50%}.dot.yes{background:var(--yes)}.dot.care{background:var(--care)}.dot.no{background:var(--no)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:12px}
+.card header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.num{font:700 20px/1 var(--display);color:var(--water);background:var(--waterbg);border-radius:8px;padding:9px 11px;min-width:2.6em;text-align:center}
+.fig{margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto}
+.fig img{display:block;max-width:100%;height:auto;margin:0 auto}
+.fig figcaption{color:#3b4a52;font-size:14px;padding:6px 4px 2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 28px}
+.care{border-left:4px solid var(--care);padding-left:16px}
+footer{color:var(--muted);font-size:14.5px;border-top:1px solid var(--line);padding-top:16px}
+
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:2px solid var(--line)}
+.tabs button{font:700 17px/1.2 var(--body);color:var(--muted);background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:10px 16px;cursor:pointer;border-radius:6px 6px 0 0}
+.tabs button[aria-selected="true"]{color:var(--water);border-bottom-color:var(--water);background:var(--card)}
+.tabs button:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+.sub button{font-size:15.5px;padding:8px 13px}.sub small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+[hidden]{display:none!important}
+.split{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+.where{position:sticky;top:12px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:860px){.where{position:static}}
+.where h3{margin:0}.steps{display:grid;grid-template-columns:1fr;gap:10px}
+@media (max-width:860px){.steps{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+.step{margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+.step img{display:block;width:100%;height:auto;max-height:230px;object-fit:contain}
+.step figcaption{color:#16242b;font-size:14px;line-height:1.35;padding-top:6px}.step b{color:#17618f}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+.diagram{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+.diagram svg{display:block;min-width:640px;width:100%;height:auto}
+.prose{display:flex;flex-direction:column;gap:6px}.prose h2{flex:none;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:13px;letter-spacing:.05em;text-transform:uppercase}
+.tw{overflow-x:auto}
+</style></head><body><main>
+<header style="display:flex;flex-direction:column;gap:12px">
+<p class="draft">Draft for discussion. <span>The numbers in these pictures are being revised and will change. Do not use them yet to make or oppose a decision.</span></p>
+<h1>Groundwater questions for our village</h1>
+<p class="lede">Eleven questions a village, a water committee or a federation may ask about its groundwater, each with one picture and a plain list of what to check before relying on it. The pictures are for one small area near Ramdurg, Belagavi district, and for the upper Krishna basin as a whole.</p>
+</header>
+<div class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="t-questions" data-p="questions" aria-selected="true">Questions</button><button role="tab" id="t-method" data-p="method" aria-selected="false">How it works</button></div>
+<section class="stack" id="p-questions" role="tabpanel" aria-labelledby="t-questions">
+<section class="two">
+<div class="panel"><h3 style="margin-top:0">How these pictures are made</h3>
+<p>They come from a water account kept for every micro-watershed (a small catchment of about 1,000 to 2,000 hectares): rain coming in, water used by crops and trees, water pumped, water draining to streams, and what is left in the ground. The account is checked against government observation wells.</p>
+<p>It is a calculation, not a measurement. It is best at telling <b>which year or which place is better or worse</b>. It is weakest at telling <b>exactly how many metres</b>.</p></div>
+<div class="panel"><h3 style="margin-top:0">For every card</h3><ul>
+<li>The pictures show an average over a whole micro-watershed. Your own well can differ by several metres.</li>
+<li>Open wells are estimated better than borewells.</li>
+<li>The shaded bands show only part of the doubt. The true doubt is wider.</li>
+<li>Measure a few wells in the village in May and November. Your own readings count for more than these pictures.</li>
+<li>These cards do not replace a site visit, a hydrogeologist's advice, or permission from the authorities.</li></ul>
+<div class="key"><span class="chip yes">Ready to discuss</span><span class="chip care">Use with care</span><span class="chip no">Not ready</span></div></div>
+</section>
+<div class="split">
+<aside class="where" aria-label="Where this is"><h3>Where this is</h3><div class="steps"><figure class="step"><img src="locator_18_44157_india.png" alt="Map of India with the Krishna river basin shaded and the upper Krishna darker."><figcaption><b>India.</b> The Krishna river basin, with the upper Krishna in dark blue.</figcaption></figure><figure class="step"><img src="locator_18_44157_basin.png" alt="Map of the Krishna basin with the upper Krishna part shaded dark and a dot at the micro-watershed."><figcaption><b>Krishna basin.</b> The upper Krishna is the part studied here: about 54,500 km² in Maharashtra, Karnataka and Goa.</figcaption></figure><figure class="step"><img src="locator_18_44157_sub.png" alt="Map of the upper Krishna basin with one small micro-watershed marked in orange."><figcaption><b>Upper Krishna.</b> It is divided into 4,515 micro-watersheds. The orange mark is the one on these cards.</figcaption></figure><figure class="step"><img src="locator_18_44157_mws.png" alt="Outline of the micro-watershed with a 2 km scale bar."><figcaption><b>This micro-watershed.</b> Near Ramdurg, Belagavi district: about 1,700 hectares, touching Dodamangadi, Turanur, Rankalkoppa, Chinchakhandi and Ramdurg town.</figcaption></figure></div>
+<div class="legend"><span><i style="background:#9cc9e6"></i>Krishna basin</span><span><i style="background:#17618f"></i>Upper Krishna</span><span><i style="background:#d9480f"></i>This micro-watershed</span></div></aside>
+<div class="stack">
+<div class="tabs sub" role="tablist" aria-label="Groups of questions"><button role="tab" id="t-past" data-g="past" aria-selected="true">What has happened<small>The years already on record</small></button><button role="tab" id="t-now" data-g="now" aria-selected="false">What is coming<small>This year, before the wells are measured</small></button><button role="tab" id="t-whatif" data-g="whatif" aria-selected="false">What if<small>Changes that have not happened yet</small></button></div>
+<section class="stack" id="g-past" role="tabpanel" aria-labelledby="t-past"><article class="card" id="u1">
+<header><span class="num">1</span><h2>How deep is the water in our wells, in November and in May?</h2><span class="chip care">Use with care</span></header>
+<figure class="fig"><img src="fig_uc_u1_e8t.png" alt="Line chart of the depth of water below the ground each November and May from 2017 to 2025, one line for open wells and one for borewells, each with a shaded range." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>The depth of water below the ground at the end of the monsoon (November) and at the end of summer (May), year by year. Blue is open wells, red is borewells. The shaded band is the range the model cannot tell apart.</p><h3>What it can help decide</h3><p>To see which years were good and which were bad, and how far the level falls between November and May.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>This is an average over the whole micro-watershed, about 1,700 hectares. Your own well can be several metres shallower or deeper.</li><li>Open wells: the rise and fall and the order of the years can be trusted more than the exact depth.</li><li>Borewells: the depth shown is weak. Use it only to compare years, not as a depth to drill to.</li></ul></section></div>
+</article><article class="card" id="u11">
+<header><span class="num">1.1</span><h2>Where does our village&#x27;s water come from, and where does it go?</h2><span class="chip no">Example only</span></header>
+<figure class="fig"><img src="konheri_closed_balance.png" alt="Two charts for one village: bars showing where a year&#x27;s rain goes, and bars by year showing water entering and leaving the ground." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>A water account for one village. Top: of a year&#x27;s rain, how much stays in the soil for crops and trees, how much runs off, and how much reaches the groundwater. Bottom: each year, water going into the ground (up) and taken out (down).</p><h3>What it can help decide</h3><p>To start a village water budget: how much is used by crops on rain, by irrigation, by homes and animals, and whether the ground gained or lost water that year.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>The picture is from a village in another district (Konheri, Solapur), made with an earlier version of the model. A sheet for villages of this basin is being prepared.</li><li>Rain, crops and population are measured. The split between open wells and borewells, and the water draining to streams, are estimates.</li><li>Water for homes and animals uses standard amounts per person and per animal, not a survey of the village.</li></ul></section></div>
+</article><article class="card" id="u2">
+<header><span class="num">2</span><h2>How much water did the monsoon add for the rabi crop?</h2><span class="chip care">Use with care</span></header>
+<figure class="fig"><img src="fig_uc_u2_e8t.png" alt="Bar chart by year of the groundwater gained in the monsoon, with a second scale in hectares of a rabi crop it could irrigate." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>For each year, the groundwater gained in the monsoon in the micro-watershed, and how many hectares of a rabi crop that much water could irrigate.</p><h3>What it can help decide</h3><p>To compare years: this rabi looks like which earlier year? In some years the ground gains nothing over the monsoon, and rabi irrigation then draws down what was stored before.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>Trust the order of the years more than the amounts. The amounts could be larger or smaller by a wide margin.</li><li>The hectares assume one crop (wheat by default) and that all the gain is used and none is kept for summer or for drinking water.</li><li>It does not say who gets the water. A few deep borewells can take what many open wells were counting on.</li></ul></section></div>
+</article></section><section class="stack" id="g-now" role="tabpanel" aria-labelledby="t-now"><article class="card" id="u12">
+<header><span class="num">1.2</span><h2>What will our wells look like this November and next May?</h2><span class="chip care">Use with care</span></header>
+<figure class="fig"><img src="fig_uc_now_e8t.png" alt="Two panels, November and May, each showing the depth of water for the last three years as open circles and this year as a filled circle, for open wells and borewells." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>This year&#x27;s expected water level (filled circles, shaded) beside the last three years (open circles). Left: November. Right: the following May.</p><h3>What it can help decide</h3><p>As an early signal after the monsoon: is this year more like a good year or a poor year? It helps in deciding how much rabi crop to plan.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>It assumes pumping this year is the same as last year. If many more people pump, the level will be lower than shown.</li><li>It is an estimate from rain and satellite data, not a measurement. Checked against years it had not seen, it was off by about 3 metres at single wells.</li><li>It is an average for the micro-watershed, not for one well.</li></ul></section></div>
+</article></section><section class="stack" id="g-whatif" role="tabpanel" aria-labelledby="t-whatif"><article class="card" id="u3">
+<header><span class="num">3</span><h2>What happens to our wells if the monsoon fails one, two or three years in a row?</h2><span class="chip care">Use with care</span></header>
+<figure class="fig"><img src="fig_uc_u3_e8t.png" alt="Line chart of how much lower the borewell level is in May after one, two or three drought years than after normal years, with shaded ranges." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>How much lower the water is in May after one, two or three failed monsoons in a row, compared with normal years. The lines keep going to show how slowly the level recovers afterwards.</p><h3>What it can help decide</h3><p>To see that droughts add up, and that the ground takes years to recover after a run of bad monsoons. This is the base against which a new industry, more borewells or a crop change are compared.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>The real fall is likely to be larger than shown. The model moves less between seasons than wells do.</li><li>A failed monsoon here means one like 2023, the driest of the years on record. A worse one is possible.</li><li>People pump more in a drought. That extra pumping is not included.</li></ul></section></div>
+</article><article class="card" id="u31">
+<header><span class="num">3.1</span><h2>Which parts of the basin suffer most in a run of droughts?</h2><span class="chip care">Use with care</span></header>
+<figure class="fig"><img src="map_drought_e8t.png" alt="Two maps of the upper Krishna basin coloured by how much lower the water level is after two drought years, one for open wells and one for borewells." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>A map of the whole upper Krishna basin. Each small area is coloured by how much lower its water is after two failed monsoons. Darker means a bigger fall.</p><h3>What it can help decide</h3><p>For planners and federations working across many villages: where to prepare first for drinking-water shortage.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>Compare places with each other. Do not read the metres as exact.</li><li>Areas with few observation wells nearby are less certain, and the map does not show that yet.</li><li>The borewell map is weaker than the open-well map.</li></ul></section></div>
+</article><article class="card" id="u4">
+<header><span class="num">4</span><h2>What would a new factory do to our water?</h2><span class="chip no">For comparison only</span></header>
+<figure class="fig"><img src="fig_uc_u4_e8t.png" alt="Six panels, one for each kind of industry, showing the change in the May water level over 24 years for open wells and borewells with shaded ranges." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>Six kinds of industry, each drawing groundwater every year. Each panel shows how much lower the May water level becomes over the years, for open wells and for borewells.</p><h3>What it can help decide</h3><p>To compare proposals with each other and with what farming already takes. A textile dyeing unit or a data centre takes several times what a dairy or a tannery does.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>Use it to compare, not to quote metres. The slow fall of the borewell level over many years is the least certain part of the model.</li><li>The amounts each industry draws are typical figures. A real unit can draw much more or less. Ask for its actual permitted draw.</li><li>It shows the average over the micro-watershed. Wells close to the factory&#x27;s borewells will fall much more.</li><li>Pollution of water is not included at all.</li></ul></section></div>
+</article><article class="card" id="u5">
+<header><span class="num">5</span><h2>How many more borewells can our area take?</h2><span class="chip no">Not ready as a number</span></header>
+<figure class="fig"><img src="fig_uc_u5_e8t.png" alt="Chart of the extra depth of water in May and the yearly decline against the number of new borewells, with a 1 metre limit line." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>What happens to the water level as more new borewells are added: how much deeper the water is in May, and whether it keeps falling year after year. The line marked &#x27;limit&#x27; is 1 metre.</p><h3>What it can help decide</h3><p>To start a discussion on spacing and numbers of new borewells, and on sharing.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>The answer depends on a limit chosen by us (1 metre deeper in May, and no lasting decline). A community may choose a different limit.</li><li>Only doublings were tested (5, 10, 20, 40, 80 borewells), so the answer is rough: &#x27;about 40, possibly 20&#x27;.</li><li>Each area was tested alone. If neighbouring areas also add borewells, each can take fewer.</li><li>It assumes each new borewell pumps a fixed amount on 120 days a year.</li></ul></section></div>
+</article><article class="card" id="u51">
+<header><span class="num">5.1</span><h2>Where in the basin is there room for more borewells?</h2><span class="chip no">Not ready as a number</span></header>
+<figure class="fig"><img src="map_headroom_e8t.png" alt="Map of the upper Krishna basin coloured in four classes by how many new borewells each area could take within the limits." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>The same question for every part of the basin: areas coloured by how many new borewells they could take before the limit is crossed.</p><h3>What it can help decide</h3><p>For planners: to see which areas are already at their limit.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>The numbers do not add up across neighbouring areas, because each was tested alone.</li><li>Same cautions as the card above. Treat the classes as &#x27;less room&#x27; and &#x27;more room&#x27;.</li></ul></section></div>
+</article><article class="card" id="u6">
+<header><span class="num">6</span><h2>Will new ponds and check dams make up for a change to a thirstier crop?</h2><span class="chip care">Comparison is reliable</span></header>
+<figure class="fig"><img src="fig_uc_u6_e8t.png" alt="Three panels showing the change in May water level over 24 years for new recharge works alone, for 20 hectares moved to sugarcane alone, and for both together." loading="lazy"></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>Three cases side by side: 20 farm ponds and 2 check dams; 20 hectares moved from jowar to sugarcane; and both together.</p><h3>What it can help decide</h3><p>To weigh supply against demand. In this example the works raise the level by a hand&#x27;s width at most, while the sugarcane lowers the borewell level by well over a metre. Works of this size do not make up for a crop change of this size.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>The comparison (small against large) is reliable. The metres are not.</li><li>The sizes of the ponds and check dams are examples. Real structures hold more or less.</li><li>Works help most where the ground has room to take the water. See the next card.</li></ul></section></div>
+</article><article class="card" id="u61">
+<header><span class="num">6.1</span><h2>If we add recharge here, does the water stay in the ground?</h2><span class="chip yes">Ready to discuss</span></header>
+<figure class="fig"><img src="fig_uc_u61_e8t.png" alt="A bar divided into three shares: water that stays in the ground, water that drains to the stream, and water that cannot enter because the ground is full." loading="lazy"></figure><figure class="fig"><img src="map_retain_e8t.png" alt="Map of the upper Krishna basin coloured by the share of added recharge that stays in the ground." loading="lazy"><figcaption>The same share for every part of the basin. Darker areas keep more of the water that is added.</figcaption></figure>
+<div class="cols"><section><h3>What the picture shows</h3><p>Of the water a recharge work adds, the share that stays in the ground, the share that drains away to the stream, and the share that cannot enter because the ground is already full in the monsoon.</p><h3>What it can help decide</h3><p>To decide where recharge works are worth building. Where most of the water stays, build. Where most drains away or cannot enter, the answer lies in crops and pumping.</p></section>
+<section class="care"><h3>Before you rely on it</h3><ul><li>It is a share, not a volume. It is steadier than the metres on the other cards.</li><li>It does not say whether a site is suitable for a structure. That needs a visit and local knowledge.</li></ul></section></div>
+</article></section>
+</div></div>
+</section>
+<section class="stack" id="p-method" role="tabpanel" aria-labelledby="t-method" hidden>
+<div class="panel prose"><h2>A water account for every micro-watershed</h2>
+<p>The upper Krishna is divided into 4,515 micro-watersheds, small catchments of roughly 1,000 to 2,000 hectares. For each one, and for each season of each year since 2017, an account is kept of the water coming in, the water held, and the water going out. It works like a household account: what comes in, less what goes out, must equal the change in what is held.</p>
+<p>The picture shows what is counted. The boxes are <b>stores</b>, where water is held. The arrows are <b>flows</b>.</p></div>
+<div class="diagram"><svg viewBox="0 0 920 560" role="img" aria-labelledby="sfT sfD" font-family="Atkinson Hyperlegible, Verdana, sans-serif" font-size="14">
+<title id="sfT">The stores of water that are tracked and the flows between them</title>
+<desc id="sfD">Rain falls on the soil. Part runs off to streams and ponds, part is used by crops and trees, and part sinks to the shallow groundwater in weathered rock, which open wells reach. Water leaks down from there to deep groundwater in fractured rock, which borewells reach. Both are pumped for irrigation, homes, animals and industry; part of the irrigation water seeps back. Shallow groundwater drains to streams, and ponds, tanks, canals and stream beds seep into it.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#16242b"/></marker>
+<marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17618f"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9b2f3c"/></marker></defs>
+<g fill="none" stroke="#16242b" stroke-width="2">
+<line x1="400" y1="18" x2="400" y2="78" stroke="#17618f" stroke-width="5" marker-end="url(#ahb)"/>
+<line x1="300" y1="118" x2="170" y2="118" marker-end="url(#ah)"/>
+<line x1="500" y1="104" x2="640" y2="60" marker-end="url(#ah)"/>
+<line x1="400" y1="160" x2="400" y2="236" stroke="#17618f" stroke-width="4" marker-end="url(#ahb)"/>
+<line x1="400" y1="330" x2="400" y2="400" stroke="#17618f" stroke-width="3" marker-end="url(#ahb)"/>
+<line x1="300" y1="270" x2="172" y2="270" marker-end="url(#ah)"/>
+<line x1="172" y1="300" x2="300" y2="300" stroke="#17618f" marker-end="url(#ahb)"/>
+<path d="M500 262 C600 262 640 240 690 216" stroke="#9b2f3c" stroke-width="3" marker-end="url(#ahr)"/>
+<path d="M500 440 C640 440 720 330 742 232" stroke="#9b2f3c" stroke-width="3" marker-end="url(#ahr)"/>
+<path d="M700 232 C660 300 580 306 502 300" stroke="#17618f" stroke-dasharray="6 5" marker-end="url(#ahb)"/>
+<line x1="300" y1="446" x2="172" y2="446" stroke-dasharray="3 5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+</g>
+<g stroke="#16242b" stroke-width="1.5">
+<rect x="300" y="80" width="200" height="80" rx="10" fill="#efe3c8"/>
+<rect x="300" y="238" width="200" height="92" rx="10" fill="#cfe5f3"/>
+<rect x="300" y="402" width="200" height="92" rx="10" fill="#9cc9e6"/>
+<rect x="20" y="86" width="150" height="64" rx="10" fill="#e3eff6"/>
+<rect x="20" y="246" width="150" height="76" rx="10" fill="#e3eff6"/>
+<rect x="20" y="420" width="150" height="56" rx="10" fill="#f3f5f4"/>
+<rect x="642" y="26" width="250" height="62" rx="10" fill="#dff1e7"/>
+<rect x="692" y="150" width="200" height="82" rx="10" fill="#f7dfe2"/>
+</g>
+<g fill="#16242b">
+<text x="412" y="40" font-weight="700" fill="#17618f">Rain</text>
+<text x="400" y="112" text-anchor="middle" font-weight="700">Soil</text><text x="400" y="132" text-anchor="middle">holds rain for plants</text>
+<text x="400" y="270" text-anchor="middle" font-weight="700">Shallow groundwater</text><text x="400" y="290" text-anchor="middle">weathered rock</text><text x="400" y="310" text-anchor="middle">open wells reach it</text>
+<text x="400" y="434" text-anchor="middle" font-weight="700">Deep groundwater</text><text x="400" y="454" text-anchor="middle">cracks in hard rock</text><text x="400" y="474" text-anchor="middle">borewells reach it</text>
+<text x="95" y="113" text-anchor="middle" font-weight="700">Runoff</text><text x="95" y="133" text-anchor="middle">to streams, ponds</text>
+<text x="95" y="274" text-anchor="middle" font-weight="700">Streams, ponds,</text><text x="95" y="294" text-anchor="middle" font-weight="700">tanks, canals</text>
+<text x="95" y="444" text-anchor="middle" font-weight="700">Neighbouring</text><text x="95" y="462" text-anchor="middle">micro-watersheds</text>
+<text x="767" y="52" text-anchor="middle" font-weight="700">Crops, trees and grass on rain</text><text x="767" y="72" text-anchor="middle">water goes back to the air</text>
+<text x="792" y="178" text-anchor="middle" font-weight="700">Pumped water</text><text x="792" y="198" text-anchor="middle">irrigation, homes,</text><text x="792" y="218" text-anchor="middle">animals, industry</text>
+<text x="412" y="204" fill="#17618f">recharge</text>
+<text x="412" y="372" fill="#17618f">leaks down</text>
+<text x="236" y="262" text-anchor="middle" font-size="13">drains out</text>
+<text x="236" y="320" text-anchor="middle" font-size="13" fill="#17618f">seeps in</text>
+<text x="590" y="238" font-size="13" fill="#9b2f3c">open wells</text>
+<text x="640" y="420" font-size="13" fill="#9b2f3c">borewells</text>
+<text x="560" y="330" font-size="13" fill="#17618f">part seeps back</text>
+<text x="236" y="438" text-anchor="middle" font-size="13">sideways flow</text>
+</g>
+<g font-size="13" fill="#51626b"><rect x="20" y="520" width="14" height="14" fill="#cfe5f3" stroke="#16242b"/><text x="40" y="532">a store: water held from one season to the next</text>
+<line x1="380" y1="527" x2="420" y2="527" stroke="#17618f" stroke-width="3"/><text x="428" y="532">water going into the ground</text>
+<line x1="640" y1="527" x2="680" y2="527" stroke="#9b2f3c" stroke-width="3"/><text x="688" y="532">water pumped out</text></g>
+</svg></div>
+<div class="panel prose"><h2>The stores</h2><div class="tw"><table><thead><tr><th>Store</th><th>What it is</th><th>Who uses it</th></tr></thead><tbody>
+<tr><td><b>Soil</b></td><td>The top metre or so of earth. It holds rain for weeks.</td><td>Crops, trees and grass, directly through their roots.</td></tr>
+<tr><td><b>Shallow groundwater</b></td><td>Water in the weathered, crumbly rock below the soil, down to about 25 metres. It fills in the monsoon and falls through winter and summer.</td><td>Open wells and shallow tube wells.</td></tr>
+<tr><td><b>Deep groundwater</b></td><td>Water in cracks in the hard rock below. It holds little water for each metre of depth, so its level moves a lot when it is pumped.</td><td>Borewells.</td></tr>
+<tr><td><b>Streams, ponds, tanks, canals</b></td><td>Water on the surface. Part of it seeps into the ground.</td><td>Animals, some irrigation, and recharge.</td></tr></tbody></table></div></div>
+<div class="panel prose"><h2>The seasons</h2><p>The account is kept for three seasons. The water level is compared with government observation wells, which are measured at the end of the monsoon and at the end of summer.</p></div>
+<div class="diagram"><svg viewBox="0 0 920 150" role="img" aria-label="The three seasons of the water year: monsoon from June to October when the ground fills, winter from November to February, and summer from March to May, with wells measured in November and May." font-family="Atkinson Hyperlegible, Verdana, sans-serif" font-size="14">
+<rect x="20" y="40" width="366" height="54" fill="#9cc9e6" stroke="#16242b"/><rect x="386" y="40" width="294" height="54" fill="#dff1e7" stroke="#16242b"/><rect x="680" y="40" width="220" height="54" fill="#fbeecb" stroke="#16242b"/>
+<g fill="#16242b"><text x="203" y="63" text-anchor="middle" font-weight="700">Monsoon (kharif)</text><text x="203" y="82" text-anchor="middle">June to October: the ground fills</text>
+<text x="533" y="63" text-anchor="middle" font-weight="700">Winter (rabi)</text><text x="533" y="82" text-anchor="middle">November to February</text>
+<text x="790" y="63" text-anchor="middle" font-weight="700">Summer</text><text x="790" y="82" text-anchor="middle">March to May</text>
+<text x="20" y="28" font-size="13" fill="#51626b">One water year</text></g>
+<g stroke="#d9480f" stroke-width="3"><line x1="386" y1="30" x2="386" y2="104"/><line x1="900" y1="30" x2="900" y2="104"/></g>
+<g fill="#d9480f" font-weight="700"><text x="386" y="124" text-anchor="middle">wells measured in November</text><text x="900" y="124" text-anchor="end">wells measured in May</text></g>
+</svg></div>
+<div class="panel prose"><h2>Where the numbers come from</h2><div class="tw"><table><thead><tr><th>What</th><th>Source</th><th>Measured or estimated</th></tr></thead><tbody>
+<tr><td>Rain, runoff, water used by plants</td><td>CoRE Stack, from satellites and weather data, every fortnight</td><td>Estimated from measurements</td></tr>
+<tr><td>Recharge from rain, canals and tanks</td><td>Central Ground Water Board assessments, block by block</td><td>Estimated; adjusted so that well levels are matched</td></tr>
+<tr><td>Pumping for irrigation</td><td>Central Ground Water Board; Minor Irrigation Census for the number and depth of wells</td><td>Estimated</td></tr>
+<tr><td>Water for homes and animals</td><td>Census of India and Livestock Census, with standard amounts per person and animal</td><td>Estimated</td></tr>
+<tr><td>Well water levels</td><td>About 450 government observation wells in the upper Krishna</td><td>Measured</td></tr>
+<tr><td>Total water stored, year to year</td><td>GRACE satellites, which weigh the water over a large region</td><td>Measured, but only for areas far larger than the basin</td></tr>
+<tr><td>Reservoir storage</td><td>Central Water Commission weekly bulletins</td><td>Measured</td></tr></tbody></table></div></div>
+<div class="two"><div class="panel prose"><h2>How it is checked</h2><ul>
+<li><b>Places it has not seen.</b> Each district's wells are hidden in turn, and the account is asked to predict them. Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.</li>
+<li><b>Years it has not seen.</b> It is fitted on 2017 to 2021 and asked to predict 2022 and 2023. It is off by about 3 metres.</li>
+<li><b>The whole basin.</b> The yearly gain or loss of water is compared with the GRACE satellites.</li>
+<li><b>Many answers, not one.</b> Each picture is computed 40 times with settings that fit the wells about equally well. The shaded bands show how far those answers spread.</li></ul></div>
+<div class="panel prose care" style="border-left-width:4px"><h2>What it does not do well</h2><ul>
+<li>It gives an average for a whole micro-watershed. It cannot tell one well from its neighbour.</li>
+<li>It moves less between seasons than real wells do. Rises and falls are likely larger than shown.</li>
+<li>The slow change of borewell levels over many years is not confirmed by the observation wells.</li>
+<li>It does not know about water quality, about who owns the wells, or about rules and permissions.</li>
+<li>It is being corrected as errors in the data are found. The pictures on this page will change.</li></ul></div></div>
+<div class="panel prose"><h2>A worked example: one village's account</h2><p>The same account, added up for one village and one year, looks like this. The example is Konheri in Solapur district, from an earlier version; a sheet for villages of the upper Krishna is being prepared.</p></div>
+<figure class="fig"><img src="konheri_closed_balance.png" alt="Two charts for one village: where a year's rain goes, and water entering and leaving the ground each year." loading="lazy"></figure>
+</section>
+<footer><p>Prepared from the CoRE Stack groundwater balance for the upper Krishna basin (model version E8t, December 2026). Sources: CoRE Stack rain, runoff and evapotranspiration; Central Ground Water Board recharge estimates and observation wells; Minor Irrigation Census; Census of India. Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres, at wells in districts the model had not seen.</p>
+<p>The method, its tests and its known weaknesses are written up in the project's methodology report.</p>
+<p>The maps are for finding the place only. The country outline is drawn from groundwater assessment blocks and is not an authoritative boundary.</p></footer>
+</main>
+<script>
+const $=s=>[...document.querySelectorAll(s)];
+function show(p){$('[data-p]').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===p));document.getElementById('p-questions').hidden=p!=='questions';document.getElementById('p-method').hidden=p!=='method';}
+function group(g){$('[data-g]').forEach(b=>b.setAttribute('aria-selected',b.dataset.g===g));$('[id^="g-"]').forEach(s=>s.hidden=s.id!=='g-'+g);try{sessionStorage.setItem('gwq-group',g)}catch(e){}}
+const GROUP_OF={"u1":"past","u11":"past","u2":"past","u12":"now","u3":"whatif","u31":"whatif","u4":"whatif","u5":"whatif","u51":"whatif","u6":"whatif","u61":"whatif"};
+function route(){const h=location.hash.slice(1);if(h==='method'){show('method');return}show('questions');if(GROUP_OF[h]){group(GROUP_OF[h]);const el=document.getElementById(h);if(el)el.scrollIntoView()}}
+$('[data-p]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.p);history.replaceState(null,'','#'+b.dataset.p)}));
+$('[data-g]').forEach(b=>b.addEventListener('click',()=>group(b.dataset.g)));
+let g0='past';try{g0=sessionStorage.getItem('gwq-group')||'past'}catch(e){}
+group(g0);addEventListener('hashchange',route);route();
+</script>
+</body></html>
