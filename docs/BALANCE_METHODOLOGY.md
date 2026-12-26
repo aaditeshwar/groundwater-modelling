@@ -1160,6 +1160,21 @@ are the firmer results.
 
 ![U3 for a community: how much lower the borewell level is in May after one, two or three drought years in a row than after normal monsoons, at the example MWS. Line: middle of 40 parameter sets; band: 8 in 10 of them. E8t.](figures/fig_uc_u3_e8t.png){#fig:u3 width=75%}
 
+*Interventions under drought (Figure @fig:u3int).* Because every intervention is read as a difference from the
+control run under the same rain, it can be asked under any drought sequence. Two were tried at the example MWS, each
+under eight normal years and under three drought years followed by five normal ones: a textile dyeing unit, and
+20 ha moved from jowar to sugarcane. For borewells the answer hardly changes: after eight years the textile unit
+has lowered the level by 1.06 m under normal years and 1.03 m when droughts come first (8 in 10 of the parameter
+sets: 0.94–1.85 and 0.90–1.81 m); the cane by 0.75 and 0.71 m. So, in this model and at this MWS, a drought and a
+new draw add up: the drought does not make the draw's own effect larger, and the level a borewell sees is the
+drought's fall (above) plus the intervention's. For open wells the intervention's effect shrinks in the third
+drought year (0.17 m against 0.49 m in a normal year) and comes back afterwards, and the parameter sets disagree
+most there. The cause has not been traced; one candidate is that, with the open-well level already low, less water
+drains to the stream in both runs, so less of the draw shows as a fall. Until it is traced, the open-well line in
+drought years should not be quoted.
+
+![U3 as the control for the interventions: the change a textile unit (top) and 20 ha of sugarcane (bottom) make to the May water level, under normal years (left) and when three drought years come first (right, shaded). Lines: middle of 40 parameter sets; bands: 8 in 10 of them. E8t.](figures/fig_uc_drought_e8t.png){#fig:u3int width=85%}
+
 ### 13.6 U3.1: which MWS suffer most in a run of droughts (map)
 
 *Question.* For a block or district plan: where does a run of droughts hurt wells most?

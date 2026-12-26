@@ -150,16 +150,25 @@ elif UC in ("U4", "U6"):
     # titles=<t1>;<t2>;... (or | between them); "_" stands for a space, so the argument needs no quoting
     ptitles = [x.replace("_", " ") for x in ARGS["titles"].replace("|", ";").split(";")] if "titles" in ARGS else None
     banded = False
+    SEQ_ANY = False
+    DRY_YEAR = int(ARGS.get("dry_year", 2023))
     for k, nm in enumerate(NAMES):
         a = axs[k // NCOL, k % NCOL]
         tk = pd.read_csv(DIR / f"query_{nm}.csv")
         mk = json.loads((DIR / f"query_{nm}.json").read_text())
         tk = tk[tk["where"] == "MWS"] if "where" in tk else tk
         yr = np.arange(1, len(tk) + 1)
-        ncyc = int((tk.water_year == tk.water_year.iloc[0]).sum()) if "water_year" in tk else 1
+        # years=...: a chosen sequence of water years (a drought run, say), not the record replayed; then the years
+        # of the driest kharif on record are shaded and nothing is marked as a repeat
+        seq = "years" in mk.get("args", {})
+        ncyc = 1 if seq else (int((tk.water_year == tk.water_year.iloc[0]).sum()) if "water_year" in tk else 1)
         per = len(tk) // max(ncyc, 1)
         for c in range(1, ncyc):
             a.axvline(c * per + 0.5, color=GREY, lw=0.5, ls=":")
+        if seq and "water_year" in tk:
+            SEQ_ANY = True
+            for i in np.where(tk.water_year.values == DRY_YEAR)[0]:
+                a.axvspan(i + 0.5, i + 1.5, color="#f0e0c0", alpha=0.6, linewidth=0, zorder=0)
         a.axhline(0, color=GREY, lw=0.8)
         if "dtw1_p10" in tk:
             a.fill_between(yr, -tk.dtw1_p90.values, -tk.dtw1_p10.values, color=SH, alpha=0.18, linewidth=0)
@@ -173,18 +182,22 @@ elif UC in ("U4", "U6"):
             a.plot(yr, -y2, "-s", ms=2.5, lw=1.4, color=DP, label="borewells" if k == 0 else None)
         a.set_title(wrap(ptitles[k] if ptitles and k < len(ptitles) else scenario_title(mk),
                          34 if len(NAMES) > 1 else 70), loc="left", fontsize=9 if len(NAMES) > 1 else 10)
-        a.set_xticks([1] + list(range(per, len(tk) + 1, per)))
+        a.set_xticks(list(range(1, len(tk) + 1, max(1, len(tk) // 8))) if seq
+                     else [1] + list(range(per, len(tk) + 1, per)))
         if k // NCOL == NROW - 1:
             a.set_xlabel("years after it starts")
         if k % NCOL == 0:
             a.set_ylabel("change of the water level\nin May (m; down = lower)")
     for k in range(len(NAMES), NROW * NCOL):
         axs[k // NCOL, k % NCOL].set_visible(False)
-    title = ("What a new industry would do to the water level" if UC == "U4"
-             else "What works and crop changes would do to the water level")
+    title = ARGS["title"].replace("_", " ") if "title" in ARGS else (
+        "What a new industry would do to the water level" if UC == "U4"
+        else "What works and crop changes would do to the water level")
     note = (("Each panel is one scenario, compared" if len(NAMES) > 1 else "Compared") +
-            f" with the same years without it. The rain of the {per} years on record is used {ncyc} times over "
-            f"(dotted lines) to see the long run."
+            " with the same years without it." +
+            (f" Shaded years: a monsoon like {DRY_YEAR}'s, the driest on record; the others like a normal one."
+             if SEQ_ANY else
+             f" The rain of the {per} years on record is used {ncyc} times over (dotted lines) to see the long run.")
             + (" Line: middle of 40 equally good model settings; shaded: their range (10th-90th percentile)."
                if banded else ""))
 elif UC == "U5":
