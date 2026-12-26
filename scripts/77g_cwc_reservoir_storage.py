@@ -22,6 +22,10 @@ print = functools.partial(print, flush=True)
 NAMES = {"KOYANA": "Koyna", "KOYNA": "Koyna", "ALMATTI": "Almatti", "NARAYANPUR": "Narayanpur",
          "GHATAPRABHA": "Ghataprabha", "MALAPRABHA": "Malaprabha", "DHOM": "Dhom", "DUDHGANGA": "Dudhganga",
          "KANHER": "Kanher", "URMODI": "Urmodi"}
+# April 2022: the four April bulletins are listed on CWC's page but their files are gone (404). The April 2023
+# bulletins print "storage on the same day last year" for every reservoir; summed over the seven reservoirs used here
+# these are (read from the 6, 13 and 20 April 2023 bulletins and checked on the NFS machine, 26 Dec 2026):
+APRIL_2022_TOTAL_BCM = [4.051, 3.606, 3.436]
 NUM = r"(\d{2,4}\.\d{1,3})"
 ROW = re.compile(r"(" + "|".join(NAMES) + r")[^\d\n]{0,25}?" + NUM + r"\s*" + NUM + r"\s*(\d\.\d{3})\s*(\d\.\d{3})\s*"
                  r"(\d{2}[.\-/]\d{2}[.\-/]\d{4})", re.I)
@@ -65,7 +69,17 @@ def main():
     print(P.round(3).assign(bulletins=N).to_string())
     full = [c for c in P if P[c].notna().all()]
     print("\nsummed (in every year):", ", ".join(full), "| left out:", ", ".join(c for c in P if c not in full))
-    tot = P[full].sum(axis=1)
+    # a year's value = mean of the April mean and the May mean, so that a year with few bulletins in one month
+    # (2022: May only; 2025: one bulletin in May) is not pulled towards the other month
+    am["month"] = am.date.dt.month
+    bymon = am[am.reservoir.isin(full)].pivot_table(index=["year", "month", "date"], columns="reservoir",
+                                                    values="storage_bcm").dropna().sum(axis=1)
+    mon = bymon.groupby(level=["year", "month"]).mean().unstack("month")
+    if 2022 in mon.index and np.isnan(mon.loc[2022, 4]):
+        mon.loc[2022, 4] = float(np.mean(APRIL_2022_TOTAL_BCM))
+    print("\nsum of the seven, by month (BCM):")
+    print(mon.round(3).to_string())
+    tot = mon.mean(axis=1)
     oc = d[d.date.dt.month == 10].copy()
     oc["year"] = oc.date.dt.year
     octot = oc.pivot_table(index="year", columns="reservoir", values="storage_bcm", aggfunc="mean")[full].sum(axis=1,
@@ -85,8 +99,15 @@ def main():
     g = root / "data/interim/grace_KRU_yearly.csv"
     if g.exists():
         G = pd.read_csv(g)
-        print("\nGRACE target file:", list(G.columns))
-        print(G.to_string(index=False))
+        G["reservoir_mm"] = G.year.map(Y.set_index("water_year").change_mm)
+        G["dtws_all_mm"] = G.dtws_mm
+        G["dtws_mm"] = (G.dtws_all_mm - G.reservoir_mm.fillna(0)).round(1)  # years without bulletins: unchanged
+        G.round(2).to_csv(root / "data/interim/grace_KRU_yearly_nores.csv", index=False)
+        print("\nGRACE target without the reservoirs (grace_KRU_yearly_nores.csv):")
+        print(G.round(1).to_string(index=False))
+        k = G[G.reservoir_mm.notna()]
+        print(f"years with bulletins: mean change, all water {k.dtws_all_mm.mean():+.1f} mm; reservoirs "
+              f"{k.reservoir_mm.mean():+.1f}; without reservoirs {k.dtws_mm.mean():+.1f}")
 
 
 if __name__ == "__main__":
