@@ -781,8 +781,27 @@ paired bootstrap over tehsils (§12.8).
 | 8 | Recharge reaching a store already at the surface booked as quick runoff (`SPILL_QUICK=1`) | 52 mm a year was being dropped from the balance (§12.6, error 3) | | |
 | 9 | Drainage exponent held at its prior; the fit chosen as the lowest-cost of three starts (§12.8) | the exponent and the drainage rate trade off and the data cannot separate them; a single start is not reproducible | **3.96 / 3.58 / 6.01** | **3.07** |
 
-Step 9 is the current default, E8t. Against step 5 (E7t), by paired bootstrap: later years better by 0.11 m (90%
-range 0.01–0.20), open wells in later years by 0.09 m (0.04–0.14); districts left out, a tie.
+| 10 | Input tables rebuilt without the MWS that were counted two to four times (§12.6, error 5); CGWB blocks matched within the state | 1,741 of 4,515 MWS had their rain surplus, runoff and pumping multiplied, and 1,697 sat in the wrong rainfall class | 4.05 / 3.63 / 6.25 | 3.08 |
+| 11 | Soil water taken out of the GRACE target, after the reservoirs (§12.9, issue 1); GRACE weight lowered to 10 | GRACE sees all water; the change in soil water between two April–Mays is as large as the groundwater change being matched | **4.03 / 3.62 / 6.19** | **3.08** |
+
+Step 11 is the current default (E14a3). Steps 0 to 9 were scored on the tables that still held the repeated MWS;
+their order and reasons stand, and their numbers are kept as they were measured. Step 9 (E8t) scored 0.05–0.09 m
+better than step 10 with districts left out, and that lead sits only in the MWS whose inputs were repeated (3.84
+against 4.09–4.11 m there; 4.03 against 3.98–4.02 m in the others): it was bought with wrong inputs, so step 9
+cannot stay. Step 11 against step 10, by paired bootstrap: a tie in both tests.
+
+**How step 11 was chosen.** Twenty-one refits on the corrected tables (three starts each of seven settings: GRACE
+weight 10, 30 and 100 on the target with reservoirs out; the deep store's drained storage held near 0.03 and near
+0.05; GRACE weight 10, 30 and 100 on the target with soil water out as well) all predict wells the same: 4.01–4.06 m
+with districts left out, 3.05–3.15 m in later years. They differ in one thing, the drained storage of the deep
+store, which lands either at its upper bound (0.08) or between 0.02 and 0.04 depending on the start, and with it
+the yearly storage gain (13–27 mm). Wells do not tell these apart, and neither does the cost (the spread within a
+setting is 0.1–0.3%). The default is therefore chosen by what the wells cannot see: among the starts of the setting
+with the corrected GRACE target, the one whose deep storage is near its outside value (0.017 against a prior of
+0.015; no region at the bound), whose storage gain (15.7 mm a year) is within the uncertainty of the corrected
+target (21.8 mm with GLDAS soil water, about 10 mm with ERA5), and whose misfit to the gauge prior is lowest (1.15).
+Its cost is 0.08% above the lowest of its three starts, which sits at the bound. Because borewell answers depend
+on this parameter, the borewell use-cases of §13 are also run on the start at the bound and both are shown.
 
 **What the sequence shows.** The error with districts left out fell most at step 1 and little afterwards: from 4.16
 to 3.96 m for all wells, with borewells improving from 7.2 to 6.0 m. What the later steps bought is mostly not a
@@ -818,6 +837,15 @@ metre for one village (§13.1).
   closed-station zeros: on gauges left out it is worse than using each gauge's whole catchment (RMSE 1.21 against
   1.00 in log units, correlation 0.78 against 0.83), with a wider spread in the dry seasons (1.28 against 0.92–1.10).
   The differences of two measured flows carry the errors of both. The whole-catchment version stays.
+- *The well factor taken from the mean seasonal change* instead of from all yearly values (`AMP_FIT=cycle`), to
+  undo the shrinking of the swing (§12.10). The open-well factor rose from 0.6 to 1.5, but wells were predicted
+  0.2–0.3 m worse in both tests, outside noise, and drainage to streams halved: the yearly values of the model are
+  too noisy to be scaled up.
+- *A higher GRACE weight.* From 10 to 100 the misfit to the yearly GRACE changes stays at 39–40 mm; most of it is
+  one year (2021: target 112 mm, model 24–35 mm). The weight does not buy a better match, it only pushes the deep
+  storage to its bound.
+- *The deep store's drained storage held by a narrow prior* at 0.03 or 0.05: the three starts then agree, and wells
+  are unchanged. Not needed once the target is corrected, but it is the fallback if starts disagree again.
 - *Other-source recharge left out* (canals, tanks, structures from CGWB): storage 24–35% below GRACE and wells worse.
 - *Deep-store variants* (the deep head as a slowly drained level; part of the monsoon recharge sent straight to the
   deep store): wells worse.
@@ -994,6 +1022,26 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    mm). Its district soil moisture for the top 15 cm (NRSC) changes little from one April–May to the next in
    2020–2024 (−3.7 to +3.1 in its units, against a yearly cycle of about 16), with a break before 2020 that makes
    2019 unusable. The top 15 cm is a small part of the soil store, so this bounds the surface layer only.
+   *Soil water is the larger part, and it is now taken out (27 December).* Three products give the water held in
+   the soil over the basin: GLDAS-2.1 Noah (NASA; four layers to 2 m, 0.25°, monthly), ERA5 (ECMWF; four layers to
+   2.9 m, 0.25°) and SMAP Level 4 (satellite microwave readings assimilated into a land model; top 1 m, 9 km). Each
+   is a land model driven by its own rainfall, and none sees irrigation, so they are used for the change between
+   years, not for the level. In the top metre the three agree on the seasonal cycle (lowest in April–May at 205–290
+   mm, highest in August at 360–425 mm). Between one April–May and the next, the soil water of the whole column
+   changes by −30 to +50 mm in GLDAS and −27 to +94 mm in ERA5: as much as the groundwater change being matched.
+   GRACE's yearly change less the reservoirs and less GLDAS's soil water is, for the water years 2019 to 2024, 41.6,
+   50.2, 112.5, 11.1, −76.9 and −7.8 mm (mean 21.8; before the soil correction 33.0). With ERA5 the mean is about 10
+   mm. GLDAS is used for the target because subtracting GLDAS soil water from GRACE is the usual practice and its
+   column (2 m) is nearer the soil the model's bucket represents; the difference between the two products (about
+   12 mm a year in the mean) is the uncertainty of the target. *What this changed.* The fits on the corrected
+   tables had been giving 13–18 mm a year of storage gain from the wells and the weakly weighted GRACE term, below
+   the uncorrected 33; they are inside the corrected range. The pressure to take the deep store's drained storage
+   to its bound came largely from soil water being counted as groundwater.
+   *What it did not change.* The deep store's drained storage is still not identified: starts with the same well
+   scores land at 0.02–0.04 or at the bound (§12.5, step 11). And two years stay unexplained: in 2021 GRACE less
+   soil and reservoirs rises 112 mm where every fit gives 24–35 mm, and in 2023 it falls 77 mm where the fits give
+   42–51 mm. More weight on GRACE does not close them (§12.5), so they are either in the products (JPL's stated
+   monthly uncertainty is 39 mm; the land models' soil columns stop at 2–3 m) or in something the model lacks.
 
 ![Water levels of six reservoirs of the upper Krishna from SWOT, August 2023 to December 2026 (one reach per reservoir; April and May shaded). Every reservoir returns to nearly the same level each April–May, so the May-to-May change in reservoir storage is small.](figures/fig_swot_reservoirs_kru.png){#fig:swotres width=90%}
 
@@ -1050,8 +1098,10 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
 
 *Why this section.* The scores used to choose a model (§12.8) are single numbers for the basin. Before the model's
 answers are used, it should be clear where it predicts well, where it does not, and what kind of quantity it gets
-right. All of this is for E8t, with each well's district left out of the fit, so it is the error to expect where
-there is no observation well.
+right. All of this is with each well's district left out of the fit, so it is the error to expect where
+there is no observation well. The group and well figures are for the default before the input tables were corrected
+(E8t, §12.5 step 9) and are being redrawn for the current one; the benchmark paragraph under item 2 is on the
+corrected tables.
 
 | Region (rock, rain) | Store | Wells | Error, model / no change (m) | Skill | Swing, wells / model (m) |
 |---|---|---|---|---|---|
@@ -1106,6 +1156,22 @@ What these show:
    the error worse (3.2 to 4.0 m, as bad as predicting no change), so the shortfall is not a matter of size alone:
    the pattern from year to year and well to well has to improve. Cause (iii) stays open, and it connects to issue
    2 of §12.9: with the recharge factor at its cap the model cannot make the monsoon rise larger.
+   *A yardstick without the model's structure (27 December).* A boosted-tree regression was given the model's own
+   inputs for the MWS of each well (rain surplus, runoff, pumping by store, CGWB recharge, aquifer and terrain
+   classes, by season, with the year before) and scored in the same two tests on the corrected tables. With
+   districts left out it predicts wells to 3.47 m (open wells 2.95, borewells 5.97) against the balance's 4.05 (3.63,
+   6.25); the mean change of the season and store in the other districts, with no input at all, gives 3.64 (3.17,
+   5.98). In later years: 2.90, 3.08 and 3.09 m. So for a district it has not seen, the balance as fitted is worse
+   than the seasonal average, and the reason is the size of the swing: its mean seasonal change at the level of the
+   MWS is 63% of the measured one in the monsoon and 40% in the dry season, and the well factor (median 0.6) lowers
+   it again. Recalibrated by a straight line per season and store on the other districts it reaches 3.55 m, between
+   the seasonal average and the regression. From year to year, the balance's departures from a well's own average
+   correlate at 0.20 with the measured ones and the regression's at 0.36: the inputs hold about twice the
+   year-to-year signal the balance extracts, so part of the gap is the model's structure and not the data. Taking
+   the well factor from the seasonal cycle instead (§12.5, set aside) does not help. What this means for use: the
+   regression cannot answer what-if questions, which is what the balance is for; but for the level of an
+   unmonitored MWS (U1) the seasonal average of the district is as good a guide as the model, and the model's
+   changes in metres should be read as about half to two-thirds of what an open well would show.
 3. *The net yearly change of a well is predicted with a correlation of 0.50* and an error of 1.1 m a year (341
    wells): the sign and rough size of a rising or falling well are captured, not the amount.
 4. *The borewell trend per tehsil is not reproduced* (correlation −0.14 over 49 tehsils; Figure @fig:perfscatter
