@@ -927,11 +927,32 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    the area of the reaches from the river database (442 km², rough, since the water area changes with the level),
    the April–May to April–May change in reservoir storage is about +6 mm (2024 to 2025) and −3 mm (2025 to 2026)
    over the basin, against 83 mm stored and released within a year. Even if the true area is two or three times
-   larger, that is small beside the 60 mm gaps and the ±100 mm yearly values of the GRACE target. These are not the
-   years of the fit (2019–2024), and the year after the 2023 drought is only half seen, so India-WRIS storage is
-   still wanted to confirm it. But as things stand the large deep storage that GRACE asks for is unlikely to be a
-   reservoir effect, and the other candidates need a look: soil water carried over from one May to the next, and
-   GRACE's footprint (about 3° across) taking in water changes outside the basin.
+   larger, that is small beside the 60 mm gaps and the ±100 mm yearly values of the GRACE target.
+
+   *Confirmed for the years of the fit from CWC's weekly bulletins.* India-WRIS being down, the live storage of
+   seven reservoirs (Koyna, Almatti, Narayanpur, Ghataprabha, Malaprabha, Dhom, Dudhganga; 10 billion m³ of live
+   capacity) was read from 97 of CWC's weekly reservoir bulletins for April, May and October of 2018–2025. Their
+   combined storage in April–May changes little from year to year:
+
+   | Water year | GRACE, all water (mm) | Reservoirs (mm) | GRACE without reservoirs (mm) |
+   |---|---|---|---|
+   | 2019 | 106.3 | +20.5 | 85.8 |
+   | 2020 | 71.8 | −8.3 | 80.1 |
+   | 2021 | 100.6 | +6.8 | 93.8 |
+   | 2022 | −27.2 | −16.9 | −10.3 |
+   | 2023 | −92.8 | +0.7 | −93.5 |
+   | 2024 | 44.1 | +1.7 | 42.4 |
+
+   The reservoirs fill by about 105 mm within a year and are emptied again by the next April–May; from one
+   April–May to the next they change by 12 mm (standard deviation), 21 mm at most, and by 0.7 mm a year on average.
+   The mean of the target moves from 33.8 to 33.0 mm a year. So the reservoirs explain neither the mean storage
+   gain that pushes the deep storage up nor the two years where model and GRACE differ most (2021, 2023). The
+   corrected target is used from here on (refit with it and with the corrected block join: E10a). Not in the sum:
+   Warna, Radhanagari, Kanher, Urmodi and the medium reservoirs, which CWC does not report or reports only from
+   late 2019. April 2022 is taken from the "same day last year" column of the April 2023 bulletins, since the
+   April 2022 files are missing from CWC's site. The remaining candidates for the large deep storage are soil water
+   carried over from one May to the next, and GRACE's footprint (about 3° across) taking in water changes outside
+   the basin.
 
 ![Water levels of six reservoirs of the upper Krishna from SWOT, August 2023 to December 2026 (one reach per reservoir; April and May shaded). Every reservoir returns to nearly the same level each April–May, so the May-to-May change in reservoir storage is small.](figures/fig_swot_reservoirs_kru.png){#fig:swotres width=90%}
 
