@@ -24,6 +24,10 @@ SUFFIX = next((a[7:] for a in sys.argv if a.startswith("suffix=")), __import__("
 sys.argv = [a for a in sys.argv if not a.startswith("suffix=")]
 RUN = Path(sys.argv[1])
 P = RUN / "data" / "processed"
+try:  # the unit left out in the spatial test (tehsil in the pilots, district in the basin runs)
+    LEFT = __import__("json").loads((RUN / "switches.json").read_text()).get("LOO_GROUP", "tehsil")
+except Exception:
+    LEFT = "tehsil"
 FIG = ROOT / "docs" / "figures"
 try:
     apply_figure_style(sizes=(9, 8, 7))  # noqa: F821
@@ -82,6 +86,9 @@ for _, r in picks.iterrows():
     m_start = m0[col].iloc[-1] if len(m0) else j[col].iloc[0]
     jj = j[j.t >= t0]
     mod = d0 + A * (jj[col] - m_start)
+    # both model lines are shifted so that their median equals the median reading: a single odd first reading
+    # then no longer moves the whole line (the model predicts changes; the level of a well is not fitted)
+    mod = mod + (o.dtw_m.median() - mod.median())
     ax.plot(jj.t, mod, color="#2171b5", lw=1.3, label="model, final fit")
     if (mod < 0).any():  # the well factor can carry the MWS level above the ground at the well: show the ground
         ax.axhline(0, color="#6B6B6B", lw=0.6, ls=":")
@@ -97,7 +104,8 @@ for _, r in picks.iterrows():
         cur = cur + q.pred
         tt.append(t_end)
         dd.append(cur)
-    ax.plot(tt, dd, color="#e6550d", lw=1.0, ls="--", marker="s", ms=2.5, label="model, tehsil left out")
+    dd = list(np.array(dd) + (o.dtw_m.median() - np.median(dd)))
+    ax.plot(tt, dd, color="#e6550d", lw=1.0, ls="--", marker="s", ms=2.5, label=f"model, {LEFT} left out")
     ax.plot(o.t, o.dtw_m, "o", color="black", ms=3, label="measured")
     ax.invert_yaxis()
     ax.set_title(f"{sp[sp.well == r.well].tehsil.iloc[0]} (error {r.rmse:.1f} m)", loc="left", fontsize=8)
@@ -119,8 +127,9 @@ fig.legend(h, l, loc="lower center", ncol=3, fontsize=7, frameon=False)
 # Shows: Measured depth to water (dots) and modelled depth (final fit, solid; tehsil left out, dashed) at one typical well per aquifer type (rows) and store (shallow left, deep right), 2017-24; depth axis inverted.
 # Methods:
 # 1. Measured: every campaign reading of the well (CGWB, India-WRIS, ABY), 2017-25.
-# 2. Final fit: the closed-balance model's MWS depth at each season end, carried to the well by its fitted factor A from its first May reading.
-# 3. Tehsil left out: the seasonal changes predicted with the well's tehsil excluded from the fit, added up from the same start.
+# 2. Final fit: the closed-balance model's MWS depth at each season end, scaled by the well's fitted factor A.
+# 3. Left out: the seasonal changes predicted with the well's tehsil (district in basin runs) excluded from the fit, added up.
+# 5. Both model lines are shifted so that their median equals the median reading (changes are modelled, not a well's level).
 # 4. Wells: per aquifer type and store, the well with 12+ seasonal changes (6+ where none has 12) whose tehsil-left-out error is closest to that group's median.
 fig.savefig(FIG / f"fig_well_timeseries{SUFFIX}.png")
 FIG_TS = fig
@@ -165,12 +174,12 @@ def sc(ax, x, y, title, xl, yl, c="#2171b5"):
 
 
 k = w[(w.span == 0)]
-sc(ax2[0, 0], k.o.values, k.p.values, "Mean monsoon change per well", "measured (m)", "predicted, left out (m)")
+sc(ax2[0, 0], k.o.values, k.p.values, "Mean monsoon change per well", "measured (m)", f"predicted, {LEFT} left out (m)")
 k = w[(w.span == 1)]
-sc(ax2[0, 1], k.o.values, k.p.values, "Mean dry-season change per well", "measured (m)", "predicted, left out (m)",
+sc(ax2[0, 1], k.o.values, k.p.values, "Mean dry-season change per well", "measured (m)", f"predicted, {LEFT} left out (m)",
    c="#b2182b")
 sc(ax2[1, 0], net.o.values, net.p.values, f"Net yearly change per well ({NMIN}+ changes)", "measured (m/yr)",
-   "predicted, left out (m/yr)", c="#4d7f3a")
+   f"predicted, {LEFT} left out (m/yr)", c="#4d7f3a")
 sc(ax2[1, 1], tt_.o.values, tt_.m.values, "Deep-store trend per tehsil", "deep wells, 2010-24 (m/yr)",
    "model, 2017-24 (m/yr)", c="#6a51a3")
 for a, l in zip(ax2.flat, "abcd"):
