@@ -100,7 +100,7 @@ def draw(xy, cls, order, colors, title, path, panels):
         lg = ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0, -0.16), frameon=False, markerscale=5,
                        ncols=1, handletextpad=0.2)
         lg.set_title(None)
-    fig.suptitle(title, x=0.01, ha="left", fontsize=9)
+    fig.suptitle(title, x=0.01, y=1.04, ha="left", fontsize=9)  # above the panel titles (they overlapped)
     FIG.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=300, bbox_inches="tight")
     plt.close(fig)
