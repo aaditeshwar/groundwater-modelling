@@ -101,6 +101,38 @@ if UC == "U1":
     title = "Water level in November and May"
     note = ("Line: middle of 40 equally good model settings; shaded: their range (10th-90th percentile)."
             if "dtw1_p50" in t else "Shaded: range from 40 equally good model settings." if "dtw1_p10" in t else "")
+elif UC == "NOW":
+    # this year's November and next May beside the last three years (from the U1 query of the same run and MWS)
+    u1 = pd.read_csv(DIR / f"query_{ARGS.get('u1', 'e8t_u1')}.csv")
+    fig.clf()
+    axs_ = fig.subplots(1, 2, sharey=True)
+    for a_, mon in zip(axs_, ("November", "May")):
+        past = u1[u1.month.str.startswith(mon)].tail(3)
+        cur = t[t.month.str.startswith(mon)]
+        both = pd.concat([past, cur], ignore_index=True)
+        x = np.arange(len(both))
+        for col, c, lab, dx in (("dtw1", SH, "open wells (shallow)", -0.08), ("dtw2", DP, "borewells (deep)", 0.08)):
+            if col == "dtw2" and not meta["hard_rock"]:
+                continue
+            mid = both[f"{col}_p50"] if f"{col}_p50" in both else both[col]
+            if f"{col}_p10" in both:
+                a_.vlines(x + dx, both[f"{col}_p10"], both[f"{col}_p90"], color=c, lw=5, alpha=0.25)
+            a_.plot(x[:-1] + dx, mid[:-1], "o", color=c, ms=6, mfc="white", mew=1.5, label=f"{lab}, past years")
+            a_.plot(x[-1:] + dx, mid[-1:], "o", color=c, ms=9, label=f"{lab}, this year")
+        a_.axvspan(len(both) - 1.5, len(both) - 0.5, color="#f0e0c0", alpha=0.6, linewidth=0, zorder=0)
+        a_.set_xticks(x, [m.replace("November ", "Nov ") for m in both.month])
+        a_.set_xlim(-0.5, len(both) - 0.5)
+        a_.set_title(f"{mon}", loc="left", fontsize=10)
+        a_.grid(axis="y", color="#dddddd", lw=0.5)
+        a_.set_axisbelow(True)
+    axs_[0].invert_yaxis()
+    axs_[0].set_ylabel("depth of water below the ground (m)")
+    ax = axs_[0]
+    fig.set_size_inches(8.6, 3.9)
+    fig.legend(*axs_[0].get_legend_handles_labels(), loc="outside right upper", ncols=1, fontsize=8)
+    title = "This year's water level beside the last three years"
+    note = ("Open circles: past years; filled: this year (shaded). Bars: range of 40 equally good model settings. "
+            "This year's pumping is taken as last year's.")
 elif UC == "U2":
     y = t.water_year.values
     g = t.gain_m3.values / 1e3
@@ -233,7 +265,7 @@ elif UC == "U5":
 else:
     sys.exit(f"no figure for {UC}")
 multi = MULTI and len(NAMES) > 1
-if multi:
+if multi or UC == "NOW":
     fig.suptitle(f"{wrap(title, 80)}\n{where}", x=0.01, ha="left", fontsize=10)
 elif UC in ("U4", "U6"):
     scen = axs[0, 0].get_title(loc="left").replace("\n", " ")
@@ -241,7 +273,7 @@ elif UC in ("U4", "U6"):
 else:
     ax.set_title(f"{wrap(title, 70)}\n{where}", loc="left")
 # the legend goes above the plot, outside the data, and the note under it; both are inside the saved picture
-if ax.get_legend_handles_labels()[0]:
+if UC != "NOW" and ax.get_legend_handles_labels()[0]:
     try:
         fig.legend(loc="outside upper right", ncols=3)
     except ValueError:  # matplotlib before 3.7

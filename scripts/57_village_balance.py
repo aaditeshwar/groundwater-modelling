@@ -95,6 +95,8 @@ def mws_terms(run):
                     [ROOT / "data/raw/core_stack/district_lulc/lulc_vector.csv",
                      ROOT / "data/raw/core_stack/district_lulc/lulc_vector_batch.csv"] if x.exists()])
     lu = lu.drop_duplicates(["uid", "year"])
+    if "plantation_area" not in lu:  # some states' LULC tables have no plantation column (KRU, 27 Dec 2026)
+        lu["plantation_area"] = 0.0
     crop = (lu.single_kharif_cropped_area + lu.single_non_kharif_cropped_area + lu.doubly_cropped_area +
             lu.triply_cropped_area + lu.cropland_area + lu.plantation_area)
     land = crop + lu.tree_forest_area + lu.shrub_scrub_area + lu.barrenlands_area + lu["built-up_area"] + \
