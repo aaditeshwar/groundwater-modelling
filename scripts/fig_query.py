@@ -196,8 +196,9 @@ elif UC == "U5":
         ax.axvline(meta["headroom_a"], color="#08519c", lw=1.2)
         rng_ = (f" ({meta['headroom_a_p10']}-{meta['headroom_a_p90']} over the model settings)"
                 if meta.get("headroom_a_p10") is not None and meta["headroom_a_p10"] != meta.get("headroom_a_p90") else "")
-        ax.text(meta["headroom_a"], ax.get_ylim()[1] * 0.95, f" up to {meta['headroom_a']} new borewells{rng_}",
-                color="#08519c", va="top", fontsize=9)
+        # left of the line and below the top, clear of the curves and their bands, which rise to the right
+        ax.text(meta["headroom_a"], ax.get_ylim()[1] * 0.62, f"up to {meta['headroom_a']} new borewells \n{rng_.strip()} ",
+                color="#08519c", va="top", ha="right", fontsize=9)
     ax.set_xscale("log")
     ax.set_xticks(b, [str(v) for v in b])
     ax.minorticks_off()

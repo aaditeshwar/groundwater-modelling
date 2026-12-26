@@ -516,8 +516,11 @@ def with_sets(D, t, nsets, a_best, hr):
     meta = dict(sets=n)
     hv = [h for h in heads if h is not None]
     if UC == "U5" and hv:
-        meta.update(headroom_a_p10=int(np.percentile(hv, 10)), headroom_a_p50=int(np.percentile(hv, 50)),
-                    headroom_a_p90=int(np.percentile(hv, 90)))
+        # only the counts tried exist (5, 10, 20, 40, ...): percentiles take a tried count, never a value between
+        meta.update(headroom_a_p10=int(np.percentile(hv, 10, method="lower")),
+                    headroom_a_p50=int(np.percentile(hv, 50, method="nearest")),
+                    headroom_a_p90=int(np.percentile(hv, 90, method="higher")),
+                    headroom_a_share_at_least_best=float(np.mean(np.array(hv) >= (a_best or 0))))
         print(f"number of bores within the limits over {n} parameter sets: 10th-90th percentile "
               f"{meta['headroom_a_p10']}-{meta['headroom_a_p90']}, middle {meta['headroom_a_p50']} (best fit {a_best})")
     print(f"ranges from {n} parameter sets added ({time.time() - t0:.0f} s): " + ", ".join(
