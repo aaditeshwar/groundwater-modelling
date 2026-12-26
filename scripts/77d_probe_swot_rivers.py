@@ -15,6 +15,7 @@ Output: data/raw/swot/<sub>_reach_obs.csv (rows as served, chosen fields), data/
         printed summary
 """
 import argparse
+import functools
 import time
 from pathlib import Path
 
@@ -29,6 +30,7 @@ CANDIDATES = [HOST + f"{root}/rest/services/C3233944997_POCLOUD/SWOT_L2_HR_River
 WISH = ["reach_id", "river_name", "time_str", "date_time", "p_lon", "p_lat", "wse", "wse_u", "width", "width_u",
         "slope", "reach_q", "reach_q_b", "xovr_cal_q", "ice_clim_f", "dark_frac", "obs_frac_n", "partial_f",
         "p_width", "p_length", "cycle_id", "pass_id", "crid"]
+print = functools.partial(print, flush=True)  # the log of a background job shows progress
 FILL = -1e11  # SWOT fill values are about -1e12
 S = requests.Session()
 S.headers["User-Agent"] = "python-requests (research)"
