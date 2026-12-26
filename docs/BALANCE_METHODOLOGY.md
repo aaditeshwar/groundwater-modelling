@@ -824,7 +824,7 @@ metre for one village (§13.1).
 
 ### 12.6 Data errors found and corrected
 
-Four times the model's behaviour pointed to an error in the data or in how it was used. They are recorded because
+Five times the model's behaviour pointed to an error in the data or in how it was used. They are recorded because
 finding them changed the model more than any change of structure did, and because the same errors can sit in other
 basins.
 
@@ -852,6 +852,23 @@ basins.
    other-source recharge 106 mm in both, correctly 6 mm in Karnataka and 193 mm in Maharashtra); 366 MWS change.
    *Correction:* the join is by state and name (`BLOCK_JOIN=state`). It is in every fit from here on; the current
    default was fitted before it (§12.9).
+
+5. *Micro-watersheds filed under more than one tehsil were counted more than once* (found 27 December 2026). CoRE's
+   fortnightly series are fetched tehsil by tehsil, and an MWS that straddles a boundary is listed under each
+   tehsil. In the table for the basin, 1,741 of the 4,515 MWS therefore had every fortnight two to four times, and
+   the table of irrigation water by source had 1,687 MWS repeated. Summing by MWS then gave those MWS two to four
+   times their rain surplus and runoff (which feed channel seepage and the timing of recharge), a two- to
+   four-fold weight when a block's pumping is shared out among its MWS, and, because the rainfall class of an MWS
+   is set from the same table, the wrong region for 1,699 MWS (1,697 of them filed as "over 1,000 mm"). The pilot
+   tehsils, which do not touch each other, were hardly affected; the basin was. *How it was found:* the village
+   water account for a tehsil of the basin gave 1,787 million m³ of rain a year where the tehsil receives 780.
+   *Correction:* one row per MWS and date where the table is built, one row per MWS, year and season for the
+   irrigation table, the readers drop repeats, and the rainfall classes, pumping and recharge-timing tables were
+   rebuilt. After it the basin has 11 hard-rock regions, not 12 (basalt over 1,000 mm: 80 MWS, not about 1,800).
+   Every basin fit up to and including E8t was made on the repeated tables; the refit on the corrected tables
+   (E11) replaces it, and the use-case results of §13 are redone on that fit. A straddling MWS still takes the
+   source shares of the first tehsil it is filed under, not the one holding most of it (869 MWS): a known
+   approximation.
 
 Two more are known and not yet corrected: CoRE's ET rasters hold no data for July–August 2024 in some MWS while its
 fortnightly series has values (the series is used); and the GRACE target includes reservoir storage (§12.9).
@@ -1105,6 +1122,10 @@ and on a trend the wells do not yet confirm. The bands in §13 do not include an
 
 ## 13. Use-cases: methods and sample results
 
+> **Being redone.** The sample results and figures of this section are from E8t, which was fitted before the
+> fifth data error of §12.6 was found (27 December 2026). They are kept to show the method and the kind of answer;
+> the numbers will change with the refit on the corrected tables.
+
 *Why this section.* The model exists to answer questions that a Gram Sabha, a facilitator or a block planner asks
 (§1). Each use-case below states the question, how the model answers it, what is shown to a community in one MWS,
 what is mapped for the basin, and how far the answer can be trusted. All numbers and figures are from the current
@@ -1215,7 +1236,9 @@ MWS whose CoRE inputs end before the monsoon does are flagged as "not a forecast
 *Sample.* Example MWS: November 2025 at 3.8 m (open wells) and 8.6 m (borewells); May 2026 at 5.8 and 9.9 m.
 
 *How far to trust it.* The honest measure is the later-years test (fitted on 2017–21, scored on 2022–23): 3.1 m.
-*To do:* a figure for a community (this year's November and May beside the last three years').
+Figure @fig:u12 puts this year beside the last three.
+
+![U1.2 for a community: this year's expected water level in November and the following May (filled, shaded) beside the last three years (open), at the example MWS. Bars: range of 40 parameter sets. E8t.](figures/fig_uc_now_e8t.png){#fig:u12 width=85%}
 
 ### 13.4 U2: rabi water
 
