@@ -22,8 +22,10 @@ import numpy as np
 import pandas as pd
 import requests
 
-URL = ("https://gis.earthdata.nasa.gov/image/rest/services/C3233944997_POCLOUD/"
-       "SWOT_L2_HR_RiverSP_reach_vD_BASIC/FeatureServer/1")
+HOST = "https://gis.earthdata.nasa.gov/"
+# the service has moved between these addresses; the first that answers is used
+CANDIDATES = [HOST + f"{root}/rest/services/C3233944997_POCLOUD/SWOT_L2_HR_RiverSP_reach_vD{name}/FeatureServer/1"
+              for root in ("portal", "image") for name in ("_Attributes", "_BASIC", "")]
 WISH = ["reach_id", "river_name", "time_str", "date_time", "p_lon", "p_lat", "wse", "wse_u", "width", "width_u",
         "slope", "reach_q", "reach_q_b", "xovr_cal_q", "ice_clim_f", "dark_frac", "obs_frac_n", "partial_f",
         "p_width", "p_length", "cycle_id", "pass_id", "crid"]
@@ -32,7 +34,7 @@ S = requests.Session()
 S.headers["User-Agent"] = "python-requests (research)"
 
 
-def get(url, params, tries=5):
+def get(url, params, tries=5, soft=False):
     for k in range(tries):
         try:
             r = S.get(url, params=params, timeout=120)
@@ -43,9 +45,13 @@ def get(url, params, tries=5):
                 print("  service error:", str(j["error"])[:300])
             else:
                 print("  http", r.status_code)
+                if soft and r.status_code in (400, 403, 404):
+                    return None
         except Exception as e:  # noqa: BLE001
             print("  ", type(e).__name__, str(e)[:200])
         time.sleep(5 * (k + 1))
+    if soft:
+        return None
     raise SystemExit("the service did not answer")
 
 
@@ -59,7 +65,15 @@ def main():
     c = pd.read_csv(root / "data/interim/mws_centroids_pilots.csv", dtype={"uid": str}).drop_duplicates("uid")
     w, s, e, n = c.lon.min() - a.pad, c.lat.min() - a.pad, c.lon.max() + a.pad, c.lat.max() + a.pad
     print(f"{a.sub}: {len(c)} MWS, box W {w:.2f} S {s:.2f} E {e:.2f} N {n:.2f}")
-    meta = get(URL, {"f": "json"})
+    URL = meta = None
+    for u in CANDIDATES:
+        print("trying", u)
+        meta = get(u, {"f": "json"}, tries=2, soft=True)
+        if meta and meta.get("fields"):
+            URL = u
+            break
+    if URL is None:
+        raise SystemExit("none of the known addresses of the service answered")
     have = [f["name"] for f in meta.get("fields", [])]
     print("fields served:", ", ".join(have))
     fields = [f for f in WISH if f in have]
@@ -80,6 +94,21 @@ def main():
         if not ft:
             break
     d = pd.DataFrame(rows)
+    # where each reach is: the middle of its line (one small request per reach)
+    pos = {}
+    if "p_lon" not in d and len(d):
+        for rid in d.reach_id.unique():
+            j = get(URL + "/query", {"f": "json", "where": f"reach_id='{rid}'", "outFields": "reach_id",
+                                     "returnGeometry": "true", "outSR": 4326, "resultRecordCount": 1,
+                                     "maxAllowableOffset": 0.005}, tries=3, soft=True)
+            try:
+                xy = np.concatenate([np.array(p_)[:, :2] for p_ in j["features"][0]["geometry"]["paths"]])
+                pos[rid] = xy.mean(axis=0)
+            except Exception:  # noqa: BLE001
+                pos[rid] = (np.nan, np.nan)
+        d["p_lon"] = d.reach_id.map(lambda r: pos[r][0])
+        d["p_lat"] = d.reach_id.map(lambda r: pos[r][1])
+        print(f"  placed {int(pd.notna(d.p_lon).groupby(d.reach_id).first().sum())} of {d.reach_id.nunique()} reaches")
     out = root / "data/raw/swot"
     out.mkdir(parents=True, exist_ok=True)
     d.to_csv(out / f"{a.sub}_reach_obs.csv", index=False)
@@ -107,6 +136,7 @@ def main():
         dry_fall_m=g.apply(lambda x: dry_fall(x)))).reset_index()
     # inside the sub-basin: within about 3 km of an MWS centroid
     if sm.lon.notna().any():
+        sm[["lon", "lat"]] = sm[["lon", "lat"]].astype(float)
         dd = np.hypot((sm.lon.values[:, None] - c.lon.values[None, :]) * np.cos(np.radians(16.5)),
                       sm.lat.values[:, None] - c.lat.values[None, :]).min(axis=1) * 111
         sm["km_to_mws"] = dd.round(1)
