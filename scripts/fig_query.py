@@ -1,8 +1,11 @@
 #!/usr/bin/env python
 """A community figure from any use-case query (plan A3).
 
-Usage: python scripts/fig_query.py <query name> [dir=data/processed] [out=<png path>]
+Usage: python scripts/fig_query.py <query name>[,<name2>,...] [dir=data/processed] [out=<png path>]
+                                   [titles=<panel title 1>|<panel title 2>|...] [cols=3]
        <query name> is what 96_query.py wrote: query_<name>.csv and query_<name>.json (default name q_<uc>_<mws>)
+       Several U4 or U6 queries, separated by commas, are drawn as one panel each on a common scale (one scenario
+       per panel: an industry each, or works / a crop change / both).
 
 WHY: each query answers one community's question; the figure has to come from that answer, not from a separate
 script that redoes the scenario. One figure per use-case, for a Gram Sabha or a facilitator: plain titles, metres,
@@ -11,11 +14,13 @@ years and hectares, the range from the 40 parameter sets where the query has one
       model is unsure of (a dry-season rise) drawn open
   U2  water the monsoon added to the ground each year, and the wheat area it could irrigate
   U3  borewell (or open-well) level in May through the drought sequence against normal years
-  U4, U6  extra fall (or rise) of the May level each year of the replay
+  U4, U6  change of the May level, year by year after the change starts (the rain of 2017-24 is replayed several
+      times over to see the long run, so the axis counts years from the start and marks where the rain repeats)
   U5  extra May depth and lasting decline against the number of new borewells, with the limits and the answer
 """
 import json
 import sys
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -25,19 +30,48 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = sys.argv[1]
+NAMES = sys.argv[1].split(",")
+NAME = NAMES[0]
 ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 DIR = Path(ARGS.get("dir", ROOT / "data" / "processed"))
 t = pd.read_csv(DIR / f"query_{NAME}.csv")
 meta = json.loads((DIR / f"query_{NAME}.json").read_text())
 UC = meta["usecase"]
 OUT = Path(ARGS.get("out", ROOT / "docs" / "figures" / f"fig_query_{NAME}.png"))
+MULTI = UC in ("U4", "U6") and len(NAMES) >= 1
 SH, DP, GREY = "#2171b5", "#b2182b", "#6B6B6B"
 plt.rcParams.update({"font.size": 10, "axes.titlesize": 10, "legend.fontsize": 9, "xtick.labelsize": 9,
                      "ytick.labelsize": 9, "axes.spines.top": False, "axes.spines.right": False,
                      "legend.frameon": False})
 where = f"MWS {meta['mws']}, {meta['tehsil']} tehsil ({meta['area_ha']:.0f} ha)"
-fig, ax = plt.subplots(figsize=(6.5, 3.9), layout="constrained")
+NCOL = min(int(ARGS.get("cols", 3)), len(NAMES)) if MULTI else 1
+NROW = int(np.ceil(len(NAMES) / NCOL)) if MULTI else 1
+if MULTI and len(NAMES) > 1:
+    fig, axs = plt.subplots(NROW, NCOL, figsize=(7.2, 0.6 + 2.3 * NROW), layout="constrained", sharex=True,
+                            sharey=True, squeeze=False)
+    ax = axs[0, 0]
+else:
+    fig, ax = plt.subplots(figsize=(6.5, 3.9), layout="constrained")
+    axs = np.array([[ax]])
+
+
+def wrap(txt, width):
+    return "\n".join(textwrap.wrap(str(txt), width)) if txt else ""
+
+
+def scenario_title(m):
+    """a plain name for the scenario of a U4/U6 query, from its label"""
+    lab = str(m.get("label") or "")
+    if lab.startswith("industry: "):
+        sec = lab.split(": ", 1)[1]
+        f = ROOT / "config" / "industry_draws.csv"
+        if f.exists():
+            d = pd.read_csv(f).set_index("sector")
+            if sec in d.index:
+                fac = str(d.at[sec, "facility"]).split(",")[0].split(" (")[0]
+                return f"{fac[0].upper()}{fac[1:]} ({d.at[sec, 'annual_m3'] / 1000:,.0f} thousand m³ a year)"
+        return sec.replace("_", " ").capitalize()
+    return lab[0].upper() + lab[1:] if lab else ""
 
 
 def depth_axis(ax_):
@@ -102,17 +136,38 @@ elif UC == "U3":
     dyr = pairs[0][0].replace("droughts ", "").split(",")[0] if pairs else ""
     note = f"Drought: the kharif of {dyr}, repeated; compared with the same years with a normal monsoon instead."
 elif UC in ("U4", "U6"):
-    x = np.arange(len(t))
-    wdt = 0.38
-    ax.bar(x - wdt / 2, t.dtw1, wdt, color=SH, label="open wells (shallow)")
-    if meta["hard_rock"]:
-        ax.bar(x + wdt / 2, t.dtw2, wdt, color=DP, label="borewells (deep)")
-    ax.axhline(0, color=GREY, lw=0.8)
-    ax.set_xticks(x, [str(v) for v in t.water_year], rotation=45 if len(t) > 10 else 0)
-    ax.set_xlabel("water year of the replay")
-    ax.set_ylabel("extra depth in May (m; below 0 = higher)")
-    title = ("A new draw: " if UC == "U4" else "Works and crops: ") + str(meta.get("label") or "")
-    note = "Change against the same years without it."
+    # One panel per scenario, the same scale in all. The level is drawn as a change (down = the water level falls),
+    # against years counted from the start of the change: the rain of 2017-24 is replayed several times over to see
+    # the long run, and an axis of repeating water years read as if the years themselves repeated.
+    ptitles = ARGS["titles"].split("|") if "titles" in ARGS else None
+    for k, nm in enumerate(NAMES):
+        a = axs[k // NCOL, k % NCOL]
+        tk = pd.read_csv(DIR / f"query_{nm}.csv")
+        mk = json.loads((DIR / f"query_{nm}.json").read_text())
+        tk = tk[tk["where"] == "MWS"] if "where" in tk else tk
+        yr = np.arange(1, len(tk) + 1)
+        ncyc = int((tk.water_year == tk.water_year.iloc[0]).sum()) if "water_year" in tk else 1
+        per = len(tk) // max(ncyc, 1)
+        for c in range(1, ncyc):
+            a.axvline(c * per + 0.5, color=GREY, lw=0.5, ls=":")
+        a.axhline(0, color=GREY, lw=0.8)
+        a.plot(yr, -tk.dtw1.values, "-o", ms=2.5, lw=1.4, color=SH, label="open wells" if k == 0 else None)
+        if mk["hard_rock"]:
+            a.plot(yr, -tk.dtw2.values, "-s", ms=2.5, lw=1.4, color=DP, label="borewells" if k == 0 else None)
+        a.set_title(wrap(ptitles[k] if ptitles and k < len(ptitles) else scenario_title(mk),
+                         34 if len(NAMES) > 1 else 70), loc="left", fontsize=9 if len(NAMES) > 1 else 10)
+        a.set_xticks([1] + list(range(per, len(tk) + 1, per)))
+        if k // NCOL == NROW - 1:
+            a.set_xlabel("years after it starts")
+        if k % NCOL == 0:
+            a.set_ylabel("change of the water level\nin May (m; down = lower)")
+    for k in range(len(NAMES), NROW * NCOL):
+        axs[k // NCOL, k % NCOL].set_visible(False)
+    title = ("What a new industry would do to the water level" if UC == "U4"
+             else "What works and crop changes would do to the water level")
+    note = (("Each panel is one scenario, compared" if len(NAMES) > 1 else "Compared") +
+            f" with the same years without it. The rain of the {per} years on record is used {ncyc} times over "
+            f"(dotted lines) to see the long run.")
 elif UC == "U5":
     b = t.bores.values
     ax.plot(b, t.extra_may_depth_m, "-o", color=DP, ms=4, label="extra May depth, last cycle (m)")
@@ -134,11 +189,22 @@ elif UC == "U5":
             + (" Unmet pumping and hectares lost are in the query table." if "unmet_m3_yr" in t else ""))
 else:
     sys.exit(f"no figure for {UC}")
-ax.set_title(f"{title}\n{where}", loc="left")
+multi = MULTI and len(NAMES) > 1
+if multi:
+    fig.suptitle(f"{wrap(title, 80)}\n{where}", x=0.01, ha="left", fontsize=10)
+elif UC in ("U4", "U6"):
+    scen = axs[0, 0].get_title(loc="left").replace("\n", " ")
+    ax.set_title(f"{wrap(title + ': ' + scen[:1].lower() + scen[1:], 70)}\n{where}", loc="left")
+else:
+    ax.set_title(f"{wrap(title, 70)}\n{where}", loc="left")
+# the legend goes above the plot, outside the data, and the note under it; both are inside the saved picture
 if ax.get_legend_handles_labels()[0]:
-    ax.legend(loc="best")
+    try:
+        fig.legend(loc="outside upper right", ncols=3)
+    except ValueError:  # matplotlib before 3.7
+        ax.legend(loc="best")
 if note:
-    fig.text(0.01, -0.02, note, ha="left", va="top", fontsize=8, color=GREY)
+    fig.supxlabel(wrap(note, 110), x=0.01, ha="left", fontsize=8, color=GREY)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(OUT, dpi=220, bbox_inches="tight")
 print(f"figure written: {OUT}")
