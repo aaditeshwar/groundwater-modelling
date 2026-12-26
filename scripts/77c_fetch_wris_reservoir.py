@@ -43,7 +43,16 @@ def main():
     ap.add_argument("--end", default="2025-06-30")
     ap.add_argument("--gpkg", default=str(Path(settings.ACT4D_ROOT) / "base_layers/basins/pan_india_basins.gpkg"))
     a = ap.parse_args()
-    w77.check_tls(False)
+    for attempt in range(5):  # the first connection through the proxy is sometimes dropped; the check itself has no retry
+        try:
+            w77.check_tls(False)
+            break
+        except requests.exceptions.ConnectionError as e:
+            print(f"connection check failed ({type(e).__name__}), try {attempt + 1} of 5", flush=True)
+            if attempt == 4:
+                raise
+            import time
+            time.sleep(10 * (attempt + 1))
     con = sqlite3.connect(f"file:{a.gpkg}?mode=ro", uri=True)
     dist = pd.read_sql("select distinct state_slug, district_slug from tehsil_basin_summary where bacode = ?", con,
                        params=(a.basin,))

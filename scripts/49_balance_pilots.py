@@ -852,7 +852,10 @@ def set_deep_shrink(D, exclude=None, quiet=False):
     nd = lv.uid.map(lambda u: D.region[D.ix[u]]).value_counts()
     for j, (kind, r, nm) in enumerate(D.layout):
         if kind == "region" and D.reg_cls[r] == "hard_rock" and nm in ("sy2", "sd2", "c", "f"):
-            D.zsig[j] = SIG_REGION * float(np.clip(np.sqrt(nd.get(r, 0) / DEEP_SHRINK), 0.2, 1.0))
+            # a width named in REGION_SIG is kept (2026-12-26): DEEP_SHRINK reset it, so REGION_SIG=sd2:0.05 did
+            # not hold the regions' sd2 (E8z: regions still ran from 0.003 to 0.077)
+            D.zsig[j] = min(SIG_REGION * float(np.clip(np.sqrt(nd.get(r, 0) / DEEP_SHRINK), 0.2, 1.0)),
+                            REGION_SIG.get(nm, np.inf))
     if not quiet:
         print("DEEP_SHRINK: deep wells by hard-rock region " + ", ".join(
             f"{r} {int(nd.get(r, 0))}" for r in D.regions if D.reg_cls[r] == "hard_rock"), flush=True)
