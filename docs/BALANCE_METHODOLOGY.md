@@ -1678,10 +1678,10 @@ the basin by one indicator, in a few classes.
 | U2 | How much rabi crop can this monsoon's gain carry? | water gained by the stores over the monsoon, as hectares of a crop | gain per year and the wheat or gram area it carries (Fig. 15) | – | built; to be scored against the rabi area actually sown (plan A4) |
 | U3 | As things stand, what do one, two or three drought years in a row do? | control run: past years replayed with the driest kharif repeated, against normal years | how much lower the level is in May, and how slowly it recovers (Fig. 16) | – | built |
 | U3.1 | Which MWS suffer most in a run of droughts? | U3 for every MWS at once | – | map of extra May fall (Fig. 17) | built |
-| U4 | What will a new industry do to the water here? | a draw added at the MWS; difference from the control run | extra May depth over the years, and where the water comes from (Fig. 18) | – | built; one sector rerun on E8t |
+| U4 | What will a new industry do to the water here? | a draw added at the MWS; difference from the control run | change of the May level over the years, one panel per industry (Fig. 18) | – | built; six sectors on E8t |
 | U5 | How many more borewells can we add? | N new bores added; the most that keeps within two limits | extra depth and lasting decline against N, with the answer (Fig. 19) | – | built |
 | U5.1 | How many more borewells can each MWS take? | U5 for every MWS, in batches that do not interact | – | map of bores per 100 ha (Fig. 20) | built |
-| U6 | What would recharge works or a change of crops do? | recharge added or the irrigation draw changed; difference from the control run | change in May depth for each option, alone and combined (Fig. 21) | – | built; crop changes and combinations to rerun on E8t |
+| U6 | What would recharge works or a change of crops do? | recharge added or the irrigation draw changed; difference from the control run | change of the May level for works, a crop change, and both (Fig. 21) | – | built; room limit and drought sequences to add |
 | U6.1 | Is there room in the ground for recharge works here, or is the answer on the demand side? | room left in the weathered zone after the monsoon, and how often it is used up | room by year: figure to draw | map of room: to redraw on a new definition | definition being changed (see §13.11) |
 
 ### 13.1 U1: the water level where there is no observation well
@@ -1799,7 +1799,7 @@ more than 2 m in open wells, 344 in borewells, concentrated in the west-central 
 eastern end. 30 MWS (0.7%) come out shallower after the drought and are shown as their own class (unsure, not
 drought-proof).
 
-![U3.1: extra fall of the May water level after two monsoons as dry as 2023, against two like 2024, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock. E8t.](figures/map_drought_e8t.png){width=95%}
+![U3.1: extra fall of the May water level after two monsoons as dry as 2023, against two like 2024, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock. E8t.](figures/map_drought_e8t.png){width=100%}
 
 ### 13.7 U4: a new industry
 
@@ -1824,16 +1824,30 @@ are left out. A sugar mill draws only in its crushing season.
 | Bottling plant | 200,000 |
 | Textile dyeing cluster (10 units) | 3,600,000 |
 
-*Sample (Figure 18).* A textile unit (360,000 m³ a year, 21 mm over the MWS) lowers the May borewell level by 0.98 m
-after 8 years and 2.16 m after 24, still falling. Two-thirds of its water (66%) is water that would otherwise have
-drained to the stream, so the stream below loses flow; a third (34%) comes out of storage.
+*Sample (Figure 18), one panel per industry.* Change of the water level in May at the example MWS, after 8 and 24
+years (the rain of 2017–24 used three times over, to see the long run):
+
+| Industry | Borewells, 8 / 24 years (m) | Open wells, 8 / 24 years (m) | Share of the water that would have drained to the stream |
+|---|---|---|---|
+| Textile dyeing unit | −0.98 / −2.16 | −0.55 / −0.63 | 66% |
+| Data centre | −0.96 / −2.11 | −0.53 / −0.61 | 66% |
+| Sugar mill | −0.80 / −1.76 | −0.42 / −0.49 | 62% |
+| Bottling plant | −0.55 / −1.20 | −0.29 / −0.34 | 66% |
+| Dairy | −0.30 / −0.66 | −0.16 / −0.18 | 66% |
+| Tannery | −0.16 / −0.36 | −0.09 / −0.10 | 67% |
+
+A single unit of the larger sectors (260,000–360,000 m³ a year, 16–21 mm over the MWS) lowers the borewell level by
+about 1 m in 8 years and 2 m in 24, and it is still falling at the end. The open-well level drops by about half a
+metre in the first years and then holds. About two-thirds of the water is water that would otherwise have drained
+to the stream, so the stream below loses flow; the rest comes out of storage. A cluster of ten textile units is a
+draw of another order (214 mm a year over the MWS, close to all irrigation pumping) and is kept out of the figure.
 
 *How far to trust it.* The local answer (how much, how fast, from where) is sound in kind: a small draw is met
 largely by less drainage to the stream, a large one by mining storage. The effect on neighbouring MWS is
-under-stated, because the model moves little water sideways in the deep store. *To do:* the other sectors on E8t;
-the same under a drought sequence.
+under-stated, because the model moves little water sideways in the deep store. *To do:* the same under a drought
+sequence; the cluster as its own figure.
 
-![U4 for a community: extra depth of the borewell level in May, year by year, with a textile unit drawing at the example MWS. E8t.](figures/fig_uc_u4_e8t.png){width=75%}
+![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Dotted lines: where the rain of 2017–24 starts again. E8t.](figures/fig_uc_u4_e8t.png){width=90%}
 
 ### 13.8 U5: how many more borewells
 
@@ -1874,9 +1888,10 @@ in 15 batches whose members neither touch nor share a neighbour or a drainage li
 121 replays take 25 seconds. At the example MWS the batched replay gives the same answer as the single query to
 three decimals.
 
-*Result (Figure 20).* The median headroom is 20 bores per MWS, 2.5 per 100 ha; no MWS has none.
+*Result (Figure 20).* The median headroom is 20 bores per MWS, 2.5 per 100 ha. 482 MWS can take only 5–10, 3,587
+take 20–40, 428 take 80–160 and 18 more than that; none has no headroom.
 
-![U5.1: the number of new borewells each MWS can take within the two limits of U5, per 100 ha (points at MWS centres). Each MWS tested alone. E8t.](figures/map_headroom_e8t.png){width=95%}
+![U5.1: the number of new borewells each MWS can take within the two limits of U5 (points at MWS centres). Each MWS tested alone. E8t.](figures/map_headroom_e8t.png){width=60%}
 
 ### 13.10 U6: recharge works and crop changes
 
@@ -1888,16 +1903,17 @@ shallow store in the monsoon (storage × fills in a season × the share that inf
 ground (U6.1) and by the runoff there is to catch; what it holds back is taken from the MWS downstream. Both are
 differences from the control run, in normal years or under a drought sequence.
 
-*Sample (Figure 21).* Three farm ponds, two check dams and tank desilting, recharging 28,100 m³ a year, raise the May
-level by 0.01–0.03 m. For scale: 20 ha moved from rabi jowar (about 150 mm of irrigation) to sugarcane (about
-1,500 mm) draws 270,000 m³ more a year, ten times what these works add.
+*Sample (Figure 21), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by about
+0.01 m, in open wells and borewells alike. (ii) Moving 20 ha from rabi jowar (about 150 mm of irrigation) to
+sugarcane (about 1,500 mm) lowers the borewell level by 0.70 m after 8 years and 1.53 m after 24, still falling, and
+the open-well level by 0.44 and 0.50 m. (iii) Both together: 0.69 and 1.52 m for borewells. The works give back about
+0.015 m of the 1.53 m that the cane costs: at this MWS, works of this size do not offset a crop change of this size.
 
-*How far to trust it.* Usable to compare options at one MWS. The structure sizes and fill rates are illustrative
-and should come from the MGNREGA asset records or local surveys. *To do:* the crop changes on E8t; combined
-scenarios (jowar to sugarcane with and without new works), so that a community sees whether works can offset a crop
-change; this run with the room limit on.
+*How far to trust it.* Usable to compare options at one MWS, which is the point of the three panels. The structure
+sizes and fill rates are illustrative and should come from the MGNREGA asset records or local surveys. *To do:* the
+same with the room limit on (U6.1) and under a drought sequence; other crop changes (to gram, to drip).
 
-![U6 for a community: change of the May water level with a set of recharge works at the example MWS. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){width=75%}
+![U6 for a community: change of the water level in May with new works, with 20 ha moved from jowar to sugarcane, and with both, at the example MWS; one panel per scenario, the same scale in all. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){width=90%}
 
 ### 13.11 U6.1: is there room for recharge works here? (supply side or demand side)
 
