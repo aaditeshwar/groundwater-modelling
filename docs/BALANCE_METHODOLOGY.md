@@ -1976,6 +1976,45 @@ decline against new borewells with the 1 m limit and the answer.
 
 *To redo on the next default (plan A10):* the three maps, the example queries and their figures.
 
+### 13.13 The use-cases on the new default, E8t (26 December)
+
+*Why.* Every map and example above was drawn on E7t; the default changed on 26 December (§12.8), so they were redone
+on E8t with the same arguments (plan A10). Numbers in §13.1–13.12 remain E7t's and are kept as the record of that
+model; the current ones are here.
+
+| | E8t | E7t |
+|---|---|---|
+| Drought map: median extra May fall, shallow / deep | 0.92 / 0.52 m | 0.62 / 0.58 m |
+| Drought map: MWS shallower after the drought, shallow / deep | 0.7% / 0% | 8.0% / 0.3% |
+| Room map: hard-rock MWS "full" in at least half the years (25 m cap) | 96.3% | 82.7% |
+| Headroom map: median new bores (per 100 ha); MWS with none | 20 (2.5); 0 | 20 (2.3); 61 |
+| U1, MWS 18_44157, May 2025, shallow / deep | 6.01 / 10.04 m | 5.65 / 9.89 m |
+| U1, same, deep, range of the parameter sets (p10–p90) | 8.7–10.2 m | 9.4–20.7 m |
+| U3, same: extra deep May fall after 1 / 2 / 3 droughts | 0.15 / 0.30 / 0.46 m | 0.17 / 0.35 / 0.54 m |
+| U5, same: bores within the limits (A); at 40 bores extra May depth, lasting decline | 40; 0.61 m, 0.036 m/yr | 40; 0.71 m, 0.042 m/yr |
+| Nowcast, same: November 2025, shallow / deep | 3.83 / 8.55 m | 3.47 / 8.80 m |
+
+First runs of the others on this MWS (E8t): U2, monsoon gain from −0.61 (2018) to +1.62 million m³ (2019), negative in
+2018, 2021 and 2023; U4 (textile unit), May borewell level 0.98 m lower after 8 years and 2.16 m after 24, the water
+coming 66% from less drainage to streams and 34% from storage; U6 (three ponds, two check dams, desilting; 28,100 m³ a
+year recharging), May level 0.01–0.03 m higher.
+
+*What changed and what to make of it.* The drought map loses nearly all of its "shallower after a drought" cases
+(8% → 0.7%): these were the one-step artefacts of §12.8, and the mid-season leakage removes them. Headroom is
+unchanged in the middle. The room map is *not* to be read as it stands: it calls a store full when the level is above
+the drainage threshold $d_0$, and E8t's $d_0$ is much deeper in several regions (basalt above 1,000 mm: 2.6 → 11.9 m),
+so 96% is a change of definition, not of water; the share of MWS-years at the surface in November is 31% (33% in
+E7t). The map needs a definition that does not hang on a fitted parameter (room to the surface, or to a set depth)
+before it is used to sort supply-side from demand-side MWS. U6 here is without the room limit. Method B of U5 shows no
+unmet pumping even at 640 bores, so it limits nothing on this MWS. The nowcast carries 2025 pumping and most
+ET-by-cover inputs from 2024.
+
+*Open on E8t (being tested, E8v/E8w).* The recharge factor is at its cap of 2 in most hard-rock regions, while 61 mm
+a year leaves full stores as quick runoff. The two are only partly linked: 10% of MWS give 69% of that runoff and 35%
+give none, and the 705 MWS above 100 mm a year receive on average 205 mm of channel seepage beside 173 mm of rain
+recharge. Refits with the cap at 1.5 and at 3, three starts each, are running.
+
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}

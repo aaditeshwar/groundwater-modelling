@@ -41,8 +41,8 @@ later years −0.11 m (90% range −0.20 to −0.01), open wells in later years 
 (all 3.96 m, shallow 3.58, deep 6.01). Storage swing 9.5% below GRACE; prior fit 1.08 (E7t 1.49); November deeper
 than May in 288 MWS (381). *Quote with ranges:* across the three starts the storage swing is 9.5–23% below GRACE and
 the drainage rate's median 0.07–0.24, so storage totals and drainage parameters from this model are ranges, not
-single values; the recharge factor sits near its cap of 2 (median 1.97), which is open. The maps, example queries
-and figures below are still E7t's until redone (plan A10). Where the rows below say E7t, read E8t.
+single values; the recharge factor sits near its cap of 2 (median 1.97), which is open. The maps, example queries and figures were redone on E8t
+on 26 December (methodology §13.13); do not use the storage-room map until its definition of "full" is changed. Where the rows below say E7t, read E8t.
 
 
 | Use-case | Run | Switches at query time | Why |
