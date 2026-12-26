@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Per-MWS maps for the use-cases, from a saved KRU run (plan A3).
 
-Usage: python scripts/97_maps.py <run folder> layer=drought|room|headroom (one per call: room switches SHALLOW_BOTTOM on) [out=<tag>] [SWITCH=value ...]
+Usage: python scripts/97_maps.py <run folder> layer=drought|room|headroom|retain|depth (one per call: room switches SHALLOW_BOTTOM on) [out=<tag>] [mws=<uid>] [SWITCH=value ...]
 
 Layers
   drought  U3.1 drought sensitivity. Two replays for every MWS at once: the years 2017-20, then the basin's driest
@@ -26,6 +26,17 @@ Layers
            the last cycle, and a May level on average at most 1 m deeper (depth_limit=) over it; counted up to the first
            count that fails. Each MWS is tested alone (neighbours get no bores), so headrooms do not add up. WHY: "how many more borewells can this MWS take" is asked of every MWS, and a full replay
            per MWS and bore count would take days; the batches give the same answer where effects stay local.
+
+  retain   U6.1 where recharge works can add storage (2026-12-26; replaces "room" for that question). ADD mm (10) of
+           extra recharge is put into the shallow store of every MWS each monsoon, in the batches of the headroom
+           layer, for the years 2017-24, and compared with the same years without it. Of the water added, the share
+           that cannot enter because the store is at the surface (rejected), the share that drains to the stream,
+           and the rest, which stays in the ground or is drawn by wells (retained). WHY: the first "room" map called
+           a store full when its level stood above the depth from which it drains (d0), a fitted parameter, so the
+           map followed the fit (96% "full" on E8t, 83% on E7t, with the same share of stores at the surface). What a
+           community needs is what happens to the water its works would add, and that can be asked of the model
+           directly. With mws=<uid> a figure for that MWS is drawn too (fig_retain_<uid>.png).
+  depth    U1 for the basin: the median May depth to water 2017-24, open wells and borewells.
 
 Outputs (in the run folder): data/processed/map_<layer>[_<tag>].csv (one row per MWS, values and class) and
 figures/map_<layer>[_<tag>].png (MWS centroids coloured by class).
@@ -296,12 +307,112 @@ def layer_headroom(D, p, xy):
              [("class", "New borewells an MWS can take")])
 
 
+def layer_retain(D, p, xy):
+    add = float(ARGS.get("add_mm", 10))
+    seq = list(range(len(YEARS0)))
+    col = colour_batches(D)
+    nc = int(col.max()) + 1
+    base = s95.simulate_seq(D, p, seq)
+    for c_ in ("discharge", "spill"):
+        if c_ not in base:
+            base[c_] = 0.0
+    hr = np.array([c == "hard_rock" for c in D.cls])
+
+    def per_uid(t, c_):
+        return t.groupby("uid")[c_].sum().reindex(D.uids).values
+
+    def may(t, c_):
+        z = t[t.season == "Z"]
+        return z.groupby("uid")[c_].mean().reindex(D.uids).values
+
+    b_dis, b_sp = per_uid(base, "discharge"), per_uid(base, "spill")
+    b_m1, b_m2 = may(base, "dtw1"), may(base, "dtw2")
+    drained, rejected = np.full(D.n, np.nan), np.full(D.n, np.nan)
+    rise1, rise2 = np.full(D.n, np.nan), np.full(D.n, np.nan)
+    for c in range(nc):
+        mem = col == c
+        e = np.zeros((D.n, 3))
+        e[mem, 0] = -add  # a negative draw from the shallow store in the kharif = recharge
+        t = s95.simulate_seq(D, p, seq, e, None)
+        for c_ in ("discharge", "spill"):
+            if c_ not in t:
+                t[c_] = 0.0
+        tot = add * len(seq)
+        drained[mem] = ((per_uid(t, "discharge") - b_dis) / tot)[mem]
+        rejected[mem] = ((per_uid(t, "spill") - b_sp) / tot)[mem]
+        rise1[mem], rise2[mem] = (b_m1 - may(t, "dtw1"))[mem], (b_m2 - may(t, "dtw2"))[mem]
+        log(f"batch {c + 1}/{nc} ({mem.sum()} MWS) done")
+    drained, rejected = np.clip(drained, 0, 1), np.clip(rejected, 0, 1)
+    retained = np.clip(1 - drained - rejected, 0, 1)
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, area_ha=D.area, batch=col,
+                            share_retained=retained, share_to_stream=drained, share_rejected=rejected,
+                            may_rise_open_wells_m=rise1, may_rise_borewells_m=np.where(hr, rise2, np.nan)))
+    labels = ["under a quarter stays", "a quarter to a half stays", "a half to three quarters stays",
+              "over three quarters stays"]
+    out["class"] = pd.cut(out.share_retained, [-0.01, 0.25, 0.5, 0.75, 1.01], labels=labels).astype(str)
+    f = P_OUT / f"map_retain{TAG}.csv"
+    out.round(4).to_csv(f, index=False)
+    log(f"{f}: of {add:g} mm added each monsoon, median share retained {np.nanmedian(retained):.0%}, to the stream "
+        f"{np.nanmedian(drained):.0%}, rejected at the surface {np.nanmedian(rejected):.0%}; hard rock retained "
+        f"{np.nanmedian(retained[hr]):.0%}; median May rise open wells {np.nanmedian(rise1):.3f} m; "
+        + ", ".join(f"{k} {v}" for k, v in out["class"].value_counts().reindex(labels).fillna(0).astype(int).items()))
+    if xy is not None:
+        draw(xy, out.set_index("uid"), labels, ["#7f2704", "#e6550d", "#6baed6", "#08519c"],
+             f"U6.1 where recharge works can add storage: of {add:g} mm of extra recharge each monsoon, the share "
+             f"that stays in the ground over 2017-24 (the rest drains to the stream or cannot enter)",
+             FIG / f"map_retain{TAG}.png", [("class", "Share of added recharge that stays")])
+    u = ARGS.get("mws")
+    if u and u in set(D.uids):
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        r = out.set_index("uid").loc[u]
+        fig, ax = plt.subplots(figsize=(6.5, 1.9), layout="constrained")
+        parts = [("stays in the ground", r.share_retained, "#08519c"),
+                 ("flows out to the stream", r.share_to_stream, "#6baed6"),
+                 ("cannot enter: ground full", r.share_rejected, "#e6550d")]
+        left = 0.0
+        for lab, v, c in parts:
+            ax.barh([0], [100 * v], left=left, color=c, edgecolor="white", label=f"{lab} ({100 * v:.0f})")
+            left += 100 * v
+        ax.set_xlim(0, 100)
+        ax.set_yticks([])
+        ax.set_xlabel("of every 100 m³ that works add to the ground in the monsoon")
+        for sp in ("top", "right", "left"):
+            ax.spines[sp].set_visible(False)
+        ax.set_title(f"Where the water from recharge works would go\nMWS {u} ({r.area_ha:.0f} ha)", loc="left",
+                     fontsize=10)
+        fig.legend(loc="outside lower left", ncols=3, frameon=False, fontsize=8)
+        fig.savefig(FIG / f"fig_retain_{u}.png", dpi=220, bbox_inches="tight")
+        log(f"figure written: {FIG / f'fig_retain_{u}.png'}")
+
+
+def layer_depth(D, p, xy):
+    t = s95.simulate_seq(D, p, list(range(len(YEARS0))))
+    z = t[t.season == "Z"].groupby("uid")[["dtw1", "dtw2"]].median().reindex(D.uids)
+    hr = np.array([c == "hard_rock" for c in D.cls])
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, may_depth_open_wells_m=z.dtw1.values,
+                            may_depth_borewells_m=np.where(hr, z.dtw2.values, np.nan)))
+    edges, labels = [-np.inf, 2, 5, 10, 20, np.inf], ["< 2 m", "2-5 m", "5-10 m", "10-20 m", "> 20 m"]
+    out["class_open"] = bins(out.may_depth_open_wells_m, edges, labels)
+    out["class_bore"] = bins(out.may_depth_borewells_m, edges, labels)
+    f = P_OUT / f"map_depth{TAG}.csv"
+    out.round(3).to_csv(f, index=False)
+    log(f"{f}: median May depth open wells {np.nanmedian(out.may_depth_open_wells_m):.1f} m, borewells "
+        f"{np.nanmedian(out.may_depth_borewells_m):.1f} m")
+    if xy is not None:
+        draw(xy, out.set_index("uid"), labels, ["#c6dbef", "#6baed6", "#2171b5", "#e6550d", "#7f2704"],
+             f"U1 depth to water in May, median of {YEARS0[0]}-{YEARS0[-1]}", FIG / f"map_depth{TAG}.png",
+             [("class_open", "Open wells (shallow store)"), ("class_bore", "Borewells (deep store, hard rock)")])
+
+
 def main():
     D, p = s95.setup()
     log(f"run {RUN.name}: {D.n} MWS, years {YEARS0[0]}-{YEARS0[-1]}")
     P_OUT.mkdir(parents=True, exist_ok=True)
     xy = centroids(D)
-    {"drought": layer_drought, "room": layer_room, "headroom": layer_headroom}[LAYER](D, p, xy)
+    {"drought": layer_drought, "room": layer_room, "headroom": layer_headroom, "retain": layer_retain,
+     "depth": layer_depth}[LAYER](D, p, xy)
     log("done")
 
 
