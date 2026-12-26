@@ -127,6 +127,9 @@ elif UC == "U3":
     shades = ["#fc9272", "#ef3b2c", "#99000d"]
     for k, (dr, nm) in enumerate(pairs):
         n = dr.count(",") + 1
+        if "gap_p10" in t:
+            g = t[t.case == dr].set_index("step")
+            ax.fill_between(g.index + 1, g.gap_p10, g.gap_p90, color=shades[min(k, 2)], alpha=0.18, linewidth=0)
         ax.plot(w.index + 1, w[dr] - w[nm], "-o", ms=3, lw=1.5, color=shades[min(k, 2)],
                 label=f"{n} drought year{'s' if n > 1 else ''} in a row")
     ax.axhline(0, color=GREY, lw=0.8)
@@ -134,13 +137,16 @@ elif UC == "U3":
     ax.set_ylabel("May level deeper than with normal\nmonsoons (m)")
     title = f"How much lower the {'borewell' if meta['hard_rock'] else 'open-well'} level is in May after droughts"
     dyr = pairs[0][0].replace("droughts ", "").split(",")[0] if pairs else ""
-    note = f"Drought: the kharif of {dyr}, repeated; compared with the same years with a normal monsoon instead."
+    note = (f"Drought: the kharif of {dyr}, repeated; compared with the same years with a normal monsoon instead."
+            + (f" Shaded: range of {meta.get('sets', 40)} equally good model settings (10th-90th percentile)."
+               if "gap_p10" in t else ""))
 elif UC in ("U4", "U6"):
     # One panel per scenario, the same scale in all. The level is drawn as a change (down = the water level falls),
     # against years counted from the start of the change: the rain of 2017-24 is replayed several times over to see
     # the long run, and an axis of repeating water years read as if the years themselves repeated.
     # titles=<t1>;<t2>;... (or | between them); "_" stands for a space, so the argument needs no quoting
     ptitles = [x.replace("_", " ") for x in ARGS["titles"].replace("|", ";").split(";")] if "titles" in ARGS else None
+    banded = False
     for k, nm in enumerate(NAMES):
         a = axs[k // NCOL, k % NCOL]
         tk = pd.read_csv(DIR / f"query_{nm}.csv")
@@ -152,6 +158,11 @@ elif UC in ("U4", "U6"):
         for c in range(1, ncyc):
             a.axvline(c * per + 0.5, color=GREY, lw=0.5, ls=":")
         a.axhline(0, color=GREY, lw=0.8)
+        if "dtw1_p10" in tk:
+            a.fill_between(yr, -tk.dtw1_p90.values, -tk.dtw1_p10.values, color=SH, alpha=0.18, linewidth=0)
+            if mk["hard_rock"]:
+                a.fill_between(yr, -tk.dtw2_p90.values, -tk.dtw2_p10.values, color=DP, alpha=0.18, linewidth=0)
+            banded = True
         a.plot(yr, -tk.dtw1.values, "-o", ms=2.5, lw=1.4, color=SH, label="open wells" if k == 0 else None)
         if mk["hard_rock"]:
             a.plot(yr, -tk.dtw2.values, "-s", ms=2.5, lw=1.4, color=DP, label="borewells" if k == 0 else None)
@@ -168,9 +179,14 @@ elif UC in ("U4", "U6"):
              else "What works and crop changes would do to the water level")
     note = (("Each panel is one scenario, compared" if len(NAMES) > 1 else "Compared") +
             f" with the same years without it. The rain of the {per} years on record is used {ncyc} times over "
-            f"(dotted lines) to see the long run.")
+            f"(dotted lines) to see the long run."
+            + (" Shaded: range of 40 equally good model settings (10th-90th percentile)." if banded else ""))
 elif UC == "U5":
     b = t.bores.values
+    if "extra_may_depth_m_p10" in t:
+        ax.fill_between(b, t.extra_may_depth_m_p10, t.extra_may_depth_m_p90, color=DP, alpha=0.18, linewidth=0)
+        ax.fill_between(b, t.extra_decline_m_yr_p10 * 10, t.extra_decline_m_yr_p90 * 10, color=GREY, alpha=0.15,
+                        linewidth=0)
     ax.plot(b, t.extra_may_depth_m, "-o", color=DP, ms=4, label="extra May depth, last cycle (m)")
     ax.plot(b, t.extra_decline_m_yr * 10, "--s", color=GREY, ms=3, label="lasting decline (m per 10 years)")
     ax.axhline(meta["depth_limit"], color=DP, lw=0.8, ls=":")
@@ -178,7 +194,9 @@ elif UC == "U5":
     ax.axhline(meta["limit"] * 10, color=GREY, lw=0.8, ls=":")
     if meta.get("headroom_a") is not None:
         ax.axvline(meta["headroom_a"], color="#08519c", lw=1.2)
-        ax.text(meta["headroom_a"], ax.get_ylim()[1] * 0.95, f" up to {meta['headroom_a']} new borewells",
+        rng_ = (f" ({meta['headroom_a_p10']}-{meta['headroom_a_p90']} over the model settings)"
+                if meta.get("headroom_a_p10") is not None and meta["headroom_a_p10"] != meta.get("headroom_a_p90") else "")
+        ax.text(meta["headroom_a"], ax.get_ylim()[1] * 0.95, f" up to {meta['headroom_a']} new borewells{rng_}",
                 color="#08519c", va="top", fontsize=9)
     ax.set_xscale("log")
     ax.set_xticks(b, [str(v) for v in b])
@@ -187,7 +205,9 @@ elif UC == "U5":
     ax.set_ylabel("metres")
     title = "How many more borewells"
     note = ("Answer: the most bores before the level falls for good or ends more than the limit deeper."
-            + (" Unmet pumping and hectares lost are in the query table." if "unmet_m3_yr" in t else ""))
+            + (" Unmet pumping and hectares lost are in the query table." if "unmet_m3_yr" in t else "")
+            + (" Shaded: range of 40 equally good model settings (10th-90th percentile)."
+               if "extra_may_depth_m_p10" in t else ""))
 else:
     sys.exit(f"no figure for {UC}")
 multi = MULTI and len(NAMES) > 1

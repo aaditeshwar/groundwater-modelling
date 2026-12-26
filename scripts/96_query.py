@@ -24,6 +24,11 @@ Usage: python scripts/96_query.py <run_dir> usecase=<U1|U2|U3|U4|U5|U6> mws=<uid
              with SHALLOW_BOTTOM=1 the works' recharge is capped by the room left in the weathered zone at the end of
              the monsoon (baseline median); the rest is rejected and flows on
              (counts default to 0; works_at puts the works at another MWS, e.g. upstream)
+  ranges     sets=40 (U3-U6, NOW): the answer is computed again for that many of the run's saved parameter sets
+             (closed_param_draws.npy, the 40 "equally good" settings behind U1's band) and the 10th, 50th and 90th
+             percentiles are added to the table (<column>_p10/_p50/_p90; for U3 of the gap to normal years; for U5
+             also of the number of bores). WHY: a what-if answer from the best fit alone looks exact; the sets show
+             how far it depends on parameters the data leave open.
   Switches of the run (e.g. K_RE=gauge) are passed as for 95_scenarios.py.
 Writes data/processed/query_<out>.csv (and _sources.csv for draws) and prints the answer in plain words.
 U1.1 (a village's water balance) is 57_village_balance.py.
@@ -74,8 +79,16 @@ def years(spec_):
     return [YEARS0.index(int(y)) for y in spec_.split(",") if y.strip()]
 
 
-def main():
-    D, p = s95.setup()
+_CACHE = {}
+DRAW = False  # True while the answer is recomputed for a parameter set (sets=): no files written, nothing printed
+
+
+def main(p_over=None):
+    if "setup" not in _CACHE:
+        _CACHE["setup"] = s95.setup()
+    D, p = _CACHE["setup"]
+    if p_over is not None:
+        p = p_over
     t_setup = time.time() - T0
     i = s95.pick_mws(D)
     u = D.uids[i]
@@ -130,6 +143,8 @@ def main():
                              dtw2_may=(sz.dtw2 - bz.dtw2).mean(), inflow_change_m3_yr=dflow,
                              channel_seepage_change_m3_yr=(ss.channel.sum() - bb.channel.sum()) / len(last) * D.area[j] * 10))
         t = pd.DataFrame(rows)
+        if DRAW:
+            return t
         t.to_csv(P_OUT / f"query_{OUT}_downstream.csv", index=False)
         print("downstream on the graph (mean over the last cycle): change of the stream flow coming in (m3/yr), of the "
               "seepage from it, and of the May water level (m, + = deeper):")
@@ -169,8 +184,9 @@ def main():
                 n = s95.summary(b, s, ids, label)
                 d[f"dtw1_{where}"], d[f"dtw2_{where}"] = n.dtw1.values, n.dtw2.values
         src = s95.sources(D, b, s, i, [u] + [D.uids[j] for j in r1 + r2])
-        pd.DataFrame([dict(case=label, **{k: round(v) for k, v in src.items()})]).to_csv(
-            P_OUT / f"query_{OUT}_sources.csv", index=False)
+        if not DRAW:
+            pd.DataFrame([dict(case=label, **{k: round(v) for k, v in src.items()})]).to_csv(
+                P_OUT / f"query_{OUT}_sources.csv", index=False)
         return d, b, s, src
 
     if UC in ("U1", "U2"):
@@ -422,15 +438,91 @@ def main():
         print(t.round(2).to_string(index=False))
     else:
         sys.exit(f"unknown usecase {UC}")
+    lv = locals()
+    if p_over is not None:
+        return t, lv.get("a_n")
+    extra_meta = {}
+    nsets = int(ARGS.get("sets", "0"))
+    if nsets > 0 and UC in ("U3", "U4", "U5", "U6", "NOW"):
+        t, extra_meta = with_sets(D, t, nsets, lv.get("a_n"), hr)
     t.to_csv(P_OUT / f"query_{OUT}.csv", index=False)
     # what fig_query.py needs to draw a community figure from this query alone
-    lv = locals()
     meta = dict(usecase=UC, mws=u, region=str(D.region[i]), tehsil=str(D.tehsil[i]), area_ha=float(D.area[i]),
                 hard_rock=bool(hr), run=RUN.name, args={k: v for k, v in ARGS.items() if not k.isupper()},
                 label=lv.get("label"), headroom_a=lv.get("a_n"), depth_limit=num("depth_limit", 1.0),
-                limit=num("limit", 0.1))
+                limit=num("limit", 0.1), **extra_meta)
     (P_OUT / f"query_{OUT}.json").write_text(json.dumps(meta, indent=1, default=str))
     print(f"written data/processed/query_{OUT}.csv; time: setup {t_setup:.1f} s, query {time.time() - T0 - t_setup:.1f} s")
+
+
+def u3_gap(t, col):
+    """U3: the drought sequence minus the normal one, on the rows of each drought case (NaN on the normal rows)"""
+    cases = list(dict.fromkeys(t.case))
+    gap = np.full(len(t), np.nan)
+    for dr, nm in zip(cases[::2], cases[1::2]):
+        a, b = (t.case == dr).values, (t.case == nm).values
+        gap[a] = t[col].values[a] - t[col].values[b]
+    return gap
+
+
+def with_sets(D, t, nsets, a_best, hr):
+    """the query again for nsets of the run's saved parameter sets; percentiles added to the table"""
+    import contextlib
+    import io
+    global DRAW
+    f = RUN / "data" / "processed" / "closed_param_draws.npy"
+    if not f.exists():
+        print(f"sets={nsets}: {f} not found (the run saved no parameter sets); no ranges", flush=True)
+        return t, {}
+    Z = np.load(f)
+    j52, j53 = s95.j52, s95.j53
+    nzp, nzl = len(D.zprior), len(D.lab)
+    if Z.shape[1] != len(D.z0_all):
+        print(f"sets={nsets}: the saved sets have {Z.shape[1]} values, the model {len(D.z0_all)}; no ranges", flush=True)
+        return t, {}
+    cols = {"U3": ["gap"], "U4": ["dtw1", "dtw2"], "U6": ["dtw1", "dtw2"], "NOW": ["dtw1", "dtw2"],
+            "U5": ["extra_decline_m_yr", "extra_may_depth_m"]}[UC]
+    gcol = "dtw2" if hr else "dtw1"
+    if UC == "U3":
+        t = t.reset_index(drop=True)
+        t["gap"] = u3_gap(t, gcol)
+    stack, heads = {c: [] for c in cols}, []
+    t0 = time.time()
+    DRAW = True
+    try:
+        for z in Z[1:1 + nsets]:
+            j52.apply_withdrawal(D, z[nzp:nzp + nzl])
+            pd_ = j53.params(D, z[:nzp], z[nzp + nzl:])
+            with contextlib.redirect_stdout(io.StringIO()):
+                td, an = main(p_over=pd_)
+            td = td.reset_index(drop=True)
+            if UC == "U3":
+                td["gap"] = u3_gap(td, gcol)
+            if len(td) != len(t):
+                continue
+            for c in cols:
+                stack[c].append(td[c].values.astype(float))
+            heads.append(an)
+    finally:
+        DRAW = False
+        j52.apply_withdrawal(D, Z[0][nzp:nzp + nzl])  # back to the fit's split of pumping
+    n = len(stack[cols[0]])
+    if n == 0:
+        return t, {}
+    for c in cols:
+        a = np.vstack(stack[c])
+        for q in (10, 50, 90):
+            t[f"{c}_p{q}"] = np.nanpercentile(a, q, axis=0).round(4)
+    meta = dict(sets=n)
+    hv = [h for h in heads if h is not None]
+    if UC == "U5" and hv:
+        meta.update(headroom_a_p10=int(np.percentile(hv, 10)), headroom_a_p50=int(np.percentile(hv, 50)),
+                    headroom_a_p90=int(np.percentile(hv, 90)))
+        print(f"number of bores within the limits over {n} parameter sets: 10th-90th percentile "
+              f"{meta['headroom_a_p10']}-{meta['headroom_a_p90']}, middle {meta['headroom_a_p50']} (best fit {a_best})")
+    print(f"ranges from {n} parameter sets added ({time.time() - t0:.0f} s): " + ", ".join(
+        f"{c}_p10/_p50/_p90" for c in cols), flush=True)
+    return t, meta
 
 
 if __name__ == "__main__":
