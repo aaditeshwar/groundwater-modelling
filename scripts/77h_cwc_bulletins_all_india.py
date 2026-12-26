@@ -35,7 +35,7 @@ def parse(pdf):
     logging.getLogger("pdfminer").setLevel(logging.ERROR)
     try:
         with pdfplumber.open(pdf) as doc:
-            txt = "\n".join((pg.extract_text() or "") for pg in doc.pages[:12])
+            txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)
     except Exception as e:  # noqa: BLE001
         return pdf.stem, [], f"{type(e).__name__}"
     rows, seen = [], set()
