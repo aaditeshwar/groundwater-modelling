@@ -30,6 +30,21 @@ fitted parameters: `WELL_LIMIT=1` (pumping stops where wells run dry) and, once 
 bottom to the weathered zone). Switches that add parameters (`DEEP_LAT`, `SY_LAYERS`) need a run fitted with them.
 Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md` §12.5.
 
+**KRU default from 26 December 2026: `E8t`** (replaces E7t; adopted under the rule agreed on 25 December).
+Switches: E7t's, with `GAUGE_SCREEN=2` (zeros of closed CWC stations are missing, not dry), `STAGE1=stage1_prior_KRU_closed.csv`
+(the prior rebuilt without those zeros), `LEAK_MID=1` (leakage from mid-season levels), `SPILL_QUICK=1` (recharge
+reaching a store already at the surface is booked as quick runoff, so the balance closes), the drainage exponent
+pinned at 1.5 (`CLASS_SIG=b:0.05 REGION_SIG=b:0.05`; it is not identifiable beside the drainage rate) and
+`START_SEED=2` (the lowest-cost fit of three starts). Why: E7t was fitted to a dry-season baseflow target that turned
+out to be closed-station zeros, and it loses 52 mm a year of recharge at the surface. Against E7t (paired bootstrap):
+later years −0.11 m (90% range −0.20 to −0.01), open wells in later years −0.09 m; with districts left out it ties
+(all 3.96 m, shallow 3.58, deep 6.01). Storage swing 9.5% below GRACE; prior fit 1.08 (E7t 1.49); November deeper
+than May in 288 MWS (381). *Quote with ranges:* across the three starts the storage swing is 9.5–23% below GRACE and
+the drainage rate's median 0.07–0.24, so storage totals and drainage parameters from this model are ranges, not
+single values; the recharge factor sits near its cap of 2 (median 1.97), which is open. The maps, example queries
+and figures below are still E7t's until redone (plan A10). Where the rows below say E7t, read E8t.
+
+
 | Use-case | Run | Switches at query time | Why |
 |---|---|---|---|
 | U1 water table, U1.1 village balance (past years) | E7t | none | E7k's model on the corrected recharge-timing table (§12.7 of the methodology; E7k rests on the faulty one): with the deep store held where deep wells are few: wells with districts left out 3.96 m, shallow 3.52 m, deep 6.23 m, baseflow r 0.57, storage matching GRACE, baseflow r 0.56, storage matching GRACE; the well limit, deep lateral flow, layered Sy and terrain did not improve the fit |

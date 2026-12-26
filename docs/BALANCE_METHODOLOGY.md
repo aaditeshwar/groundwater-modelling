@@ -1589,6 +1589,34 @@ but on a single fit and with $s_{d2}$ at its bound in every region, so it is not
 starts, the fit with the lowest final cost is the candidate, the adoption rule is applied to that fit, and the spread
 across starts is reported with it. Running: E8s–E8u (E8l so pinned, seeds 1–3) and E9e–E9g (E9d so pinned, seeds 1–3).
 
+*Exponent pinned, three starts each (E8s–E8u seasonal, E9e–E9g fortnightly; 26 December) — E8t adopted.*
+
+| | E8s | **E8t** | E8u | E9e | **E9f** | E9g |
+|---|---|---|---|---|---|---|
+| Final cost | 21,387 | **21,160** | 21,283 | 21,443 | **21,261** | 21,337 |
+| Wells, districts left out: all / shallow / deep (m) | 3.95 / 3.56 / 5.99 | 3.96 / 3.58 / 6.01 | 4.02 / 3.56 / 6.36 | 3.96 / 3.58 / 5.99 | 3.98 / 3.60 / 6.05 | 3.96 / 3.57 / 6.04 |
+| Wells, later years (m) | 3.06 | 3.07 | 3.11 | 3.08 | 3.06 | 3.08 |
+| GRACE, % from 33.8 mm/yr | −22.8 | −9.5 | −15.2 | −13.0 | −4.6 | +10.2 |
+| November deeper than May, MWS | 325 | 288 | 302 | 274 | 279 | 265 |
+| $k$ median / $s_{d2}$ median | .14 / .049 | .07 / .058 | .24 / .053 | .21 / .046 | .11 / .079 | .13 / .079 |
+| RMS against the rebuilt prior | 1.11 | 1.08 | 1.13 | 1.12 | 1.09 | 1.11 |
+
+The lowest-cost fit of each family is the candidate. *E8t* against E7t (paired bootstrap, 90% range): later years
+−0.11 m (−0.20 to −0.01), open wells in later years −0.09 (−0.14 to −0.04); with districts left out all 0.00 (−0.08
+to +0.09), shallow +0.06 (−0.01 to +0.14), deep −0.22 (−0.44 to +0.11). It meets the rule (wells no worse than E7t
+beyond noise in both tests, storage within 10% of GRACE, prior fit no worse, lost recharge booked) and is **the KRU
+default from 26 December**. *E9f* is worse than E7t on open wells with districts left out (+0.08, +0.01 to +0.16) and
+has $s_{d2}$ at its bound, so the fortnightly step is not adopted; it costs four times the run time and its only
+steady gain is somewhat fewer reversals (265–279 against 288–325).
+
+*What the adoption rests on, and what it does not.* It rests on the later-years test, the closed balance and the
+corrected streamflow evidence; E7t was fitted to closed-station zeros and loses 52 mm a year at the surface. It does
+not rest on the districts-left-out test, where E8t ties E7t. Pinning $b$ did not remove the spread between starts:
+the storage swing runs from 9.5% to 23% below GRACE over the three seasonal starts (13% below to 10% above for the
+fortnightly), and E8t passes the GRACE limit by 0.2 mm/yr. Storage totals and the drainage rate from this model are
+therefore to be quoted as ranges across starts. Open: the recharge factor is at its cap (median 1.97 of 2); why the
+starts differ (kinks at $d_0$ and the surface, derivative step); the 25 mm of quick runoff in November–May.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
