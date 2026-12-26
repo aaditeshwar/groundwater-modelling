@@ -61,6 +61,14 @@ COV = ["dug", "log_depth", "edge_pos", "log_upstream"]
 # intercept (ridge 2), so a tehsil left out inherits the typical amplitude of the other tehsils in its region;
 # AMP_EXTRA=thickness adds log Pelletier soil + sediment thickness (3 x 3 cells, ~3 km) at the well (09g).
 AMP_REGION = __import__("os").environ.get("AMP_REGION", "1") == "1"
+# AMP_FIT=cycle (2026-12-27): how a well's own factor A is estimated. Default "ls": the least-squares slope through
+# the origin of observed on modelled changes, all years. WHY another: with districts left out the model's mean
+# seasonal change is 40-63% of the observed one at MWS level and A (median 0.6) shrinks it again, so the model loses
+# to "the mean change of the season" (99d benchmark). A least-squares slope is pulled toward zero when the predictor
+# is noisy from year to year (its anomalies correlate 0.2 with the observed ones). "cycle" takes the slope on the
+# well's MEAN change per season instead (kharif, rabi + summer): the seasonal cycle is far less noisy than single
+# years, so the factor is the ratio of observed to modelled swing and not a noise-shrunk one.
+AMP_FIT = __import__("os").environ.get("AMP_FIT", "ls")
 AMP_EXTRA = __import__("os").environ.get("AMP_EXTRA", "thickness")
 EXTRA = set(AMP_EXTRA.split(","))
 if "thickness" in EXTRA:
@@ -578,8 +586,16 @@ def fit_amp(W, ob, pred):
     """per-well scale -> covariate model per class -> shrunk log A per well"""
     d = pd.DataFrame({"well": ob.well.values, "o": ob.ddtw.values, "p": pred})
     d = d[ob.source.values != "jaldoot"]  # Jaldoot wells take A from the covariates only (one change each)
+    if AMP_FIT == "cycle":
+        d["span"] = ob.span.values[ob.source.values != "jaldoot"]
+        m = d.groupby(["well", "span"]).agg(o=("o", "mean"), p=("p", "mean"), n=("o", "size")).reset_index()
+        d = pd.DataFrame({"well": m.well.values, "o": m.o.values * np.sqrt(m.n.values),
+                          "p": m.p.values * np.sqrt(m.n.values)})  # weighted by the readings behind each mean
+        nobs = m.groupby("well").n.sum()
     g = d.groupby("well").apply(lambda x: pd.Series({"po": (x.p * x.o).sum(), "pp": (x.p ** 2).sum(), "n": len(x)}),
                                 include_groups=False)
+    if AMP_FIT == "cycle":
+        g["n"] = nobs.reindex(g.index).values  # shrinkage and weights by the number of readings, as before
     g["s"] = (g.po / g.pp.where(g.pp > 1e-6)).clip(A_MIN, A_MAX)
     g = g.join(W[["cls", "region"] + [c + "_z" for c in COV]])
     g = g[g.s.notna()]
