@@ -1,0 +1,137 @@
+"""Locator maps for a community: where its micro-watershed sits in the sub-basin, the river basin and the country.
+
+Why: every use-case picture is for one micro-watershed (MWS). People first ask "where is this?". Three maps answer it,
+from large to small: India with the river basin; the basin with the modelled sub-basin; the sub-basin with the MWS.
+
+    python scripts/fig_locator.py [mws=18_44157] [basin=04] [sub=KRU] [basin_name=Krishna_basin] [sub_name=Upper_Krishna]
+Inputs (CoRE base layers on the NFS mount, read only):
+  base_layers/SOGE/gwra_2024.fgb                     CGWB assessment blocks of India (dissolved to the country outline)
+  base_layers/Microwatershed_v2_with_details.fgb     MWS polygons
+  data/interim/mws_fortnight_basin<basin>.csv.gz     the uids of the river basin
+  data/interim/mws_centroids_pilots.csv              the uids of the sub-basin
+Outputs: docs/figures/locator_<mws>_{india,basin,sub}.png (transparent background, no text baked in beyond a scale
+         bar), docs/figures/locator_<mws>.json (bounds, areas, the MWS centroid) and the dissolved outlines in
+         data/interim/locator_<sub>.gpkg so that a second MWS is quick.
+The country outline is the union of CGWB's assessment blocks, not a boundary file of our own.
+"""
+import settings  # .env: paths to the NFS mount
+import json
+import sys
+import time
+from pathlib import Path
+
+import geopandas as gpd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
+import pyogrio  # noqa: E402
+
+import gisutil  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+ARGS = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+MWS, BASIN, SUB = ARGS.get("mws", "18_44157"), ARGS.get("basin", "04"), ARGS.get("sub", "KRU")
+I, FIG = ROOT / "data/interim", ROOT / "docs/figures"
+LAND, EDGE, BAS, SUBC, FOCUS = "#e9eef0", "#8a9aa2", "#9cc9e6", "#17618f", "#d9480f"
+
+
+def log(m):
+    print(time.strftime("%H:%M:%S"), m, flush=True)
+
+
+def outlines():
+    f = I / f"locator_{SUB}.gpkg"
+    if f.exists():
+        return {k: gpd.read_file(f, layer=k) for k in ("india", "basin", "sub")}
+    base = Path(settings.ACT4D_ROOT) / "base_layers"
+    log("reading the blocks of India")
+    b = pyogrio.read_dataframe(base / "SOGE" / "gwra_2024.fgb", columns=[])
+    b["geometry"] = b.geometry.buffer(0)
+    india = gpd.GeoDataFrame(geometry=[b.geometry.union_all() if hasattr(b.geometry, "union_all")
+                                       else b.geometry.unary_union], crs=b.crs).to_crs(4326)
+    india["geometry"] = india.geometry.simplify(0.01)
+    mf = base / "Microwatershed_v2_with_details.fgb"
+    out = {"india": india}
+    for key, uids in (("basin", pd.read_csv(I / f"mws_fortnight_basin{BASIN}.csv.gz", usecols=["uid"],
+                                            dtype=str).uid.unique()),
+                      ("sub", pd.read_csv(I / "mws_centroids_pilots.csv", usecols=["uid"], dtype=str).uid.unique())):
+        log(f"reading {len(uids)} MWS polygons for the {key}")
+        m = gisutil.read_in(mf, uids, columns=["uid"]).to_crs(4326)
+        m["geometry"] = m.geometry.buffer(0)
+        u = m.geometry.union_all() if hasattr(m.geometry, "union_all") else m.geometry.unary_union
+        g = gpd.GeoDataFrame(geometry=[u], crs=4326)
+        g["geometry"] = g.geometry.buffer(0.004).buffer(-0.004).simplify(0.004)  # closes slivers between MWS
+        out[key] = g
+    for k, g in out.items():
+        g.to_file(f, layer=k, driver="GPKG")
+    return out
+
+
+def frame(ax, g, pad=0.04):
+    x0, y0, x1, y1 = g.total_bounds
+    dx, dy = (x1 - x0) * pad, (y1 - y0) * pad
+    ax.set_xlim(x0 - dx, x1 + dx)
+    ax.set_ylim(y0 - dy, y1 + dy)
+    ax.set_aspect(1 / abs(__import__("math").cos(__import__("math").radians((y0 + y1) / 2))))
+    ax.axis("off")
+
+
+def save(fig, name):
+    fig.savefig(FIG / name, dpi=200, transparent=True, bbox_inches="tight", pad_inches=0.02)
+    plt.close(fig)
+    log(f"written {name}")
+
+
+def main():
+    o = outlines()
+    base = Path(settings.ACT4D_ROOT) / "base_layers"
+    m = pyogrio.read_dataframe(base / "Microwatershed_v2_with_details.fgb", where=gisutil.where_in([MWS]),
+                               columns=["uid"]).to_crs(4326)
+    if m.empty:
+        sys.exit(f"MWS {MWS} not found")
+    c = m.geometry.iloc[0].centroid
+    # 1. India with the basin and the sub-basin
+    fig, ax = plt.subplots(figsize=(3.2, 3.6))
+    o["india"].plot(ax=ax, color=LAND, edgecolor=EDGE, linewidth=0.5)
+    o["basin"].plot(ax=ax, color=BAS, edgecolor="none")
+    o["sub"].plot(ax=ax, color=SUBC, edgecolor="none")
+    ax.plot(c.x, c.y, "o", ms=4, color=FOCUS, mec="white", mew=0.6)
+    frame(ax, o["india"], 0.02)
+    save(fig, f"locator_{MWS}_india.png")
+    # 2. the basin with the sub-basin
+    fig, ax = plt.subplots(figsize=(3.2, 2.4))
+    o["india"].plot(ax=ax, color=LAND, edgecolor="none")
+    o["basin"].plot(ax=ax, color=BAS, edgecolor=EDGE, linewidth=0.4)
+    o["sub"].plot(ax=ax, color=SUBC, edgecolor="none")
+    ax.plot(c.x, c.y, "o", ms=5, color=FOCUS, mec="white", mew=0.7)
+    frame(ax, o["basin"])
+    save(fig, f"locator_{MWS}_basin.png")
+    # 3. the sub-basin with the MWS
+    fig, ax = plt.subplots(figsize=(3.2, 2.8))
+    o["sub"].plot(ax=ax, color=BAS, edgecolor=SUBC, linewidth=0.6)
+    m.plot(ax=ax, color=FOCUS, edgecolor=FOCUS, linewidth=1.2)
+    ax.plot(c.x, c.y, "o", ms=9, mfc="none", mec=FOCUS, mew=1.2)
+    frame(ax, o["sub"])
+    save(fig, f"locator_{MWS}_sub.png")
+    # 4. the MWS itself
+    fig, ax = plt.subplots(figsize=(3.2, 2.6))
+    m.plot(ax=ax, color="#fbe3d6", edgecolor=FOCUS, linewidth=1.4)
+    frame(ax, m, 0.08)
+    x0, y0, x1, y1 = m.total_bounds
+    km = 1 / (111.32 * abs(__import__("math").cos(__import__("math").radians(c.y))))  # degrees of longitude per km
+    ax.plot([x0, x0 + 2 * km], [y0 - (y1 - y0) * 0.05] * 2, color="#16242b", lw=2)
+    ax.text(x0 + km, y0 - (y1 - y0) * 0.07, "2 km", ha="center", va="top", fontsize=8, color="#16242b")
+    save(fig, f"locator_{MWS}_mws.png")
+    ea = "EPSG:6933"
+    meta = dict(mws=MWS, lon=round(c.x, 4), lat=round(c.y, 4),
+                mws_km2=round(float(m.to_crs(ea).area.iloc[0]) / 1e6, 1),
+                sub_km2=round(float(o["sub"].to_crs(ea).area.iloc[0]) / 1e6),
+                basin_km2=round(float(o["basin"].to_crs(ea).area.iloc[0]) / 1e6),
+                india_bounds=[round(v, 2) for v in o["india"].total_bounds])
+    (FIG / f"locator_{MWS}.json").write_text(json.dumps(meta, indent=1))
+    print(json.dumps(meta))
+
+
+if __name__ == "__main__":
+    main()
