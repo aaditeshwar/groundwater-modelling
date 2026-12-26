@@ -1672,17 +1672,17 @@ the basin by one indicator, in a few classes.
 
 | | Question | Method | For a community (one MWS) | For the basin | Status on E8t (26 Dec 2026) |
 |---|---|---|---|---|---|
-| U1 | How deep is the water, in open wells and in borewells, where there is no observation well? | the fitted balance, read at each MWS | November and May depth by year, with a band (Fig. 13) | map of May depth: to draw | built; error with districts left out 3.6 m (open wells), 6.0 m (borewells) |
+| U1 | How deep is the water, in open wells and in borewells, where there is no observation well? | the fitted balance, read at each MWS | November and May depth by year, with a band (Fig. 13) | map of May depth (Fig. 14) | built; error with districts left out 3.6 m (open wells), 6.0 m (borewells) |
 | U1.1 | Where does our village's water come from, and where does it go? | MWS terms carried to villages by area; homes and animals from the census | the village sheet; stocks-and-flows picture: to draw | – | sheet built on the 40 pilot tehsils; KRU sheets on E8t to build |
 | U1.2 | What does this year look like? | the fitted model stepped through the current water year with this year's rain | this November's and next May's depth against last year's: figure to draw | – | built; pumping carried from last year |
-| U2 | How much rabi crop can this monsoon's gain carry? | water gained by the stores over the monsoon, as hectares of a crop | gain per year and the wheat or gram area it carries (Fig. 15) | – | built; to be scored against the rabi area actually sown (plan A4) |
-| U3 | As things stand, what do one, two or three drought years in a row do? | control run: past years replayed with the driest kharif repeated, against normal years | how much lower the level is in May, and how slowly it recovers (Fig. 16) | – | built |
-| U3.1 | Which MWS suffer most in a run of droughts? | U3 for every MWS at once | – | map of extra May fall (Fig. 17) | built |
-| U4 | What will a new industry do to the water here? | a draw added at the MWS; difference from the control run | change of the May level over the years, one panel per industry (Fig. 18) | – | built; six sectors on E8t |
-| U5 | How many more borewells can we add? | N new bores added; the most that keeps within two limits | extra depth and lasting decline against N, with the answer (Fig. 19) | – | built |
-| U5.1 | How many more borewells can each MWS take? | U5 for every MWS, in batches that do not interact | – | map of bores per 100 ha (Fig. 20) | built |
-| U6 | What would recharge works or a change of crops do? | recharge added or the irrigation draw changed; difference from the control run | change of the May level for works, a crop change, and both (Fig. 21) | – | built; room limit and drought sequences to add |
-| U6.1 | Is there room in the ground for recharge works here, or is the answer on the demand side? | room left in the weathered zone after the monsoon, and how often it is used up | room by year: figure to draw | map of room: to redraw on a new definition | definition being changed (see §13.11) |
+| U2 | How much rabi crop can this monsoon's gain carry? | water gained by the stores over the monsoon, as hectares of a crop | gain per year and the wheat or gram area it carries (Fig. 16) | – | built; to be scored against the rabi area actually sown (plan A4) |
+| U3 | As things stand, what do one, two or three drought years in a row do? | control run: past years replayed with the driest kharif repeated, against normal years | how much lower the level is in May, and how slowly it recovers (Fig. 17) | – | built |
+| U3.1 | Which MWS suffer most in a run of droughts? | U3 for every MWS at once | – | map of extra May fall (Fig. 18) | built |
+| U4 | What will a new industry do to the water here? | a draw added at the MWS; difference from the control run | change of the May level over the years, one panel per industry (Fig. 19) | – | built; six sectors on E8t |
+| U5 | How many more borewells can we add? | N new bores added; the most that keeps within two limits | extra depth and lasting decline against N, with the answer (Fig. 20) | – | built |
+| U5.1 | How many more borewells can each MWS take? | U5 for every MWS, in batches that do not interact | – | map of bores per 100 ha (Fig. 21) | built |
+| U6 | What would recharge works or a change of crops do? | recharge added or the irrigation draw changed; difference from the control run | change of the May level for works, a crop change, and both (Fig. 22) | – | built; room limit and drought sequences to add |
+| U6.1 | If we add recharge here, does it stay, or is the answer on the demand side? | extra recharge added every monsoon; what cannot enter, what drains to the stream, what stays | of every 100 m³ added, where it goes (Fig. 23) | map of the share that stays (Fig. 24) | built |
 
 ### 13.1 U1: the water level where there is no observation well
 
@@ -1705,6 +1705,13 @@ and 6 m in May; borewells between 8 and 11 m.
 
 ![U1 for a community: depth to water in November and May at the example MWS, open wells and borewells; line, the middle of 40 equally good model settings; shaded, their range; open dots, dry-season rises the model is unsure of. E8t.](figures/fig_uc_u1_e8t.png){width=75%}
 
+*For the basin (Figure 14).* The median May depth of 2017–24 per MWS. Open wells: under 2 m in 953 MWS, 2–5 m in 1,096, 5–10 m in 2,182, deeper in 284; basin median 5.4 m. Borewells: 10–20 m
+in nearly all MWS (median 14.9 m). The borewell map says little: the deep store's absolute level is set mostly by
+its starting value and the model is fitted to changes, not depths, so differences between MWS in borewell depth are
+not to be read from it. The open-well map is the usable one.
+
+![U1 for the basin: median depth to water in May, 2017–24, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock, where the model's absolute depth is weakly set. E8t.](figures/map_depth_e8t.png){width=100%}
+
 ### 13.2 U1.1: the village water balance
 
 *Question.* Where does our village's water come from and where does it go?
@@ -1715,7 +1722,7 @@ recharged, held in the soil), the uses (crops, trees and grass on rain; irrigati
 sources (soil, shallow and deep groundwater, surface water, piped supply) and the groundwater account, which closes
 by construction.
 
-*Sample (Figure 14; Konheri, Mohol tehsil, 2017–24, from the fit on the 40 pilot tehsils, §10).* Of about 15
+*Sample (Figure 15; Konheri, Mohol tehsil, 2017–24, from the fit on the 40 pilot tehsils, §10).* Of about 15
 million m³ of rain a year, 12.3 million are held in the soil and used where they fall, 9.0 million of them by crops;
 1.5 million run off and 1.2 million recharge the aquifer. Irrigation pumping takes 1.1–3.0 million m³ a year;
 groundwater storage fell in four of the seven years. Homes and animals take 0.14 million m³ a year.
@@ -1753,7 +1760,7 @@ MWS whose CoRE inputs end before the monsoon does are flagged as "not a forecast
 *Method.* The gain of both stores over the monsoon (November against the May before), as a volume over the MWS,
 divided by a crop's irrigation need (wheat about 400 mm, gram about 150 mm).
 
-*Sample (Figure 15).* At the example MWS the gain ranges from a loss of 0.61 million m³ (2018) to a gain of 1.62
+*Sample (Figure 16).* At the example MWS the gain ranges from a loss of 0.61 million m³ (2018) to a gain of 1.62
 million m³ (2019, about 400 ha of wheat or 1,080 ha of gram); the stores lost water over the monsoons of 2018, 2021
 and 2023, and the figure shows no rabi area for those years.
 
@@ -1777,7 +1784,7 @@ a normal monsoon in those places. Pumping follows the year replayed. The answer 
 the difference from this run. An industry or a set of new borewells can so be judged in normal years and again in a
 run of droughts, when its draw competes with irrigation most.
 
-*Sample (Figure 16).* At the example MWS one drought year leaves the borewell level 0.15 m lower in May than a
+*Sample (Figure 17).* At the example MWS one drought year leaves the borewell level 0.15 m lower in May than a
 normal year would, two in a row 0.30 m, three 0.46 m. The gap closes slowly afterwards, by about 0.02 m a year: a
 run of droughts is felt for years.
 
@@ -1794,7 +1801,7 @@ are the firmer results.
 drought: two kharifs like 2023 against two like 2024, the rest of the year and pumping as in 2024, so that only the
 monsoon differs. The indicator is the extra fall of the May level after the second drought year.
 
-*Result (Figure 17).* The median extra fall is 0.92 m for open wells and 0.52 m for borewells; 848 MWS (19%) lose
+*Result (Figure 18).* The median extra fall is 0.92 m for open wells and 0.52 m for borewells; 848 MWS (19%) lose
 more than 2 m in open wells, 344 in borewells, concentrated in the west-central part of the basin and along the
 eastern end. 30 MWS (0.7%) come out shallower after the drought and are shown as their own class (unsure, not
 drought-proof).
@@ -1824,7 +1831,7 @@ are left out. A sugar mill draws only in its crushing season.
 | Bottling plant | 200,000 |
 | Textile dyeing cluster (10 units) | 3,600,000 |
 
-*Sample (Figure 18), one panel per industry.* Change of the water level in May at the example MWS, after 8 and 24
+*Sample (Figure 19), one panel per industry.* Change of the water level in May at the example MWS, after 8 and 24
 years (the rain of 2017–24 used three times over, to see the long run):
 
 | Industry | Borewells, 8 / 24 years (m) | Open wells, 8 / 24 years (m) | Share of the water that would have drained to the stream |
@@ -1868,7 +1875,7 @@ Economic Review). A less cautious 2 m can be shown alongside (`depth_limit=`), a
 the users; the figure shows the whole curve. A fall that levels off still dries wells, so the trend alone is too
 lenient a test.
 
-*Sample (Figure 19).* Up to 40 new borewells: with 40 the May level ends 0.61 m deeper and the lasting decline is
+*Sample (Figure 20).* Up to 40 new borewells: with 40 the May level ends 0.61 m deeper and the lasting decline is
 0.036 m a year; with 80 the level ends 1.2 m deeper, over the limit. A second test, whether existing wells run dry
 (their depths from the Minor Irrigation Census), limits nothing at this MWS: no pumping goes unmet even with 640
 bores.
@@ -1888,7 +1895,7 @@ in 15 batches whose members neither touch nor share a neighbour or a drainage li
 121 replays take 25 seconds. At the example MWS the batched replay gives the same answer as the single query to
 three decimals.
 
-*Result (Figure 20).* The median headroom is 20 bores per MWS, 2.5 per 100 ha. 482 MWS can take only 5–10, 3,587
+*Result (Figure 21).* The median headroom is 20 bores per MWS, 2.5 per 100 ha. 482 MWS can take only 5–10, 3,587
 take 20–40, 428 take 80–160 and 18 more than that; none has no headroom.
 
 ![U5.1: the number of new borewells each MWS can take within the two limits of U5 (points at MWS centres). Each MWS tested alone. E8t.](figures/map_headroom_e8t.png){width=60%}
@@ -1900,10 +1907,10 @@ take 20–40, 428 take 80–160 and 18 more than that; none has no headroom.
 *Method.* Demand side: a change of crop on an area is a change of irrigation draw (area × the difference in
 irrigation need), split between the stores as the MWS's pumping is. Supply side: a structure adds recharge to the
 shallow store in the monsoon (storage × fills in a season × the share that infiltrates), limited by the room in the
-ground (U6.1) and by the runoff there is to catch; what it holds back is taken from the MWS downstream. Both are
+ground and by the runoff there is to catch; what it holds back is taken from the MWS downstream. Both are
 differences from the control run, in normal years or under a drought sequence.
 
-*Sample (Figure 21), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by about
+*Sample (Figure 22), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by about
 0.01 m, in open wells and borewells alike. (ii) Moving 20 ha from rabi jowar (about 150 mm of irrigation) to
 sugarcane (about 1,500 mm) lowers the borewell level by 0.70 m after 8 years and 1.53 m after 24, still falling, and
 the open-well level by 0.44 and 0.50 m. (iii) Both together: 0.69 and 1.52 m for borewells. The works give back about
@@ -1911,26 +1918,49 @@ the open-well level by 0.44 and 0.50 m. (iii) Both together: 0.69 and 1.52 m for
 
 *How far to trust it.* Usable to compare options at one MWS, which is the point of the three panels. The structure
 sizes and fill rates are illustrative and should come from the MGNREGA asset records or local surveys. *To do:* the
-same with the room limit on (U6.1) and under a drought sequence; other crop changes (to gram, to drip).
+same under a drought sequence; other crop changes (to gram, to drip).
 
 ![U6 for a community: change of the water level in May with new works, with 20 ha moved from jowar to sugarcane, and with both, at the example MWS; one panel per scenario, the same scale in all. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){width=90%}
 
-### 13.11 U6.1: is there room for recharge works here? (supply side or demand side)
+### 13.11 U6.1: can recharge works add storage here? (supply side or demand side)
 
-*Question.* Before planning works: does the ground here have room to take more water after the monsoon, or is it
-already full, so that the answer lies in crops and pumping?
+*Question.* Before planning works: if we put more water into the ground here in the monsoon, does it stay for the
+dry season, or is the answer on the side of crops and pumping?
 
-*Why.* Recharge works add water only where the aquifer has room when the water is there to catch (WELL Labs,
-Jalna). Where the weathered zone fills in most monsoons, added recharge is rejected and flows on.
+*Why.* Recharge works add storage only where the ground can take the water and hold it (WELL Labs, Jalna). Added
+water can fail in two ways: the store is already at the surface and the water cannot enter, or it enters and drains
+to the stream before the dry season.
 
-*Method.* The room is the unfilled depth of the weathered zone at the end of the monsoon times its specific yield.
-Its bottom is the depth of dug wells (the Minor Irrigation Census's 75th percentile), at most 25 m.
+*Method.* The question is put to the model directly. Ten millimetres of extra recharge are added to the shallow
+store of an MWS in every monsoon of 2017–24, and the run is compared with the same years without it. Of the water
+added, three shares are counted: what cannot enter because the store is at the surface; what leaves as extra
+drainage to the stream; and the rest, which stays in the ground (or is drawn by wells). All MWS are tested in the
+non-interacting batches of U5.1.
 
-*State.* A first map counted a store as full when its level stood above the depth from which it drains, a fitted
-parameter; that makes the map follow the fit and not the water, and it is withdrawn. What does not depend on a
-fitted parameter: in 31% of MWS-years the open-well level is at the surface in November. *To do:* the room measured
-to the ground surface; a figure for one MWS (room by year, with the volume the planned works would add); the basin
-map on that definition.
+*Why not "room".* A first map measured the room left in the weathered zone after the monsoon, counting a store as
+full when its level stood above the depth from which it drains. That depth is a fitted parameter, so the map
+followed the fit: it called 83% of hard-rock MWS full on one model and 96% on the next, with the same share of
+stores at the surface (about a third). Asking what happens to added water does not hang on that definition.
+
+*For a community (Figure 23).* At the example MWS, of every 100 m³ that works add, 12 stay in the ground and 88 flow
+out to the stream within the eight years; none is refused. Ten millimetres a year raise the May level by 0.09 m in
+open wells and 0.04 m in borewells. Works here mainly feed the stream below, which is a benefit to those downstream
+but not to this MWS's wells; this is why U6's works moved the level by only 0.01 m.
+
+*For the basin (Figure 24).* The median MWS keeps 23% of added recharge; 39% drains to the stream and 27% cannot
+enter. In 2,352 MWS (52%) under a quarter stays, in 1,431 a quarter to a half, in 506 a half to three quarters, in
+226 more. Where it does not stay differs by region: in the middle-rainfall belt (750–1,000 mm) of basalt, granite
+and schist the stores are full and 57–77% is refused; in basalt under 750 mm and above 1,000 mm it enters and
+drains away (53–56%). Works hold water best in granite and sedimentary rock under 750 mm of rain (51–60% stays; the blue area in the south-east of the map). The map
+is the screen for U6: supply-side works where most of the water stays, demand-side measures elsewhere.
+
+*How far to trust it.* The split rests on the fitted drainage and storage parameters and carries their uncertainty
+(§12.8); the pattern by region is firmer than a single MWS's percentage. "Stays" is counted over eight years and
+includes water still on its way out.
+
+![U6.1 for a community: where the water added by recharge works would go at the example MWS, of every 100 m³. E8t.](figures/fig_uc_u61_e8t.png){width=75%}
+
+![U6.1 for the basin: the share of added monsoon recharge that stays in the ground over 2017–24, per MWS (points at MWS centres). E8t.](figures/map_retain_e8t.png){width=60%}
 
 ### 13.12 What is still needed before these go to a Gram Sabha
 
