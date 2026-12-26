@@ -935,6 +935,74 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    level in some dry seasons; they are marked as unsure in the outputs.
 6. *August and January well readings* are not yet used; the January reading constrains how fast the level falls
    after the monsoon, which is the drainage rate.
+7. *Seasonal swings are under-predicted* in districts the fit has not seen, and the borewell trend is not
+   reproduced (§12.10). Until this is understood, a modelled change in metres is the average over an MWS; a single
+   well can move more.
+
+
+### 12.10 How well the adopted model predicts wells
+
+*Why this section.* The scores used to choose a model (§12.8) are single numbers for the basin. Before the model's
+answers are used, it should be clear where it predicts well, where it does not, and what kind of quantity it gets
+right. All of this is for E8t, with each well's district left out of the fit, so it is the error to expect where
+there is no observation well.
+
+| Region (rock, rain) | Store | Wells | Error, model / no change (m) | Skill | Swing, wells / model (m) |
+|---|---|---|---|---|---|
+| Basalt, under 750 mm | open wells | 149 | 3.5 / 4.1 | 0.14 | 5.9 / 2.0 |
+| Basalt, 750–1000 mm | open wells | 27 | 4.2 / 4.5 | 0.07 | 4.9 / 1.5 |
+| Basalt, over 1000 mm | open wells | 101 | 3.7 / 4.6 | 0.20 | 6.2 / 3.2 |
+| Granite-gneiss, under 750 mm | open wells | 42 | 2.5 / 2.7 | 0.07 | 2.8 / 0.5 |
+| Granite-gneiss, 750–1000 mm | open wells | 20 | 2.9 / 3.3 | 0.13 | 4.5 / 1.9 |
+| Granite-gneiss, over 1000 mm | open wells | 18 | 3.1 / 3.3 | 0.07 | 2.6 / 1.5 |
+| Schist-quartzite, under 750 mm | open wells | 14 | 5.2 / 4.7 | −0.09 | 5.8 / 0.3 |
+| Schist-quartzite, 750–1000 mm | open wells | 5 | 4.1 / 3.9 | −0.06 | 2.9 / −1.4 |
+| Schist-quartzite, over 1000 mm | open wells | 11 | 4.5 / 4.6 | 0.03 | 4.7 / 1.7 |
+| Sedimentary, under 750 mm | open wells | 7 | 3.1 / 3.4 | 0.09 | 2.9 / 0.7 |
+| Basalt, under 750 mm | borewells | 12 | 7.9 / 9.5 | 0.17 | 12.8 / 7.8 |
+| Basalt, over 1000 mm | borewells | 8 | 5.0 / 5.4 | 0.07 | 7.7 / 0.6 |
+| Granite-gneiss, under 750 mm | borewells | 12 | 3.8 / 4.5 | 0.14 | 4.3 / 3.7 |
+| Granite-gneiss, over 1000 mm | borewells | 5 | 3.2 / 3.1 | −0.04 | 2.6 / 0.0 |
+| Sedimentary, under 750 mm | borewells | 7 | 7.2 / 8.7 | 0.18 | 11.3 / 12.9 |
+
+*Error* is the root-mean-square error of the change in a well's level over a season (May to November, November to
+May), against the error of predicting no change at all. *Skill* is 1 minus their ratio: 0 is no better than "no
+change", 1 is perfect. *Swing* is how much deeper the water is in May than in November, on average. Groups with
+fewer than five wells are left out.
+
+![Wells in districts left out of the fit, by region and store, E8t. (a) Error of the predicted seasonal change (filled) against predicting no change (open). (b) Mean seasonal swing, model (filled) against wells (open).](figures/fig_perf_regions_kru.png){#fig:perfreg width=95%}
+
+![Measured against predicted for wells in districts left out, E8t: each well's mean monsoon change, mean dry-season change and net yearly change, and the borewell trend per tehsil (wells 2010–24, model 2017–24). The line is equality.](figures/fig_scatter_kru.png){#fig:perfscatter width=80%}
+
+![Measured depth to water (dots) and the model at one typical well per rock type (rows) and store (open wells left, borewells right), E8t. Solid: the final fit; dashed: the well's district left out. The wells are those whose error is nearest the middle of their group, not the best ones; both model lines are set to the middle of the readings, since the model predicts changes and not the level of a single well.](figures/fig_well_timeseries_kru.png){#fig:perfwells width=85%}
+
+What these show:
+
+1. *The model beats "no change" by a little, almost everywhere.* Skill is 0.07–0.20 in 11 of the 15 groups
+   (Figure @fig:perfreg a). It is best where there are most wells (basalt: 277 open wells, skill 0.14–0.20). In
+   schist-quartzite open wells (30 wells) and granite-gneiss borewells over 1000 mm (5 wells) it is no better than
+   predicting no change.
+2. *The seasonal swing of open wells is under-predicted in every group,* mostly at a quarter to a half of what the
+   wells show (basalt under 750 mm: 2.0 m against 5.9 m) and near zero in schist-quartzite under 1000 mm (Figure
+   @fig:perfreg b). Per well, the mean monsoon change correlates at 0.51 with the measured one and the mean
+   dry-season change at 0.23 (Figure @fig:perfscatter, top). Borewells are mixed: close in two groups, three-fifths
+   in one, near zero in two. The pilot tehsils showed the same (§10.1). Three causes are
+   possible and they are not yet separated: (i) for a district it has not seen, the model predicts the average of an
+   MWS, while observation wells stand where pumping is and move more; (ii) a least-squares fit with weak predictors
+   pulls its predictions towards small changes; (iii) the fitted storage is too large, or recharge and pumping are
+   both too small.
+3. *The net yearly change of a well is predicted with a correlation of 0.50* and an error of 1.1 m a year (341
+   wells): the sign and rough size of a rising or falling well are captured, not the amount.
+4. *The borewell trend per tehsil is not reproduced* (correlation −0.14 over 49 tehsils; Figure @fig:perfscatter
+   bottom right). The periods differ (wells 2010–24, model 2017–24), and there are few borewells (50 in the basin's
+   test), but as it stands the model's long-run borewell behaviour is not confirmed by data.
+5. *At a single well* (Figure @fig:perfwells) the model follows the timing of rises and falls and misses their size;
+   errors of 2–4 m in open wells and 1–14 m in borewells are typical, not exceptional.
+
+What follows for the use-cases (§13): U1's depth is an average over an MWS, and the change over a season at any one open
+well is off by about 3.5 m; a change given in metres (U3–U6) is the change of that average, and wells near pumping can see more; and the
+slow fall of the borewell level in U4–U6 rests on the deep store's storage, which is the first open issue (§12.9),
+and on a trend the wells do not yet confirm. The bands in §13 do not include any of this.
 
 
 ## 13. Use-cases: methods and sample results
@@ -965,7 +1033,7 @@ in m³ or as hectares of a crop; no model terms. Every figure of a modelled leve
 computed for 40 parameter sets that fit the data about equally well (§6.4), the line is the middle of the 40 and the
 band holds 8 in 10 of them. The bands are lopsided, with more room on the bad side than the good, and the best fit
 often sits at the good edge, which is why the middle and not the best fit is drawn. The band covers what the
-parameters leave open; it does not cover errors in the inputs or in the model's structure, so it is a lower bound on
+parameters leave open; it does not cover errors in the inputs or in the model's structure (§12.10), so it is a lower bound on
 the uncertainty. Maps colour every MWS of the basin by one indicator, in a few classes, from the best fit.
 
 | | Question | Method | For a community (one MWS) | For the basin | Status on E8t (26 Dec 2026) |
