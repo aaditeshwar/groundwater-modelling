@@ -107,6 +107,8 @@ def main():
     ap.add_argument("--pages", type=int, default=30)
     ap.add_argument("--years", default="2018-2025")
     ap.add_argument("--months", default="4,5,6,10")
+    ap.add_argument("--all", action="store_true",
+                    help="every bulletin listed, all months and years (the all-India archive); no text lines")
     a = ap.parse_args()
     out = Path(a.root) / "data/raw/reservoirs/cwc_bulletins"
     (out / "pdf").mkdir(parents=True, exist_ok=True)
@@ -118,25 +120,42 @@ def main():
         raise SystemExit("no bulletins were listed (the page layout may differ: see the saved page)")
     d["date"] = pd.to_datetime(d.date, errors="coerce")
     print(f"listed {len(d)} bulletins, {d.date.min().date()} to {d.date.max().date()}; without a date {int(d.date.isna().sum())}")
-    k = d[d.date.notna() & d.date.dt.year.between(y0, y1) & d.date.dt.month.isin(months)]
-    k = k[(k.date.dt.month != 6) | (k.date.dt.day <= 10)].drop_duplicates("date").sort_values("date")
+    if a.all:
+        k = d[d.date.notna()].drop_duplicates("date").sort_values("date")
+        und = d[d.date.isna()].reset_index(drop=True)
+        for i, r in und.iterrows():  # bulletins whose title carries no date: kept under their place in the listing
+            pdf = out / "pdf" / f"undated_p{int(r.page):02d}_{i}.pdf"
+            if not pdf.exists():
+                g = get(r.url, tries=2)
+                if g is not None and g.content.startswith(b"%PDF"):
+                    pdf.write_bytes(g.content)
+    else:
+        k = d[d.date.notna() & d.date.dt.year.between(y0, y1) & d.date.dt.month.isin(months)]
+        k = k[(k.date.dt.month != 6) | (k.date.dt.day <= 10)].drop_duplicates("date").sort_values("date")
     print(f"to fetch: {len(k)} bulletins")
-    lines, how = [], {}
+    lines, how, missing = [], {}, []
     for r in k.itertuples():
         pdf = out / "pdf" / f"{r.date.date()}.pdf"
         if not pdf.exists() or pdf.stat().st_size < 1000:
-            g = get(r.url)
+            g = get(r.url, tries=2 if a.all else 4)
             if g is None or not g.content.startswith(b"%PDF"):
                 print(f"  {r.date.date()}: not a PDF or not served")
+                missing.append(dict(date=r.date.date(), url=r.url, title=r.title))
                 continue
             pdf.write_bytes(g.content)
             time.sleep(1.0)
+        if a.all:
+            continue
         txt, h = text_of(pdf)
         how[h] = how.get(h, 0) + 1
         for ln in txt.splitlines():
             u = ln.upper()
             if any(nm in u for nm in NAMES):
                 lines.append(dict(date=r.date.date(), line=re.sub(r"\s+", " ", ln).strip()))
+    pd.DataFrame(missing, columns=["date", "url", "title"]).to_csv(out / "missing.csv", index=False)
+    print(f"saved {len(list((out / 'pdf').glob('*.pdf')))} PDFs in all; listed but not served now: {len(missing)}")
+    if a.all:
+        return
     L = pd.DataFrame(lines)
     L.to_csv(out / "lines.csv", index=False)
     print(f"text read with: {how}; lines naming a reservoir: {len(L)} from {L.date.nunique() if len(L) else 0} bulletins")
