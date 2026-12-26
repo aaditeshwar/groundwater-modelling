@@ -100,7 +100,11 @@ def draw(xy, cls, order, colors, title, path, panels):
         lg = ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0, -0.16), frameon=False, markerscale=5,
                        ncols=1, handletextpad=0.2)
         lg.set_title(None)
-    fig.suptitle(title, x=0.01, y=1.04, ha="left", fontsize=9)  # above the panel titles (they overlapped)
+    import textwrap
+    # wrapped to the width of the panels: a one-line title ran far past a single map, and the picture was then shrunk
+    # or cut in the document; placed above the panel titles, which it overlapped
+    wrapped = "\n".join(textwrap.wrap(title, 62 * len(fig.axes)))
+    fig.suptitle(wrapped, x=0.01, y=1.0 + 0.045 * (wrapped.count("\n") + 1), ha="left", va="bottom", fontsize=9)
     FIG.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=300, bbox_inches="tight")
     plt.close(fig)
