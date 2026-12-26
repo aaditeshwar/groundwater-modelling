@@ -52,6 +52,19 @@ ANIMALS = {"cattle_total": "l_cattle", "buffalo_total": "l_buffalo", "pig_total"
            "goat_total": "l_goat"}
 
 
+def et_files(run):
+    """The ET-by-cover table of the run: the one it was fitted with (ET_TAG in its switches.json) if that is there,
+    else the last by name (27 Dec 2026: the newest table, _v3, had been taken for a run fitted with _v2)."""
+    ef = sorted(run.glob("et_by_cover_mws_rs*.csv.gz")) or sorted(run.glob("et_by_cover_mws.csv.gz"))
+    try:
+        import json as _json
+        tag = _json.loads((run.parents[1] / "switches.json").read_text()).get("ET_TAG", "")
+        own = [f_ for f_ in ef if f_.name.endswith(f"{tag}.csv.gz")] if tag else []
+        return own or ef
+    except Exception:  # noqa: BLE001
+        return ef
+
+
 def params():
     c = pd.read_csv(ROOT / "config" / "village_balance_params.csv")
     return dict(zip(c.key, c.value.astype(float)))
@@ -94,7 +107,7 @@ def mws_terms(run):
         B[["uid", "year", "season", "blue_shallow", "blue_deep", "blue_sw"]], on=["uid", "year", "season"],
         how="left").merge(L, on=["uid", "year"], how="left")
     T = T.fillna({"blue_shallow": 0, "blue_deep": 0, "blue_sw": 0, "crop_share": 0})
-    ef = sorted(run.glob("et_by_cover_mws_rs*.csv.gz")) or sorted(run.glob("et_by_cover_mws.csv.gz"))
+    ef = et_files(run)
     if ef:
         E = pd.read_csv(ef[-1], dtype={"uid": str})[["uid", "year", "season", "soil_crops", "soil_orchards",
                                                        "soil_trees", "soil_other", "e_open"]]
