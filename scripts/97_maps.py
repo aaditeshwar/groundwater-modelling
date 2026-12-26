@@ -104,7 +104,7 @@ def draw(xy, cls, order, colors, title, path, panels):
     # wrapped to the width of the panels: a one-line title ran far past a single map, and the picture was then shrunk
     # or cut in the document; placed above the panel titles, which it overlapped
     wrapped = "\n".join(textwrap.wrap(title, 62 * len(fig.axes)))
-    fig.suptitle(wrapped, x=0.01, y=1.0 + 0.045 * (wrapped.count("\n") + 1), ha="left", va="bottom", fontsize=9)
+    fig.suptitle(wrapped, x=0.01, y=1.03, ha="left", va="bottom", fontsize=9)
     FIG.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=300, bbox_inches="tight")
     plt.close(fig)
