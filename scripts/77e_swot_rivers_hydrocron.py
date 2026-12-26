@@ -161,8 +161,14 @@ def series(folder, reaches):
             r = S.get(HYDROCRON, params={"feature": "Reach", "feature_id": rid, "start_time": "2023-07-01T00:00:00Z",
                                          "end_time": end, "fields": FIELDS[fi]},
                       headers={"Accept": "text/csv"}, timeout=60)  # no output=: it is refused with this Accept
-            if r.status_code == 200 and r.text.lstrip().startswith("reach_id"):
-                (folder / f"{rid}.csv").write_text(r.text)
+            txt = r.text
+            if txt.lstrip().startswith('"'):  # the CSV arrives as one JSON-encoded string
+                try:
+                    txt = __import__("json").loads(txt)
+                except Exception:  # noqa: BLE001
+                    txt = txt.strip().strip('"').replace("\\n", "\n")
+            if r.status_code == 200 and txt.lstrip().startswith("reach_id"):
+                (folder / f"{rid}.csv").write_text(txt)
                 bad = 0
             elif r.status_code == 400 and "field" in r.text.lower() and fi < len(FIELDS) - 1:
                 fi += 1
