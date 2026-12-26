@@ -920,6 +920,21 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    is reservoirs is the question. Reservoir live storage from India-WRIS is to be taken out of the target (1 billion
    m³ over the modelled area is 18 mm; the largest gaps between GRACE and the model are about 60 mm, in 2021 and
    2023).
+   *First evidence that reservoirs are not the answer (26 December).* SWOT has measured the level of the basin's
+   reservoirs about every ten days since August 2023 (Figure @fig:swotres; 38 reservoir reaches, heights
+   consistent to about 0.05 m between passes). Each reservoir is drawn down to nearly the same level every
+   April–May: the median change from one April–May to the next is +0.2 m, while the fall within a year is 9 m. With
+   the area of the reaches from the river database (442 km², rough, since the water area changes with the level),
+   the April–May to April–May change in reservoir storage is about +6 mm (2024 to 2025) and −3 mm (2025 to 2026)
+   over the basin, against 83 mm stored and released within a year. Even if the true area is two or three times
+   larger, that is small beside the 60 mm gaps and the ±100 mm yearly values of the GRACE target. These are not the
+   years of the fit (2019–2024), and the year after the 2023 drought is only half seen, so India-WRIS storage is
+   still wanted to confirm it. But as things stand the large deep storage that GRACE asks for is unlikely to be a
+   reservoir effect, and the other candidates need a look: soil water carried over from one May to the next, and
+   GRACE's footprint (about 3° across) taking in water changes outside the basin.
+
+![Water levels of six reservoirs of the upper Krishna from SWOT, August 2023 to December 2026 (one reach per reservoir; April and May shaded). Every reservoir returns to nearly the same level each April–May, so the May-to-May change in reservoir storage is small.](figures/fig_swot_reservoirs_kru.png){#fig:swotres width=90%}
+
 2. *The recharge factor sits at its cap of 2* in most hard-rock regions, while about 60 mm a year leaves full stores
    as quick runoff, concentrated in a tenth of the MWS, which also receive large seepage from water bodies. Recharge
    from tanks and structures may be counted twice, once in CGWB's other-source figure and once in the model's own
@@ -941,6 +956,11 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    held by a weir says nothing about drainage from the ground. Before these heights are used, they have to be
    checked against gauge levels at a few stations and restricted to reaches without a weir downstream; nearly all
    usable heights also carry the "suspect" quality flag, and ranges of 6–17 m on narrow rivers suggest outliers.
+   At the reaches nearest the three closed stations the heights are too noisy to use: on the Warna near Samdoli and
+   the Dudhganga near Sadalga (36–54 m wide) successive passes differ by 1–2 m and no seasonal fall can be seen;
+   on the Krishna near Targaon (105 m) the level stays within about 2 m all year, as in a pool behind a weir. The
+   stations were placed from their rivers and approximate positions, to be confirmed. On reservoirs, by contrast,
+   the same product is clean (issue 1).
 5. *Dry-season rises.* Recharge in March–May is booked to the season it falls in and gives rises of the open-well
    level in some dry seasons; they are marked as unsure in the outputs.
 6. *January well readings do not pin the drainage rate.* With May and November alone the dry-season fall is one
