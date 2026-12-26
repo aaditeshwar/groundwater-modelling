@@ -168,7 +168,8 @@ def series(folder, reaches):
                 fi += 1
                 print(f"  field list refused ({r.text[:160]!r}); using {FIELDS[fi]}")
                 todo.append(rid)
-            elif r.status_code == 400 and "no data" in r.text.lower() or "not found" in r.text.lower():
+            elif r.status_code == 400 and ("no data" in r.text.lower() or "not found" in r.text.lower()
+                                           or "no results" in r.text.lower()):
                 (folder / f"{rid}.nodata").write_text(r.text[:300])  # no observations of this reach
                 bad = 0
             elif r.status_code == 400:
