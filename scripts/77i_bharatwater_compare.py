@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 print = functools.partial(print, flush=True)
-SEVEN = {"Koyna": ["KOYNA", "KOYANA"], "Almatti": ["ALMATTI"], "Narayanpur": ["NARAYANPUR"],
+SEVEN = {"Koyna": ["KOYNA", "KOYANA"], "Almatti": ["ALMATTI"], "Narayanpur": ["NARAYANPUR", "NARAYANAPUR"],
          "Ghataprabha": ["GHATAPRABHA", "HIDKAL"], "Malaprabha": ["MALAPRABHA", "RENUKA"], "Dhom": ["DHOM"],
          "Dudhganga": ["DUDHGANGA"]}
 MORE = ["WARNA", "RADHANAGARI", "KANHER", "URMODI", "TARALI", "TULSHI", "KASARI", "PATGAON", "CHANDOLI", "YERALWADI"]

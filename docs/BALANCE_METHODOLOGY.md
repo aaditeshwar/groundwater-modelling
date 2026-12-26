@@ -971,6 +971,13 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    water is imported; it cannot settle the size of the storage change. Refits with the weight at 1 and at 10 are
    the test of whether the tight weight is what pushed the deep storage to its bound.
 
+   *Cross-checks (27 December).* A public compilation of CWC's daily reservoir series (BharatWater, from
+   data.gov.in) agrees with the weekly bulletins: for six of the seven reservoirs the April–May storage differs by
+   at most 0.02 billion m³ in 2018–2021 and 2023, and the yearly changes by at most 4 mm (2019: +20.0 against +20.5
+   mm). Its district soil moisture for the top 15 cm (NRSC) changes little from one April–May to the next in
+   2020–2024 (−3.7 to +3.1 in its units, against a yearly cycle of about 16), with a break before 2020 that makes
+   2019 unusable. The top 15 cm is a small part of the soil store, so this bounds the surface layer only.
+
 ![Water levels of six reservoirs of the upper Krishna from SWOT, August 2023 to December 2026 (one reach per reservoir; April and May shaded). Every reservoir returns to nearly the same level each April–May, so the May-to-May change in reservoir storage is small.](figures/fig_swot_reservoirs_kru.png){#fig:swotres width=90%}
 
 2. *The recharge factor sits at its cap of 2* in most hard-rock regions, while about 60 mm a year leaves full stores
