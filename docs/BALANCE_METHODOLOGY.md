@@ -813,6 +813,11 @@ metre for one village (§13.1).
   At 3 the wells fit slightly better, but rain recharge reaches 26–29% of rainfall in basalt below 1,000 mm, three
   times CGWB's figure, which is not plausible. The cap stays at 2, where the factor sits at the cap in most hard-rock
   regions: an open issue (§12.9).
+- *Gauges trained on what the catchment between them adds* (a downstream gauge's baseflow less that of its nearest
+  upstream gauges, so that regulated gauges upstream can still be used). Tested again on the gauge data without
+  closed-station zeros: on gauges left out it is worse than using each gauge's whole catchment (RMSE 1.21 against
+  1.00 in log units, correlation 0.78 against 0.83), with a wider spread in the dry seasons (1.28 against 0.92–1.10).
+  The differences of two measured flows carry the errors of both. The whole-catchment version stays.
 - *Other-source recharge left out* (canals, tanks, structures from CGWB): storage 24–35% below GRACE and wells worse.
 - *Deep-store variants* (the deep head as a slowly drained level; part of the monsoon recharge sent straight to the
   deep store): wells worse.
@@ -952,7 +957,8 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    late 2019. April 2022 is taken from the "same day last year" column of the April 2023 bulletins, since the
    April 2022 files are missing from CWC's site. The remaining candidates for the large deep storage are soil water
    carried over from one May to the next, and GRACE's footprint (about 3° across) taking in water changes outside
-   the basin.
+   the basin. A refit on the corrected target (issue 3) behaves as before: the target is matched only with the deep
+   storage at its bound.
 
 ![Water levels of six reservoirs of the upper Krishna from SWOT, August 2023 to December 2026 (one reach per reservoir; April and May shaded). Every reservoir returns to nearly the same level each April–May, so the May-to-May change in reservoir storage is small.](figures/fig_swot_reservoirs_kru.png){#fig:swotres width=90%}
 
@@ -963,6 +969,12 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
 3. *The corrected block join is not yet in the default.* With it, the lowest-cost of eight starts ties the default
    on all wells and open wells but is 0.22 m worse on borewells with districts left out (90% range 0.05–0.41). The
    default was itself the best of only three starts, so the comparison is repeated once issue 1 is settled.
+   Repeated with the GRACE target without reservoirs, three starts: the lowest-cost fit is again a little worse on
+   borewells (districts left out +0.08 m, 90% range 0.02–0.14; later years +0.12 m, 0.01–0.26) and equal on open
+   wells; it matches the new target (33.1 against 33.0 mm a year) only with the deep storage at its upper bound
+   in all twelve hard-rock regions, and the start that keeps the deep storage lower (0.041) is 22% below the
+   target. Not adopted. One gain of the corrected join is real: the recharge factor is at its cap in 3–5 regions
+   instead of 7.
 4. *No streamflow target inside the basin.* After the closed-station screen the model's drainage rests on the prior
    alone. Candidates: river water levels at the seasonal stations through the dry season; reservoir inflows; the
    wider gauge set of CAMELS-IND for stage 1; and Google's streamflow reanalysis, as a check only, since it is model
