@@ -87,6 +87,11 @@ if os.environ.get("SD2_MAX"):
         BOUNDS[_c]["sd2"] = (BOUNDS[_c]["sd2"][0], float(os.environ["SD2_MAX"]))
 PRIOR = {"alluvium": dict(a=1.0, sy1=0.12, k=0.10, d0=4.0, logT=np.log(300), sy2=0.01, c=1.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=1.0, r2=0.0),
          "hard_rock": dict(a=1.0, sy1=0.03, k=0.10, d0=4.0, logT=np.log(20), sy2=0.01, c=2.0, s=2.0, e=0.3, b=1.0, f=0.0, sd2=0.015, logT2=np.log(20), sym=0.5, r2=0.0)}
+# SD2_PRIOR=<v> (2026-12-27): the prior value of the deep store's drained storage in hard rock (default 0.015). WHY: the
+# wells do not identify it (0.024 to 0.079 between starts with the same well scores), so it has to be held by a
+# narrow prior (CLASS_SIG / REGION_SIG sd2) at a value from outside: this switch sets that value.
+if os.environ.get("SD2_PRIOR"):
+    PRIOR["hard_rock"]["sd2"] = float(os.environ["SD2_PRIOR"])
 USED = {"alluvium": ["a", "k", "d0", "logT"], "hard_rock": ["a", "k", "d0", "logT", "sy2", "c"]}
 # A_MAX (2026-12-25, plan A5): upper bound of the rain-recharge factor a (default 5). With a freed (ANCHOR=none) the
 # wells pushed a to 3-4.5 in basalt and the model stored the extra water, against GRACE (E7b-E7f).
