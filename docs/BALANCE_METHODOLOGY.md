@@ -960,6 +960,17 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    the basin. A refit on the corrected target (issue 3) behaves as before: the target is matched only with the deep
    storage at its bound.
 
+   *The target is held far more tightly than GRACE can support.* The basin lies under four of GRACE's 3° blocks.
+   The three that hold 96% of it give a mean yearly change over 2019–2024 of 29, 55 and 5 mm, and in 2021 they
+   range from −58 to +175 mm; the basin value is their area-weighted mix. JPL's stated uncertainty of a monthly
+   value here is 39 mm. The fit has used a spread of 40 mm with a weight of 100, which acts as a spread of 4 mm, and
+   the adoption rule asked for a match within 10% (3 mm a year). Both are tighter than the data. April–May are the
+   two driest months, so the window is sound (other windows give a mean of 35–49 mm a year). CoRE's own balance
+   (rain less runoff less evapotranspiration over the same years) correlates with GRACE at 0.67, mostly through the
+   2023 drought, but is negative in every year (−151 mm on average), so its evapotranspiration is too high or
+   water is imported; it cannot settle the size of the storage change. Refits with the weight at 1 and at 10 are
+   the test of whether the tight weight is what pushed the deep storage to its bound.
+
 ![Water levels of six reservoirs of the upper Krishna from SWOT, August 2023 to December 2026 (one reach per reservoir; April and May shaded). Every reservoir returns to nearly the same level each April–May, so the May-to-May change in reservoir storage is small.](figures/fig_swot_reservoirs_kru.png){#fig:swotres width=90%}
 
 2. *The recharge factor sits at its cap of 2* in most hard-rock regions, while about 60 mm a year leaves full stores
@@ -1062,6 +1073,15 @@ What these show:
    MWS, while observation wells stand where pumping is and move more; (ii) a least-squares fit with weak predictors
    pulls its predictions towards small changes; (iii) the fitted storage is too large, or recharge and pumping are
    both too small.
+   *A first separation of the causes.* The same comparison with the final fit, where every well has its own fitted
+   factor, gives nearly the same shortfall (open wells: 2.3 m against 4.9 m measured, a ratio of 0.47, against 0.40
+   with the district left out; borewells 0.70 against 0.64). So cause (i) is not the main one. The modelled level of
+   the MWS itself swings by 0.57 of what its open wells show, and the fitted well factor then lowers it further
+   (median 0.66 for open wells, 1.02 for borewells): a least-squares factor falls below 1 when model and well agree
+   only moderately (correlation 0.52), which is cause (ii). Scaling the predictions up to the measured swing makes
+   the error worse (3.2 to 4.0 m, as bad as predicting no change), so the shortfall is not a matter of size alone:
+   the pattern from year to year and well to well has to improve. Cause (iii) stays open, and it connects to issue
+   2 of §12.9: with the recharge factor at its cap the model cannot make the monsoon rise larger.
 3. *The net yearly change of a well is predicted with a correlation of 0.50* and an error of 1.1 m a year (341
    wells): the sign and rough size of a rising or falling well are captured, not the amount.
 4. *The borewell trend per tehsil is not reproduced* (correlation −0.14 over 49 tehsils; Figure @fig:perfscatter
