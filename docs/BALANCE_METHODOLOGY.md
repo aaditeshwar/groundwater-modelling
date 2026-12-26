@@ -933,8 +933,16 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    output.
 5. *Dry-season rises.* Recharge in March–May is booked to the season it falls in and gives rises of the open-well
    level in some dry seasons; they are marked as unsure in the outputs.
-6. *August and January well readings* are not yet used; the January reading constrains how fast the level falls
-   after the monsoon, which is the drainage rate.
+6. *January well readings do not pin the drainage rate.* With May and November alone the dry-season fall is one
+   number, so the November-to-January change of each well (1,715 changes from 354 wells) was added as a target at
+   half weight, predicted as 0.55 of the modelled rabi change. Fitted from three starts, the wells are predicted as
+   before (districts left out: 3.94–4.02 m against 3.96 m; borewells 5.94–6.18 against 6.01), but the drainage rate
+   still differs between starts (median 0.10–0.23 a year) and so does the deep storage (0.046–0.078), and the
+   storage swing runs from 5% to 22% below GRACE. The best start is within the adoption rule on wells and GRACE but
+   no better than the default beyond noise, and it reaches GRACE by taking the deep storage to its upper bound, the
+   same concern as in issue 1; the default is kept. The reading that a 60-day change in a well says little about
+   drainage, when pumping in the same weeks is uncertain, fits the under-predicted swings of §12.10. August readings
+   are not used: the monsoon rise is not even through the season.
 7. *Seasonal swings are under-predicted* in districts the fit has not seen, and the borewell trend is not
    reproduced (§12.10). Until this is understood, a modelled change in metres is the average over an MWS; a single
    well can move more.

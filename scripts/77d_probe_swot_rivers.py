@@ -92,11 +92,11 @@ def main():
         base = {"f": "json", "where": "1=1", "geometry": f"{w},{s},{e},{n}", "geometryType": "esriGeometryEnvelope",
                 "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": ",".join(fields),
                 "returnGeometry": "false", "orderByFields": "reach_id,date_time" if "date_time" in have else "reach_id"}
-        cnt = get(URL + "/query", {**base, "returnCountOnly": "true"}).get("count")
-        print("rows in the box:", cnt)
+        cnt = get(URL + "/query", {**base, "returnCountOnly": "true"}, tries=1, soft=True)  # only for the log
+        print("rows in the box:", cnt.get("count") if cnt else "count not answered")
         rows, off, step = [], 0, int(meta.get("maxRecordCount", 2000))
         while True:
-            j = get(URL + "/query", {**base, "resultOffset": off, "resultRecordCount": step})
+            j = get(URL + "/query", {**base, "resultOffset": off, "resultRecordCount": step}, tries=8)
             ft = j.get("features", [])
             rows += [f["attributes"] for f in ft]
             print(f"  {len(rows)} rows")
