@@ -264,6 +264,23 @@ def _nm(x):
             .str.replace(r"[^a-z0-9]", "", regex=True))
 
 
+# the SOGE layer names states by code (KA, MH, GA), the CGWB reports by name
+STATE_CODES = {"AP": "andhra pradesh", "AR": "arunachal pradesh", "AS": "assam", "BR": "bihar", "CG": "chhattisgarh",
+               "CT": "chhattisgarh", "GA": "goa", "GJ": "gujarat", "HR": "haryana", "HP": "himachal pradesh",
+               "JH": "jharkhand", "KA": "karnataka", "KL": "kerala", "MP": "madhya pradesh", "MH": "maharashtra",
+               "MN": "manipur", "ML": "meghalaya", "MZ": "mizoram", "NL": "nagaland", "OD": "odisha", "OR": "odisha",
+               "PB": "punjab", "RJ": "rajasthan", "SK": "sikkim", "TN": "tamil nadu", "TG": "telangana",
+               "TS": "telangana", "TR": "tripura", "UP": "uttar pradesh", "UK": "uttarakhand", "UT": "uttarakhand",
+               "WB": "west bengal", "AN": "andaman and nicobar islands", "CH": "chandigarh", "DL": "delhi",
+               "DN": "dadra and nagar haveli and daman and diu", "DD": "dadra and nagar haveli and daman and diu",
+               "JK": "jammu and kashmir", "LA": "ladakh", "LD": "lakshadweep", "PY": "puducherry"}
+
+
+def _st(x):
+    x = x.astype(str).str.strip()
+    return _nm(x.str.upper().map(STATE_CODES).fillna(x)).str.replace("and", "", regex=False)
+
+
 def block_join(c, b, cols):
     """per block of the layer b (state, block): median of c[cols] over the rows of the parsed table c for that block"""
     c = c.copy()
@@ -272,10 +289,10 @@ def block_join(c, b, cols):
     out = by_name.reindex(b.block.str.lower().str.strip()).set_axis(b.index)
     if BLOCK_JOIN != "state" or "state" not in b or "state" not in c:
         return out
-    c["su"] = _nm(c.state) + "|" + _nm(c.unit)
+    c["su"] = _st(c.state) + "|" + _nm(c.unit)
     by_state = c.groupby("su")[cols].median()
-    n_states = c.groupby(_nm(c.unit)).state.agg(lambda v: _nm(v).nunique())
-    key = _nm(b.state) + "|" + _nm(b.block)
+    n_states = c.groupby(_nm(c.unit)).state.agg(lambda v: _st(v).nunique())
+    key = _st(b.state) + "|" + _nm(b.block)
     st = by_state.reindex(key).set_axis(b.index)
     uniq = (n_states.reindex(_nm(b.block)).set_axis(b.index) == 1)
     new = st.where(st[cols[0]].notna(), out.where(uniq, np.nan))
