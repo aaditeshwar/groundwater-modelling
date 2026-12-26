@@ -921,8 +921,8 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    m³ over the modelled area is 18 mm; the largest gaps between GRACE and the model are about 60 mm, in 2021 and
    2023).
    *First evidence that reservoirs are not the answer (26 December).* SWOT has measured the level of the basin's
-   reservoirs about every ten days since August 2023 (Figure @fig:swotres; 38 reservoir reaches, heights
-   consistent to about 0.05 m between passes). Each reservoir is drawn down to nearly the same level every
+   reservoirs about every ten days since August 2023 (Figure @fig:swotres; 38 reservoir reaches, with a stated
+   height uncertainty of about 0.1 m and smooth series). Each reservoir is drawn down to nearly the same level every
    April–May: the median change from one April–May to the next is +0.2 m, while the fall within a year is 9 m. With
    the area of the reaches from the river database (442 km², rough, since the water area changes with the level),
    the April–May to April–May change in reservoir storage is about +6 mm (2024 to 2025) and −3 mm (2025 to 2026)
