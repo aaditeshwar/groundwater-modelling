@@ -9,10 +9,9 @@ sample results are in `BALANCE_METHODOLOGY.md` §13.
 
 1. **Build the basin inputs** (once per basin): `scripts/92_run_subbasin_pipeline.py`.
 2. **Calibrate** (once, or when inputs change): `scripts/94_run_variant.py <run name> <switches>`. The run folder
-   (`gw-var/<run name>`) keeps the fitted parameters and a `switches.json` with the run's settings. The current
-   upper Krishna (KRU) default is `E7t` (E7k on the corrected ET table, `ET_TAG=_v2`, with the deep store held near the class value where a region has few deep wells, `DEEP_SHRINK=10`; `K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district
-   GAUGE_SCREEN=1 STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9 GRACE=grace_KRU_yearly.csv GRACE_W=100 ANCHOR=none
-   A_MAX=2 LAT_CAP=1 ET_TAG=_v2 DEEP_SHRINK=10`); E7r (without `DEEP_SHRINK`) 10:00–11:00, E7k (without either) until 25 Dec 10:00, `E5scr` before that.
+   (`gw-var/<run name>`) keeps the fitted parameters, the 40 parameter sets behind the ranges, and a
+   `switches.json` with the run's settings. The current upper Krishna (KRU) default is `E8t` (§1a). A candidate
+   model is fitted from three starts (`START_SEED=1`, `2`, `3`) and the lowest-cost fit is kept (methodology §12.8).
 3. **Query**: `python scripts/96_query.py gw-var/<run> usecase=<U1..U6> mws=<uid> [parameters]`.
 
 The query reads the run's `switches.json`, so the model is simulated with the settings it was fitted with. For a
@@ -24,69 +23,55 @@ changes reach neighbours (lateral groundwater flow) and the MWS downstream (stre
 
 ## 1a. Which run and switches for each use-case, and why
 
-The calibrated run sets the parameters; a few switches change only how the model is replayed and can be added on the
-command line of a query (they take precedence over the run's `switches.json`) without refitting, because they add no
-fitted parameters: `WELL_LIMIT=1` (pumping stops where wells run dry) and, once adopted, `SHALLOW_BOTTOM=1` (a
-bottom to the weathered zone). Switches that add parameters (`DEEP_LAT`, `SY_LAYERS`) need a run fitted with them.
-Every choice below, and the runs it rests on, is in `docs/BALANCE_METHODOLOGY.md` §12.5.
+**KRU default: `E8t`** (since 26 December 2026). Why this model, step by step, is in the methodology §12.5; how a
+fit is chosen in §12.8; what is still open in §12.9. Its switches:
 
-**KRU default from 26 December 2026: `E8t`** (replaces E7t; adopted under the rule agreed on 25 December).
-Switches: E7t's, with `GAUGE_SCREEN=2` (zeros of closed CWC stations are missing, not dry), `STAGE1=stage1_prior_KRU_closed.csv`
-(the prior rebuilt without those zeros), `LEAK_MID=1` (leakage from mid-season levels), `SPILL_QUICK=1` (recharge
-reaching a store already at the surface is booked as quick runoff, so the balance closes), the drainage exponent
-pinned at 1.5 (`CLASS_SIG=b:0.05 REGION_SIG=b:0.05`; it is not identifiable beside the drainage rate) and
-`START_SEED=2` (the lowest-cost fit of three starts). Why: E7t was fitted to a dry-season baseflow target that turned
-out to be closed-station zeros, and it loses 52 mm a year of recharge at the surface. Against E7t (paired bootstrap):
-later years −0.11 m (90% range −0.20 to −0.01), open wells in later years −0.09 m; with districts left out it ties
-(all 3.96 m, shallow 3.58, deep 6.01). Storage swing 9.5% below GRACE; prior fit 1.08 (E7t 1.49); November deeper
-than May in 288 MWS (381). *Quote with ranges:* across the three starts the storage swing is 9.5–23% below GRACE and
-the drainage rate's median 0.07–0.24, so storage totals and drainage parameters from this model are ranges, not
-single values; the recharge factor sits near its cap of 2 (median 1.97), which is open. The maps, example queries and figures were redone on E8t
-on 26 December (methodology §13.13); do not use the storage-room map until its definition of "full" is changed. Where the rows below say E7t, read E8t.
+```
+K_RE=gauge STREAMFLOW=10 CHANNEL_CAP=0.2 LOO_GROUP=district GAUGE_SCREEN=2 STAGE1=stage1_prior_KRU_closed.csv
+STAGE1_SIGMA=1.9 GRACE=grace_KRU_yearly.csv GRACE_W=100 ANCHOR=none A_MAX=2 LAT_CAP=1 ET_TAG=_v2 DEEP_SHRINK=10
+LEAK_MID=1 SPILL_QUICK=1 CLASS_SIG=b:0.05 REGION_SIG=b:0.05 START_SEED=2
+```
 
+| Switch | What it does | Why |
+|---|---|---|
+| `CHANNEL_CAP=0.2` | caps seepage from stream channels | uncapped, channels flooded the stores below them |
+| `GAUGE_SCREEN=2` | zeros of closed gauging stations are missing, not dry | the dry-season "baseflow" fitted before was a closed station |
+| `STAGE1=…_closed.csv`, `STAGE1_SIGMA=1.9` | a weak prior on dry-season drainage from gauges across the Krishna | wells alone do not fix drainage |
+| `GRACE=…`, `GRACE_W=100` | yearly storage change compared with GRACE | wells alone do not fix storage |
+| `A_MAX=2`, `ANCHOR=none` | recharge factor fitted, up to twice CGWB's figure | at 3 the recharge is implausible in basalt; at 1.5 storage is far below GRACE |
+| `LAT_CAP=1` | caps lateral flow between shallow stores | uncapped it moved more water than gradients support |
+| `ET_TAG=_v2` | corrected table that times recharge within the year | missing months and repeated rows in the first table |
+| `DEEP_SHRINK=10` | deep-store parameters held near the class value where a region has few borewells | a region left without borewells flipped a prediction's sign |
+| `LEAK_MID=1` | leakage between stores from mid-season levels | from start-of-season levels the deep store filled in the wrong season |
+| `SPILL_QUICK=1` | recharge reaching a store at the surface becomes quick runoff | it was being dropped from the balance (52 mm a year) |
+| `CLASS_SIG=b:0.05 REGION_SIG=b:0.05` | drainage exponent held at 1.5 | it trades off against the drainage rate; the data cannot separate them |
+| `START_SEED=2` | the lowest-cost of three starts | a single start is not reproducible |
 
-| Use-case | Run | Switches at query time | Why |
-|---|---|---|---|
-| U1 water table, U1.1 village balance (past years) | E7t | none | E7k's model on the corrected recharge-timing table (§12.7 of the methodology; E7k rests on the faulty one): with the deep store held where deep wells are few: wells with districts left out 3.96 m, shallow 3.52 m, deep 6.23 m, baseflow r 0.57, storage matching GRACE, baseflow r 0.56, storage matching GRACE; the well limit, deep lateral flow, layered Sy and terrain did not improve the fit |
-| U2 rabi water (past years; future with `years=`) | E7t | none | as U1; pumping is an input for past years, so a limit adds nothing there |
-| U3 droughts in a row | E7t | `WELL_LIMIT=1` optional | the drought replay is about levels; add the limit to see wells going dry and unmet demand in long droughts |
-| U4 a new industry | E7t | `WELL_LIMIT=1` (E6well3 settings) | the question is how many wells go dry and how much demand goes unmet, which only the limit can answer; without it a large draw shows an endless fall |
-| U5 how many more borewells | E7t | `WELL_LIMIT=1` | as U4: method B's "level that wells can follow" needs wells that stop when dry |
-| U6 works and crops | E7t | `SHALLOW_BOTTOM=1` (once the cap is in the query) | the room left in the aquifer caps the recharge works can add (WELL Labs, Jalna; bottom = the smaller of the MI dug-well 75th percentile and 25 m, `BOTTOM_CAP` default); in E6b1 the median MWS-year has no room left at the end of the monsoon; the bottom does not change the fit (E6b1), so it is added at query time |
+To be added at the next refit: `BLOCK_JOIN=state` (CGWB figures joined to blocks by state and name; five KRU blocks
+carry a mixed figure in E8t).
 
-Not used for any use-case yet: `DEEP_LAT` (deep lateral flow; poorly constrained, cancels the well limit's effect),
-`SY_LAYERS` (rejected: wells much worse, E6b2). The unmet demand under `WELL_LIMIT` is a loss to users, not drawn from elsewhere;
-in the what-ifs `DEEPEN=1` moves the unmet dry-season shallow demand to the deep store in the share of deep wells
-still working (wells deepened), and the query prints the unmet water also as hectares of a dry-season crop that can no
-longer be irrigated (`area_crop=`, default wheat). Test (E5scr, MWS 18_44157, a textile unit with `WELL_LIMIT=1`):
-unmet pumping is about 30 m³ a year after 24 years: the borewells there (50–100 m) stay well below the water table,
-which falls 2.4 m, so the limit hardly acts and the answer is the fall itself.
+**Quote with ranges.** Across starts the storage swing runs from 9.5% to 23% below GRACE and the drainage rate's
+median from 0.07 to 0.24, so storage totals and drainage parameters from this model are ranges, not single values.
+Every what-if answer should be run with `sets=40` (§2) and given as a middle value with its range.
 
-**Sequences and starting point (U4–U6).** `years=2023,2023,2023,2019,2019` replays those water years in that order
-(`cycles=` repeats the list, default 1 when `years=` is given), for a run of droughts or a guess at the coming years
-from past ones. `start=now` begins from the saved run's state at the end of its last water year (May 2025) instead of
-May 2017, so the answer is about the years ahead. Example (E7k, MWS 18_44157, a textile unit, three years like 2023
-then two like 2019, from May 2025): borewells 0.16 m lower after one year, 0.68 m after five; the open-well column
-jumped by 0.5 m in the first year because channel seepage switched on fully when the table crossed $d_0$ by 1 cm,
-which `CHANNEL_RAMP` smooths but at a small cost to the fit (E7q, not adopted), so near $d_0$ the open-well
-column can jump in a year where the table crosses it.
+**Switches at query time.** A few switches change only how the model is replayed and can be added to a query without
+refitting, because they add no fitted parameters:
 
-**E7k/E7t against E7m (decided 25 Dec).** Moving the March–May recharge to the next monsoon (E7m, refitted on the
-fixed table as E7w) fits wells better with districts left out (3.89 against 3.96 m) and removes false dry-season
-rises, but predicts later years worse (3.54 against 3.18 m, the 2022 monsoon at shallow wells). The default keeps
-E7t; for U1 in past years the dry-season rises are marked, and for nowcasts the later-years score is the one that
-matters.
+| Use-case | Switch | Why |
+|---|---|---|
+| U1, U1.1, U1.2, U2 | none | they read the fitted balance |
+| U3, U3.1 | `WELL_LIMIT=1` optional | to see wells going dry and unmet demand in long droughts |
+| U4, U5 | `WELL_LIMIT=1` | how much demand goes unmet when wells go dry can only be answered with the limit; without it a large draw shows an endless fall |
+| U6 | `SHALLOW_BOTTOM=1` optional | caps the recharge works can add by the room in the weathered zone; U6.1 is the better screen |
 
-**Nowcast (built 25 Dec).** `python scripts/96_query.py gw-var/E7t usecase=NOW mws=<uid> start=now years=2025
-NOWCAST=2025`: the saved run from its state of May 2025 through water year 2025, with CoRE's 2025 rain, runoff and
-ET; pumping is carried from 2024 (its table ends there; the run prints what it carried); November and May levels
-against the run's last fitted year. MWS whose CoRE inputs end in June 2025 (15 in KRU, 14 of them in Jath) are
-flagged "not a forecast". Example, 18_44157: November 2025 3.5 m (open wells) and 8.8 m (borewells), 0.6 and 0.2 m
-shallower than November 2024. Earlier plan text:  Stepping the saved run through a year it was fitted on reproduces the fit, so the check of
-predicting ahead is the temporal test (fitted on 2017–21, scored on 2022–23). The nowcast itself is `start=now` with
-`years=` set to a new water year once its inputs are in: CoRE already serves rain, runoff and ET to June 2026 (water
-year 2025) for 4,500 of KRU's 4,515 MWS; the pumping and ET-by-cover inputs end in 2024 and would be carried forward
-from 2024 (stated in the answer) until refreshed.
+With `WELL_LIMIT`, unmet demand is a loss to users, not drawn from elsewhere; `DEEPEN=1` moves the unmet dry-season
+shallow demand to the deep store (wells deepened), and the query prints the unmet water also as hectares of a
+dry-season crop (`area_crop=`, default wheat). Switches that add fitted parameters (`DEEP_LAT`, `SY_LAYERS`) need a
+run fitted with them; neither improved the fit (methodology §12.5).
+
+**Sequences and starting point (U3–U6).** `years=2023,2023,2023,2019,2019` replays those water years in that order;
+`cycles=` repeats the sequence; `start=now` begins from the saved run's state of May 2025 instead of May 2017. Any
+intervention (U4–U6) can so be asked under a drought sequence of U3.
 
 ## 2. Common parameters
 
@@ -116,7 +101,7 @@ change, and − means it is higher.
 Depth to water in May (before the monsoon) and November (after it), each year, for both stores.
 
 ```
-python scripts/96_query.py gw-var/E5scr usecase=U1 mws=18_44157
+python scripts/96_query.py gw-var/E8t usecase=U1 mws=18_44157
 ```
 
 *Note:* U1 currently replays the model. The calibrated run already holds these values for every MWS, with
@@ -133,7 +118,7 @@ The water added to the ground by each monsoon (m³), and the area of wheat (400 
 could irrigate.
 
 ```
-python scripts/96_query.py gw-var/E5scr usecase=U2 mws=18_44157
+python scripts/96_query.py gw-var/E8t usecase=U2 mws=18_44157
 ```
 
 ### U3: Droughts in a row
@@ -152,11 +137,11 @@ sequence where those two years are the most normal year.
 
 ```
 # two droughts like 2023
-python scripts/96_query.py gw-var/E5scr usecase=U3 mws=18_44157 drought_years=2023,2023
+python scripts/96_query.py gw-var/E8t usecase=U3 mws=18_44157 drought_years=2023,2023
 # a 2018-type drought followed by a 2023-type drought
-python scripts/96_query.py gw-var/E5scr usecase=U3 mws=18_44157 drought_years=2018,2023
+python scripts/96_query.py gw-var/E8t usecase=U3 mws=18_44157 drought_years=2018,2023
 # the default: the driest year once, twice and three times
-python scripts/96_query.py gw-var/E5scr usecase=U3 mws=18_44157
+python scripts/96_query.py gw-var/E8t usecase=U3 mws=18_44157
 ```
 
 ### U4: A new industry
@@ -170,10 +155,10 @@ A new groundwater draw at the MWS: from the deep store in hard rock, from the si
 | `days_K`, `days_R`, `days_Z` | with `draw_m3_yr`: days of drawing in the monsoon (Jun–Oct), Nov–Feb and Mar–May | the season lengths (all year) |
 
 ```
-python scripts/96_query.py gw-var/E5scr usecase=U4 mws=18_44157 industry=textile_unit
-python scripts/96_query.py gw-var/E5scr usecase=U4 mws=18_44157 industry=sugar_mill cycles=2
+python scripts/96_query.py gw-var/E8t usecase=U4 mws=18_44157 industry=textile_unit
+python scripts/96_query.py gw-var/E8t usecase=U4 mws=18_44157 industry=sugar_mill cycles=2
 # a 300 m3/day unit working only in the dry season (Nov-May, 212 days)
-python scripts/96_query.py gw-var/E5scr usecase=U4 mws=18_44157 draw_m3_yr=63600 days_K=0 days_R=120 days_Z=92
+python scripts/96_query.py gw-var/E8t usecase=U4 mws=18_44157 draw_m3_yr=63600 days_K=0 days_R=120 days_Z=92
 ```
 
 The answer gives the extra drop each year in the MWS and its two rings of neighbours, where the water comes from
@@ -193,10 +178,10 @@ N new borewells, each pumping a set volume in the dry season, as an extra draw.
 | `dry_limit` | method B: largest acceptable extra share of existing wells (MI Census, tehsil) that run dry in the driest May | 0.05 |
 
 ```
-python scripts/96_query.py gw-var/E5scr usecase=U5 mws=18_44157
-python scripts/96_query.py gw-var/E5scr usecase=U5 mws=18_44157 bores=80
+python scripts/96_query.py gw-var/E8t usecase=U5 mws=18_44157
+python scripts/96_query.py gw-var/E8t usecase=U5 mws=18_44157 bores=80
 # bigger bores pumping longer
-python scripts/96_query.py gw-var/E5scr usecase=U5 mws=18_44157 bores=find m3_day=40 days_R=90 days_Z=60
+python scripts/96_query.py gw-var/E8t usecase=U5 mws=18_44157 bores=find m3_day=40 days_R=90 days_Z=60
 ```
 
 Method A (no lasting decline) is usable now as a range. Method B rests on the model's absolute depths, which are not
@@ -237,17 +222,17 @@ graph, together with the extra drainage that the recharge feeds back to the stre
 
 ```
 # demand side
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=jowar:sugarcane:20
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=jowar:wheat:20+jowar:sugarcane:10 drip=sugarcane:10:0.3
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_44157 crop=jowar:sugarcane:20
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_44157 crop=jowar:wheat:20+jowar:sugarcane:10 drip=sugarcane:10:0.3
 # a second (rabi) crop on 30 ha of kharif-only soybean
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=soybean/fallow:soybean/gram:30
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_44157 crop=soybean/fallow:soybean/gram:30
 # supply side
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 ponds=20 check_dams=2
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 ponds=300,300,500 check_dams=5000,12000 desilt_m3=10000
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_44157 ponds=20 check_dams=2
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_44157 ponds=300,300,500 check_dams=5000,12000 desilt_m3=10000
 # both
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_44157 crop=jowar:sugarcane:20 ponds=20 check_dams=2
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_44157 crop=jowar:sugarcane:20 ponds=20 check_dams=2
 # check dams upstream: what reaches the MWS below?
-python scripts/96_query.py gw-var/E5scr usecase=U6 mws=18_16580 check_dams=10 works_at=18_44157
+python scripts/96_query.py gw-var/E8t usecase=U6 mws=18_16580 check_dams=10 works_at=18_44157
 ```
 
 **Reading the downstream table.** For the MWS below, it gives the change in the stream flow coming in (m³) in each
@@ -256,61 +241,52 @@ water from the stream in the monsoon and return part of it in the dry season (dr
 Seepage changes only where the stream loses water to the ground: in the model, where the water table is below the
 drainage threshold, so mostly in the dry season.
 
+### U1.2: This year's water level (nowcast)
+
+`python scripts/96_query.py gw-var/E8t usecase=NOW mws=<uid> start=now years=2025 NOWCAST=2025`. The saved run is
+stepped from its state of May 2025 through the water year under way with CoRE's rain, runoff and evapotranspiration;
+pumping is carried from the last year with data. Output: this November's and next May's depth against last year's.
+MWS whose CoRE inputs end before the monsoon does are flagged "not a forecast". Methodology §13.3.
+
 ### U3.1: Which MWS suffer most in a run of droughts? (map)
 
-`python scripts/97_maps.py <run> layer=drought`. Two replays of the whole basin: two kharifs like the driest
+`python scripts/97_maps.py gw-var/E8t layer=drought`. Two replays of the whole basin: two kharifs like the driest
 (2023) against two like a normal one (2024), the rest of the year and pumping as 2024. Output per MWS: extra May depth
-after the second drought year, shallow and deep store, in classes; MWS that come out shallower are their own class
-(uncertain, not drought-proof). Methodology §13.9.
+after the second drought year, open wells and borewells, in classes. Methodology §13.6.
 
 ### U5.1: How many more borewells can each MWS take? (map)
 
-`python scripts/97_maps.py <run> layer=headroom [depth_limit=1] [limit=0.1]`. Method A of U5 for every MWS at once,
-in batches of MWS that neither touch nor share a neighbour or drainage link. Headroom = the most new bores (25 m³/day,
-60 rabi + 60 summer days) before a lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (the
-precautionary limit). Each MWS is tested alone, so headrooms do not add up. Methodology §13.10.
+`python scripts/97_maps.py gw-var/E8t layer=headroom [depth_limit=1] [limit=0.1]`. U5 for every MWS at once, in
+batches of MWS that do not interact. Each MWS is tested alone, so the numbers do not add up over a tehsil.
+Methodology §13.9.
 
-### Storage room: where can works add water? (map)
+### U6.1: Can recharge works add storage here? (figure and map)
 
-`python scripts/97_maps.py <run> layer=room`. Room left in the weathered zone after the monsoon (bottom = MI dug-well
-75th percentile, at most 25 m) and the share of years it is full: full most years → demand side; room → supply side.
-Methodology §13.11.
+`python scripts/97_maps.py gw-var/E8t layer=retain [mws=<uid>] [add_mm=10]`. Extra recharge is added to the shallow
+store of every MWS each monsoon; of the water added, the share that cannot enter (store at the surface), the share
+that drains to the stream, and the share that stays in the ground. With `mws=` a figure for that MWS is drawn too.
+Where most of it stays, supply-side works make sense; elsewhere the answer is in crops and pumping. Methodology
+§13.11. (`layer=room`, the earlier map, depends on a fitted parameter and is not used.)
 
-### Nowcast: what does this year look like?
+### U1 for the basin (map)
 
-`python scripts/96_query.py <run> usecase=NOW mws=<uid> start=now years=2025 NOWCAST=2025`. Methodology §13.12.
+`python scripts/97_maps.py gw-var/E8t layer=depth`. Median May depth 2017–24 per MWS. The open-well map is usable; the
+borewell map is not (the model's absolute deep level is weakly set).
 
-### Figures
+### Ranges and figures
 
-`python scripts/fig_query.py <query name>` draws the community figure of any query from what it wrote.
+Add `sets=40` to any U3, U4, U5, U6 or U1.2 query: the answer is computed again for the run's 40 saved parameter sets
+and the 10th, 50th and 90th percentiles are added to the table (about a minute a query). U1 and U2 take their ranges
+from the saved run.
+
+`python scripts/fig_query.py <query name>` draws the figure for a community from what the query wrote: the middle
+of the 40 sets as the line and their range as a band. Several U4 or U6 queries, separated by commas, are drawn as one
+panel each on a common scale: `python scripts/fig_query.py q_a,q_b,q_c titles=Works;Cane;Both` (in a title, `_`
+stands for a space).
 
 ## 4. Planned (not yet in the script)
 
-- U1 and U2 for past years read from the calibrated run, with uncertainty ranges; depth ranges to be saved by the
-  run.
-- A `years=` sequence for U2, U4, U5 and U6, so that any change can be tried under a chosen run of years (e.g. a
-  textile unit through two droughts like 2023).
-- A nowcast mode: step the calibrated run forward with a new year's inputs, without refitting (U1 and U2 for the
-  current year).
-- Community figures from a query, as in §13 (`fig_usecases.py` draws them from the scenario script today).
-- Later: reading a Commons Connect plan (the planned structures and their volumes per MWS) as U6's input.
-
-
-**Maps (`97_maps.py`).** `layer=drought` (U3.1): two replays of the whole basin, two kharifs like 2023 against two
-like 2024, the rest of the year and pumping as 2024; extra May depth per MWS in classes. `layer=room`: room left in
-the weathered zone after the monsoon (`SHALLOW_BOTTOM=1`) and how often it is full, which says where works can add
-storage (supply side) and where the answer is demand side. Outputs in the run folder (`data/processed/map_*.csv`,
-`figures/map_*.png`). `layer=headroom` (U5.1): new bores of 25 m3/day added in batches of MWS that do not touch, the most bores before a
-lasting extra decline above 0.1 m/yr or a May level more than 1 m deeper (`depth_limit=`; a precautionary limit,
-agreed 25 Dec: a fall people would notice, not the depth at which bores fail, which in hard rock is set by the
-unknown depth of the yielding fractures; shown beside the share of wells that would go dry, methodology §13.6); each MWS is tested
-alone, so headrooms do not add up. On E7t: drought median extra fall 0.62 m shallow, 0.58 m deep; 360 MWS (8%)
-shallower after the drought (shown as their own class: uncertain, not drought-proof); 83% of hard-rock MWS full
-after the monsoon in most years ("full" = up to $d_0$, not the surface); headroom median 20 bores (2.3 per 100 ha).
-
-**Figures (`fig_query.py`).** Every query writes `query_<name>.csv` and `query_<name>.json` (use-case, MWS, run,
-limits); `python scripts/fig_query.py <name>` draws the community figure from those two alone: U1 November/May depths
-(line = middle of the 40 parameter sets, shaded = their range, open dots where the model is unsure), U2 monsoon gain
-with the wheat area it could irrigate, U3 how much lower the May level is than with normal monsoons (the difference,
-since both sequences can rise together), U4/U6 the extra May depth by year, U5 extra depth and lasting decline against
-new borewells with the limits and the answer.
+- A stocks-and-flows picture of the village balance (U1.1) and a figure for U1.2.
+- Ranges that include the districts-left-out error and the spread between fits from different starts.
+- Ranges for the maps, U2 and U6.1.
+- Reading a Commons Connect plan (the planned structures and their volumes per MWS) as U6's input.

@@ -915,8 +915,11 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    by taking the drained storativity of the fractured zone to its upper bound (0.08) in most regions, far above its
    prior (0.015). Part of the reason is the target: GRACE's May-to-May change is of *total* water storage and still
    holds the large reservoirs (Koyna, Warna, Almatti and others), while the model's side is groundwater alone, so a
-   reservoir change is fitted as groundwater. Reservoir live storage from India-WRIS is being fetched to take it
-   out.
+   reservoir change is fitted as groundwater. With the storativity held at its prior the model's storage swing is
+   65–70% below GRACE's and borewells are predicted worse, so the data do ask for a large value; how much of that
+   is reservoirs is the question. Reservoir live storage from India-WRIS is to be taken out of the target (1 billion
+   m³ over the modelled area is 18 mm; the largest gaps between GRACE and the model are about 60 mm, in 2021 and
+   2023).
 2. *The recharge factor sits at its cap of 2* in most hard-rock regions, while about 60 mm a year leaves full stores
    as quick runoff, concentrated in a tenth of the MWS, which also receive large seepage from water bodies. Recharge
    from tanks and structures may be counted twice, once in CGWB's other-source figure and once in the model's own
