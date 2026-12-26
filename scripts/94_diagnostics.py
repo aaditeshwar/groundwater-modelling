@@ -187,6 +187,30 @@ def sfscore():
     print(x.groupby(["gauge", "season"])[["obs_mm", "model_mm"]].agg(["mean", "count"]).round(2).to_string())
 
 
+def blockjoin():
+    """how much the CGWB figures per MWS change when blocks are joined by state and name instead of name alone"""
+    run, s95, D, p = load_run()
+    b49 = s95.b49
+    uids = list(D.uids)
+    res = {}
+    for mode in ("name", "state"):
+        b49.BLOCK_JOIN = mode
+        o = b49.cgwb_other_recharge(uids)
+        o = o.reindex(uids) if hasattr(o, "reindex") else o
+        res[mode] = pd.DataFrame({"rain": b49.cgwb_rain_recharge(uids).values,
+                                  "other": np.asarray(o).reshape(len(uids), -1).sum(1)}, index=uids)
+    a, b = res["name"], res["state"]
+    for k in ("rain", "other"):
+        d = (b[k] - a[k])
+        ch = d.abs() > 0.5
+        print(f"{k} recharge, mm/yr: {int(ch.sum())} of {len(a)} MWS change by more than 0.5 mm "
+              f"({int((a[k].notna() & b[k].isna()).sum())} lose their figure); among those the median change is "
+              f"{d[ch].median():+.1f} mm, 5-95% {d[ch].quantile(.05):+.1f} to {d[ch].quantile(.95):+.1f}; "
+              f"basin mean {a[k].mean():.1f} -> {b[k].mean():.1f}")
+    out = a.join(b, lsuffix="_name", rsuffix="_state")
+    out.to_csv(run / "data" / "processed" / "diag_blockjoin.csv")
+
+
 def d0grid():
     run, s95, D, p0 = load_run()
     b49, j53 = s95.b49, s95.j53
@@ -264,4 +288,4 @@ def close():
 
 
 if __name__ == "__main__":
-    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close, "sfscore": sfscore}[MODE]()
+    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close, "sfscore": sfscore, "blockjoin": blockjoin}[MODE]()

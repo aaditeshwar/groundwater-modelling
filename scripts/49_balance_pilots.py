@@ -251,17 +251,53 @@ def season_of(d):
     return s, y
 
 
+# BLOCK_JOIN=state (2026-12-26): how the block polygons (SOGE layer, overlaid on MWS by area in 09d) are joined to
+# the figures parsed from the CGWB reports, which the layer does not carry (rain and other-source recharge). Until
+# now the join was by block name alone; 193 names occur under more than one state in the national table, so a block
+# could take another state's figure. With BLOCK_JOIN=state the join is by state and block name, and by name alone
+# only where that name occurs in a single state. Default "name" keeps earlier runs reproducible.
+BLOCK_JOIN = os.environ.get("BLOCK_JOIN", "name")
+
+
+def _nm(x):
+    return (x.astype(str).str.lower().str.replace(" state compilation", "", regex=False)
+            .str.replace(r"[^a-z0-9]", "", regex=True))
+
+
+def block_join(c, b, cols):
+    """per block of the layer b (state, block): median of c[cols] over the rows of the parsed table c for that block"""
+    c = c.copy()
+    c["u"] = c.unit.str.lower().str.strip()
+    by_name = c.groupby("u")[cols].median()
+    out = by_name.reindex(b.block.str.lower().str.strip()).set_axis(b.index)
+    if BLOCK_JOIN != "state" or "state" not in b or "state" not in c:
+        return out
+    c["su"] = _nm(c.state) + "|" + _nm(c.unit)
+    by_state = c.groupby("su")[cols].median()
+    n_states = c.groupby(_nm(c.unit)).state.agg(lambda v: _nm(v).nunique())
+    key = _nm(b.state) + "|" + _nm(b.block)
+    st = by_state.reindex(key).set_axis(b.index)
+    uniq = (n_states.reindex(_nm(b.block)).set_axis(b.index) == 1)
+    new = st.where(st[cols[0]].notna(), out.where(uniq, np.nan))
+    hit, fb = st[cols[0]].notna(), st[cols[0]].isna() & uniq & out[cols[0]].notna()
+    changed = (out[cols[0]].notna() & ((new[cols[0]] - out[cols[0]]).abs() > 1e-6 * out[cols[0]].abs().clip(lower=1))) \
+        | (out[cols[0]].notna() & new[cols[0]].isna())
+    print(f"block join by state: {int(hit.sum())} of {len(b)} blocks by state and name, {int(fb.sum())} by a name "
+          f"found in one state only, {int(new[cols[0]].isna().sum())} without a figure; {int(changed.sum())} differ "
+          f"from the join by name alone ({cols[0]})", flush=True)
+    return new
+
+
 def cgwb_rain_recharge(uids):
     c = pd.read_csv(P / "cgwb_block_resources.csv")
     c["u"] = c.unit.str.lower().str.strip()
     area = c.recharge_worthy_area_ha.fillna(c.total_area_ha)
     c["rr_mm"] = (c.rech_rain_monsoon.fillna(0) + c.rech_rain_nonmonsoon.fillna(0)) / area * 1000
     c.loc[c.rech_rain_monsoon.isna(), "rr_mm"] = np.nan
-    rr = c[c.year.isin([2023, 2024, 2025])].groupby("u").rr_mm.median()
     b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
-    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block"]],
+    b["rr"] = block_join(c[c.year.isin([2023, 2024, 2025])], b, ["rr_mm"]).rr_mm.values
+    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block", "rr"]],
                                                                                   on="block_idx")
-    m["rr"] = m.block.str.lower().str.strip().map(rr)
     m = m.dropna(subset=["rr"])
     v = (m.rr * m.intersect_ha).groupby(m.uid).sum() / m.groupby("uid").intersect_ha.sum()
     return v.reindex(uids)
@@ -342,11 +378,10 @@ def cgwb_other_recharge(uids):
     frac = (keep / tot.where(tot > 0)).fillna(0)
     c["om"], c["on"] = om * frac, on * frac
     c = c[c.year.isin([2023, 2024, 2025]) & c.om.notna()]
-    med = c.groupby("u")[["om", "on"]].median()
     b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
-    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block"]],
-                                                                                  on="block_idx")
-    m = m.join(med, on=m.block.str.lower().str.strip())
+    b[["om", "on"]] = block_join(c, b, ["om", "on"]).values
+    m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(
+        b[["block_idx", "block", "om", "on"]], on="block_idx")
     m = m.dropna(subset=["om"])
     out = pd.DataFrame({k: (m[k] * m.intersect_ha).groupby(m.uid).sum() / m.groupby("uid").intersect_ha.sum()
                         for k in ["om", "on"]})
