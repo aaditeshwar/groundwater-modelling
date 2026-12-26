@@ -120,6 +120,7 @@ def main():
     W = W.reset_index().sort_values(["uid", "cal_year", "cal"])
     SH = SH.reset_index().sort_values(["uid", "cal_year", "cal"])
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
+    f = f.drop_duplicates(["uid", "date"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
     d = pd.to_datetime(f.date)
     f["cal_year"], f["cal"] = d.dt.year, d.dt.month
     F = f.groupby(["uid", "cal_year", "cal"]).agg(P=("precip_mm", "sum"), Q=("runoff_mm", "sum")).reset_index()

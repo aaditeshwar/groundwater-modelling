@@ -82,9 +82,11 @@ def mws_terms(run):
     """per MWS, water year and season, mm over the MWS"""
     J = pd.read_csv(run / "jointw_pilots_mws.csv.gz", dtype={"uid": str})
     B = pd.read_csv(run / "blue_water_pilots_mws.csv.gz", dtype={"uid": str})
+    B = B.drop_duplicates(["uid", "wyear", "season"]) if "wyear" in B else B
     B["season"] = B.season.map({"kharif": "K", "rabi": "R", "zaid": "Z"})
     B = B.rename(columns={"wyear": "year", "shallow_mm": "blue_shallow", "deep_mm": "blue_deep", "sw_mm": "blue_sw"})
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
+    f = f.drop_duplicates(["uid", "date"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
     d = pd.to_datetime(f.date)
     m = d.dt.month
     f["season"] = np.select([m.between(6, 10), (m >= 11) | (m <= 2)], ["K", "R"], "Z")

@@ -130,6 +130,7 @@ def combine():
     out = COMBINE_OUT
     out.parent.mkdir(parents=True, exist_ok=True)
     n = 0
+    seen = set()  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date; the first tehsil (by folder name) keeps it
     with gzip.open(out, "wt", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["state", "district", "tehsil", "uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"])
@@ -140,6 +141,9 @@ def combine():
             for f in sorted(d.glob("*.json")):
                 if f.name.startswith("_"):
                     continue
+                if f.stem in seen:
+                    continue
+                seen.add(f.stem)
                 fn = json.loads(f.read_text())["data"]["fortnight"]
                 for i, t in enumerate(fn["time"]):
                     w.writerow([st, di, te, f.stem, area.get(f.stem), t, fn["et"][i], fn["runoff"][i],

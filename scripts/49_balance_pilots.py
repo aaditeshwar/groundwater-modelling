@@ -472,6 +472,10 @@ def deep_rule(lv):
 def load():
     D = Data()
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
+    n0 = len(f)
+    f = f.drop_duplicates(["uid", "date"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
+    if len(f) < n0:
+        print(f"fortnight table: {n0 - len(f)} repeated rows dropped", flush=True)
     if DROP_TEHSILS:
         f = f[~f.tehsil.isin(DROP_TEHSILS)]
         print(f"DROP_TEHSILS: {len(DROP_TEHSILS)} tehsils left out")

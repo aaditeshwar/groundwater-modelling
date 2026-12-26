@@ -75,6 +75,7 @@ def block_volumes():
 
 def main():
     bw = pd.read_csv(P / "blue_water_pilots_mws.csv.gz", dtype={"uid": str})
+    bw = bw.drop_duplicates(["uid", "wyear", "season"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
     bw["et_gw_mm"] = bw.shallow_mm + bw.deep_mm
     et = bw.pivot_table(index=["uid", "wyear"], columns="season", values="et_gw_mm", aggfunc="sum").fillna(0)
     et["annual"] = et.sum(axis=1)

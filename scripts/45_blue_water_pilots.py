@@ -311,7 +311,10 @@ def main():
     miss = full.alluvial.isna()
     full.loc[miss, "alluvial"] = full.loc[miss, "state"].isin(ALLUVIAL_STATES)
     full.loc[miss, "aquifer_source"] = "state_default"
-    sh = full
+    # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date here too: the source shares of the tehsil the MWS is filed under are kept
+    sh = full.merge(pil[["uid", "tehsil"]].rename(columns={"tehsil": "_t0"}), on="uid", how="left")
+    sh = sh.assign(_own=(sh.tehsil == sh._t0)).sort_values("_own", ascending=False).drop_duplicates("uid") \
+        .drop(columns=["_t0", "_own"])
     b = b.merge(sh.drop(columns=["state", "tehsil"]), on="uid", how="left").merge(pil[["uid", "tehsil"]], on="uid")
     for s in ["shallow", "deep", "sw"]:
         b[f"{s}_mm"] = b.blue_mm * b[f"s_{s}"]

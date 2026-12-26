@@ -137,7 +137,7 @@ def main():
     # B. water balance from CoRE
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str},
                     usecols=["uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"], parse_dates=["date"])
-    f = f[f.uid.isin(set(c.uid))]
+    f = f[f.uid.isin(set(c.uid))].drop_duplicates(["uid", "date"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
     wa = f.area_ha / c.area_ha.sum()
     f[["p", "ro", "et"]] = f[["precip_mm", "runoff_mm", "et_mm"]].multiply(wa, axis=0)
     # year Y: from 1 May Y to 30 April Y+1 (the middle of the April-May windows is about 1 May)
