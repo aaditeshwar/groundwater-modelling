@@ -66,9 +66,12 @@ for sub in NAMES:
 picks = pd.DataFrame(picks).reset_index(drop=True)
 print(picks[["group", "well", "n", "rmse"]].round(2).to_string())
 
-fig, axs = plt.subplots(5, 2, figsize=(7.2, 10.5), sharex=True)
+# only the aquifer types that have a sample well get a row (a basin may have none in alluvium)
+SUBS = [s_ for s_ in NAMES if (picks.slot.map(lambda q: q[0]) == list(NAMES).index(s_)).any()]
+ROW = {list(NAMES).index(s_): i for i, s_ in enumerate(SUBS)}
+fig, axs = plt.subplots(len(SUBS), 2, figsize=(7.2, 2.1 * len(SUBS) + 0.8), sharex=True, squeeze=False)
 for _, r in picks.iterrows():
-    ax = axs[r.slot]
+    ax = axs[ROW[r.slot[0]], r.slot[1]]
     o = lv[lv.well == r.well].sort_values("t")
     j = J[J.uid == r.uid].sort_values("t")
     col = "dtw2" if r.deep else "dtw1"
@@ -78,7 +81,12 @@ for _, r in picks.iterrows():
     m0 = j[(j.season == "Z") & (j.t <= t0 + pd.Timedelta(days=5))]
     m_start = m0[col].iloc[-1] if len(m0) else j[col].iloc[0]
     jj = j[j.t >= t0]
-    ax.plot(jj.t, d0 + A * (jj[col] - m_start), color="#2171b5", lw=1.3, label="model, final fit")
+    mod = d0 + A * (jj[col] - m_start)
+    ax.plot(jj.t, mod, color="#2171b5", lw=1.3, label="model, final fit")
+    if (mod < 0).any():  # the well factor can carry the MWS level above the ground at the well: show the ground
+        ax.axhline(0, color="#6B6B6B", lw=0.6, ls=":")
+        ax.annotate("ground", xy=(0.01, 0), xycoords=("axes fraction", "data"), fontsize=6, color="#6B6B6B",
+                    va="bottom")
     s = sp[sp.well == r.well].sort_values(["year", "span"])
     tt, dd, cur = [t0], [d0], d0
     for _, q in s.iterrows():
@@ -94,18 +102,18 @@ for _, r in picks.iterrows():
     ax.invert_yaxis()
     ax.set_title(f"{sp[sp.well == r.well].tehsil.iloc[0]} (error {r.rmse:.1f} m)", loc="left", fontsize=8)
     ax.margins(x=0.02, y=0.08)
-for i, sub in enumerate(NAMES):
+for i, sub in enumerate(SUBS):
     axs[i, 0].set_ylabel(f"{NAMES[sub][0].upper() + NAMES[sub][1:]}\ndepth to water (m)")
 axs[0, 0].annotate("Shallow store (dug wells)", xy=(0.5, 1.22), xycoords="axes fraction", ha="center",
-                   fontsize=9, fontweight="bold")
+                   fontsize=9, fontweight="bold", annotation_clip=False)
 axs[0, 1].annotate("Deep store (bore and tube wells)", xy=(0.5, 1.22), xycoords="axes fraction", ha="center",
                    fontsize=9, fontweight="bold")
-used = set(picks.slot)
-for i in range(5):
+used = {(ROW[q[0]], q[1]) for q in picks.slot}
+for i in range(len(SUBS)):
     for k in range(2):
         if (i, k) not in used:
             axs[i, k].axis("off")
-h, l = axs.flat[0].get_legend_handles_labels()
+h, l = next(a for a in axs.flat if a.lines).get_legend_handles_labels()
 fig.tight_layout(rect=(0, 0.03, 1, 0.98))
 fig.legend(h, l, loc="lower center", ncol=3, fontsize=7, frameon=False)
 # Shows: Measured depth to water (dots) and modelled depth (final fit, solid; tehsil left out, dashed) at one typical well per aquifer type (rows) and store (shallow left, deep right), 2017-24; depth axis inverted.
