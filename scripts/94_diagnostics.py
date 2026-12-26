@@ -12,6 +12,9 @@
       coefficient scaled and the exponent set, over a grid; baseflow at the gauges, drainage and well error for each.
   python scripts/94_diagnostics.py d0grid <run> [SWITCH=value ...]
       the same with the drainage threshold depth d0 shifted (hard rock), for the fitted exponent and 2.5.
+  python scripts/94_diagnostics.py features <run> [SWITCH=value ...]
+      the model's INPUTS (no fitted quantity) per MWS with wells, year and season, for the machine-learning benchmark
+      of well changes (99d): what a method with no physics can get out of the same inputs.
   python scripts/94_diagnostics.py close <run> [SWITCH=value ...]
       does the storage balance close over a year? Sum of the stores' net terms against the change in depth, the
       share of MWS at the surface by season, basin-wide and above the gauges, and the kharif share of pumping.
@@ -245,6 +248,46 @@ def d0grid():
     pd.DataFrame(rows).to_csv(run / "data" / "processed" / "diag_d0grid.csv", index=False)
 
 
+def features():
+    """Inputs of the balance per MWS, year and season, as the model sees them (after the run's switches), with no
+    fitted parameter or simulated state in it. WHY: the benchmark asks how much of the well changes the INPUTS can
+    explain when the method is free of the model's structure; anything fitted to wells would leak the answer."""
+    run, s95, D, p = load_run()
+    b49 = s95.b49
+    yrs = list(b49.YEARS)
+    uu = sorted(set(D.ob.uid)) if "uid" in D.ob else [D.uids[i] for i in sorted(set(D.ob.i))]
+    ii = [D.ix[u] for u in uu]
+    rows = []
+    cube = {"surplus_mm": D.sp, "p_minus_q_minus_et_mm": D.dg, "runoff_mm": D.q, "pump_mm": D.W,
+            "pump_shallow_mm": D.W1, "pump_deep_mm": D.W2, "recharge_shape": D.rshape, "tree_gw_mm": D.treegw,
+            "homes_animals_mm": D.pa1 + D.pa2}
+    seas = {"other_recharge_mm": D.ro, "industry_mm": D.ind1 + D.ind2}
+    stat = {"cgwb_rain_recharge_mm": D.rr, "area_ha": D.area, "elev_m": D.elev, "sy_norm": D.sy_norm,
+            "depth1_start_m": D.d1_0, "depth2_start_m": D.d2_0}
+    for u, i in zip(uu, ii):
+        for yk, y in enumerate(yrs):
+            for s in range(3):
+                r = dict(uid=u, year=y, s=s, region=D.region[i], subtype=D.subtype[i], tehsil=D.tehsil[i])
+                for k, a in cube.items():
+                    a = np.asarray(a)
+                    r[k] = float(a[i, yk, s]) if a.ndim == 3 and yk < a.shape[1] else np.nan
+                for k, a in seas.items():
+                    a = np.asarray(a)
+                    r[k] = float(a[i, s]) if a.ndim == 2 else np.nan
+                for k, a in stat.items():
+                    a = np.asarray(a, dtype=float)
+                    r[k] = float(a[i]) if a.ndim == 1 and len(a) == D.n else np.nan
+                rows.append(r)
+    out = pd.DataFrame(rows)
+    f = run / "data" / "processed" / "ml_features.csv.gz"
+    out.round(4).to_csv(f, index=False)
+    # the folds of the districts-left-out test, as 53 forms them: a tehsil's first district in the fortnight table
+    fd = pd.read_csv(ROOT / "data" / "interim" / "mws_fortnight_pilots.csv.gz", usecols=["district", "tehsil"])
+    fd = fd.drop_duplicates("tehsil")
+    fd.to_csv(run / "data" / "processed" / "ml_folds.csv", index=False)
+    print(f"{len(out)} rows, {len(uu)} MWS with wells, {len(yrs)} years -> {f}; {len(fd)} tehsils in ml_folds.csv")
+
+
 def close():
     run, s95, D, p = load_run()
     b49, j53 = s95.b49, s95.j53
@@ -288,4 +331,5 @@ def close():
 
 
 if __name__ == "__main__":
-    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close, "sfscore": sfscore, "blockjoin": blockjoin}[MODE]()
+    {"boot": boot, "flux": flux, "grid": grid, "d0grid": d0grid, "close": close, "sfscore": sfscore, "blockjoin": blockjoin,
+     "features": features}[MODE]()
