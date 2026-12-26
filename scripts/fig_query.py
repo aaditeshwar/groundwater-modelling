@@ -139,7 +139,8 @@ elif UC in ("U4", "U6"):
     # One panel per scenario, the same scale in all. The level is drawn as a change (down = the water level falls),
     # against years counted from the start of the change: the rain of 2017-24 is replayed several times over to see
     # the long run, and an axis of repeating water years read as if the years themselves repeated.
-    ptitles = ARGS["titles"].split("|") if "titles" in ARGS else None
+    # titles=<t1>;<t2>;... (or | between them); "_" stands for a space, so the argument needs no quoting
+    ptitles = [x.replace("_", " ") for x in ARGS["titles"].replace("|", ";").split(";")] if "titles" in ARGS else None
     for k, nm in enumerate(NAMES):
         a = axs[k // NCOL, k % NCOL]
         tk = pd.read_csv(DIR / f"query_{nm}.csv")
