@@ -1643,6 +1643,27 @@ sedimentary rock above 1,000 mm). Tanks, ponds and structures are in both. That 
 full stores (61 mm). Running: E8x1–3, E8t's setup without the CGWB other-source recharge (`OTHER_RECHARGE=0`), three
 starts. Not yet checked: CGWB blocks are matched to MWS by name, and 193 names occur under more than one state.
 
+*CGWB figures joined to blocks by state and name (`BLOCK_JOIN=state`; E8y1–8, 26 December) — correct input, not yet
+the default.* MWS are overlaid on the SOGE block polygons by area (`09d`), but the rain and other-source recharge of
+the CGWB reports, which the polygon layer lacks, were joined to those polygons by block name alone; a name found in
+two states took the median of both. Joined by state and name, 106 of 107 KRU blocks match; five had a mixed figure
+(the two Khanapurs: other-source recharge 106 mm in both, correctly 6 mm in Karnataka and 193 mm in Maharashtra),
+and 366 MWS change. Eight starts with the corrected join: final cost 21,286–21,496 (E8t 21,160), storage 9–29% below
+GRACE, and only two starts within 10%, both with $s_{d2}$ at its bound in every region. The lowest-cost start (E8y3)
+ties E8t on all and on shallow wells but is 0.22 m worse on deep wells with districts left out (90% range +0.05 to
++0.41). It is not adopted on that; the corrected join is kept for every later fit, and E8t stays the default with
+the note that five of its blocks carry a mixed CGWB figure.
+
+*What the eight starts show about storage.* Costs differ by 1% while the storage swing runs from 9% to 29% below
+GRACE: the fit does not pin the storage change, and it reaches GRACE only by taking $s_{d2}$ to its bound of 0.08, far
+above its prior of 0.015. Looking at how the target is built explains part of it. The target (`99_grace_subbasin.py`)
+is the May-to-May change of *total* water storage from the JPL mascons; soil moisture, surface water and reservoirs
+are still in it. The model's side is groundwater alone. A May-to-May change in the large reservoirs of the upper
+Krishna is therefore fitted as groundwater and pushes $s_{d2}$ up. *Next:* reservoir live storage from India-WRIS
+(`77c_fetch_wris_reservoir.py`, fetching), its April–May change taken out of the target, then the fit repeated with
+the corrected join. Running meanwhile: E8z1–3, the corrected join with $s_{d2}$ pinned at its prior, to see how far
+from GRACE a physically usual storativity leaves the model.
+
 ## 13. Use-cases: methods and sample results
 
 *Why this section.* The model exists to answer questions that a Gram Sabha, a facilitator or a block planner asks
