@@ -7,7 +7,7 @@ shown to be small (CWC bulletins). Soil water is the other part: if the soil is 
 counts it and the model, which compares groundwater alone, would fit it as groundwater. Three products are taken
 because each is a model with its own rain and its own soil, and none sees irrigation well:
   era5   ERA5 (ECMWF reanalysis, 0.25 deg, 4 layers to 2.89 m), anonymous, Google's public copy (ARCO-ERA5)
-  gldas  GLDAS-2.1 Noah monthly (NASA, 0.25 deg, 4 layers to 2 m), NASA GES DISC, Earthdata token
+  gldas  GLDAS-2.1 Noah monthly (NASA, 0.25 deg, 4 layers to 2 m), NASA Harmony subsetter, Earthdata token
   smap   SMAP Level 4 (SPL4SMGP v8: satellite L-band assimilated into the Catchment model, 9 km, root zone 0-1 m and
          whole profile), NASA Harmony subsetter, Earthdata token
 
@@ -21,8 +21,8 @@ in the dry season, and April-May means over twelve samples are what the GRACE co
 Outputs: <root>/data/raw/soil_moisture/<product>/..., and <root>/data/processed/soil_moisture_KRU.csv (summary).
 
 The token: read from the key file inside the one function that sends it, sent as a Bearer header, only to the host
-of that product (harmony.earthdata.nasa.gov, hydro1.gesdisc.eosdis.nasa.gov), over https, never printed; a
-redirect to any other host is not followed.
+harmony.earthdata.nasa.gov (both NASA products are cut there), over https, never printed. Harmony hands results out
+as signed links on a storage host: those are fetched WITHOUT the token.
 """
 import json
 import sys
@@ -41,7 +41,7 @@ Y0, Y1 = int(ARGS.get("from", 2016)), int(ARGS.get("to", 2026))
 BOX = dict(lat0=14.75, lat1=19.5, lon0=73.0, lon1=78.5)  # around the upper Krishna; the basin mask is applied later
 RAW = ROOT / "data" / "raw" / "soil_moisture"
 DAYS = (1, 6, 11, 16, 21, 26)
-TOKEN_HOSTS = {"harmony.earthdata.nasa.gov", "hydro1.gesdisc.eosdis.nasa.gov"}
+TOKEN_HOSTS = {"harmony.earthdata.nasa.gov"}
 
 
 def get(url, host, stream=False, timeout=300):
@@ -59,13 +59,27 @@ def get(url, host, stream=False, timeout=300):
         return -2, type(e).__name__.encode(), None
 
 
+def get_open(url):
+    """A result link that Harmony hands out on a storage host (a signed, time-limited address): fetched with NO
+    token. WHY: the token belongs to NASA's login only; a signed link carries its own permission."""
+    import requests
+    h = urlsplit(url).hostname or ""
+    if urlsplit(url).scheme != "https" or not h.endswith((".cloudfront.net", ".amazonaws.com", ".earthdatacloud.nasa.gov")):
+        return -4, f"result link on an unexpected host ({h}): not fetched".encode()
+    try:
+        r = requests.get(url, timeout=600)
+        return r.status_code, r.content
+    except Exception as e:
+        return -2, type(e).__name__.encode()
+
+
 def follow(url, host, hops=6):
     """Follow redirects by hand while they stay on `host`."""
     for _ in range(hops):
         st, body, loc = get(url, host)
         if st in (301, 302, 303, 307, 308) and loc:
             if urlsplit(loc).hostname != host:
-                return st, f"redirect to another host ({urlsplit(loc).hostname}): not followed".encode()
+                return get_open(loc)
             url = loc
             continue
         return st, body
@@ -81,8 +95,9 @@ def era5():
     import xarray as xr
     out = RAW / "era5"
     out.mkdir(parents=True, exist_ok=True)
-    ds = xr.open_zarr("gs://gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3", chunks=None,
-                      storage_options=dict(token="anon"))
+    # plain https to the public bucket: the gs:// route stalled on this machine (its sign-in check tries IPv6)
+    ds = xr.open_zarr("https://storage.googleapis.com/gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3",
+                      chunks=None, consolidated=True)
     vs = [f"volumetric_soil_water_layer_{k}" for k in (1, 2, 3, 4)]
     last = pd.Timestamp(ds.attrs.get("valid_time_stop", str(ds.time.values[-1])))
     print(f"ERA5 (ARCO) open; valid to {last.date()}; variables present: {[v for v in vs if v in ds]}", flush=True)
@@ -102,67 +117,35 @@ def era5():
     print(f"ERA5: {n} dates written")
 
 
-def gldas():
-    import io
-    import netCDF4
-    out = RAW / "gldas"
-    out.mkdir(parents=True, exist_ok=True)
-    host = "hydro1.gesdisc.eosdis.nasa.gov"
-    i0, i1 = int(round((BOX["lat0"] + 59.875) / 0.25)), int(round((BOX["lat1"] + 59.875) / 0.25))
-    j0, j1 = int(round((BOX["lon0"] + 179.875) / 0.25)), int(round((BOX["lon1"] + 179.875) / 0.25))
-    vs = ["SoilMoi0_10cm_inst", "SoilMoi10_40cm_inst", "SoilMoi40_100cm_inst", "SoilMoi100_200cm_inst",
-          "RootMoist_inst", "CanopInt_inst", "Rainf_f_tavg", "Evap_tavg", "Qs_acc", "Qsb_acc"]
-    ok = bad = 0
-    for y in range(Y0, Y1 + 1):
-        for m in range(1, 13):
-            f = out / f"gldas_noah025_{y}{m:02d}.nc4"
-            if f.exists():
-                continue
-            ce = ",".join(f"{v}[0:0][{i0}:{i1}][{j0}:{j1}]" for v in vs) + f",lat[{i0}:{i1}],lon[{j0}:{j1}]"
-            url = (f"https://{host}/opendap/GLDAS/GLDAS_NOAH025_M.2.1/{y}/GLDAS_NOAH025_M.A{y}{m:02d}.021.nc4.nc4?"
-                   + quote(ce, safe=",:"))
-            st, body = follow(url, host)
-            if st == 200 and body[:4] in (b"\x89HDF", b"CDF\x01", b"CDF\x02"):
-                f.write_bytes(body)
-                ok += 1
-            else:
-                bad += 1
-                if bad <= 3:
-                    print(f"  {y}-{m:02d}: status {st}; {body[:160] if body else b''}", flush=True)
-                if st in (401, 403) or (bad >= 6 and ok == 0):
-                    print("  stopping: not authorised or nothing works. If 401/403: the Earthdata account must "
-                          "approve the application NASA GESDISC DATA ARCHIVE.")
-                    return
-            time.sleep(0.5)
-    print(f"GLDAS: {ok} months written, {bad} failed")
-
-
-def smap():
-    out = RAW / "smap"
+def harmony(short, version, out, dates, window, tag):
+    """One subset request per date to NASA's Harmony service: the granule that starts in `window` of that date, cut
+    to the box. Used for SMAP L4 (3-hourly files: the 00 UTC one) and GLDAS Noah (monthly files)."""
     out.mkdir(parents=True, exist_ok=True)
     host = "harmony.earthdata.nasa.gov"
     import requests
     c = requests.get("https://cmr.earthdata.nasa.gov/search/collections.json",
-                     params=dict(short_name="SPL4SMGP", version="008"), timeout=60).json()["feed"]["entry"]
+                     params=dict(short_name=short, version=version), timeout=60).json()["feed"]["entry"]
+    if not c:
+        print(f"{short} v{version}: no such collection in CMR")
+        return
     cid = c[0]["id"]
-    print(f"SPL4SMGP v008 collection {cid}", flush=True)
+    print(f"{short} v{version} collection {cid}; {len(dates)} dates", flush=True)
     vs = ARGS.get("vars", "all")
-    days = sample_days()
-    days = [t for t in days if t >= pd.Timestamp(2015, 4, 1)]
     if ARGS.get("probe"):
-        days = days[-1:]
+        dates = dates[-1:]
     ok = bad = 0
-    for t in days:
-        f = out / f"smap_l4_{t:%Y%m%d}.nc4"
+    for t in dates:
+        f = out / f"{tag}_{t:%Y%m%d}.nc4"
         if f.exists():
             continue
+        t1 = t + window
         q = (f"subset=lat({BOX['lat0']}:{BOX['lat1']})&subset=lon({BOX['lon0']}:{BOX['lon1']})"
-             f"&subset=time(%22{t:%Y-%m-%d}T00:00:00Z%22:%22{t:%Y-%m-%d}T02:59:59Z%22)&maxResults=1"
+             f"&subset=time(%22{t:%Y-%m-%dT%H:%M:%S}Z%22:%22{t1:%Y-%m-%dT%H:%M:%S}Z%22)&maxResults=1"
              f"&format=application%2Fx-netcdf4&skipPreview=true")
         url = f"https://{host}/{cid}/ogc-api-coverages/1.0.0/collections/{quote(vs, safe=',')}/coverage/rangeset?{q}"
         st, body = follow(url, host)
         data = None
-        if st == 200 and body[:4] == b"\x89HDF":
+        if st == 200 and body[:4] in (b"\x89HDF", b"CDF\x01", b"CDF\x02"):
             data = body
         elif st == 200 and body[:1] == b"{":  # an asynchronous job: poll it, then take its data link
             job = json.loads(body)
@@ -174,13 +157,12 @@ def smap():
                 s2, b2 = follow(f"https://{host}/jobs/{jid}", host)
                 job = json.loads(b2) if s2 == 200 and b2[:1] == b"{" else job
             links = [l["href"] for l in job.get("links", []) if l.get("rel") == "data"]
-            if ARGS.get("probe"):
-                print("  job:", job.get("status"), job.get("message"), [urlsplit(h).hostname for h in links], flush=True)
-            if links and urlsplit(links[0]).hostname == host:
-                s3, b3 = follow(links[0], host)
-                data = b3 if s3 == 200 and b3[:4] == b"\x89HDF" else None
-            elif links:
-                print(f"  data link on another host ({urlsplit(links[0]).hostname}): not fetched", flush=True)
+            if ARGS.get("probe") or not links:
+                print("  job:", job.get("status"), str(job.get("message"))[:200], [urlsplit(h).hostname for h in links],
+                      flush=True)
+            if links:
+                s3, b3 = follow(links[0], host) if urlsplit(links[0]).hostname == host else get_open(links[0])
+                data = b3 if s3 == 200 and b3[:4] in (b"\x89HDF", b"CDF\x01", b"CDF\x02") else None
         if data:
             f.write_bytes(data)
             ok += 1
@@ -194,6 +176,7 @@ def smap():
         if ARGS.get("probe") and data:
             import netCDF4
             d = netCDF4.Dataset(str(f))
+            print(f"  {f.name}: {len(data)} bytes")
 
             def walk(g, pre=""):
                 for k, v in g.variables.items():
@@ -201,7 +184,21 @@ def smap():
                 for k, gg in g.groups.items():
                     walk(gg, pre + k + "/")
             walk(d)
-    print(f"SMAP: {ok} dates written, {bad} failed")
+    print(f"{short}: {ok} dates written, {bad} failed")
+
+
+def gldas():
+    # the old address (hydro1 OPeNDAP) answers 410 Gone: GES DISC moved its services to the Earthdata Cloud, so the
+    # monthly files are cut by Harmony like SMAP's
+    now = pd.Timestamp.utcnow().tz_localize(None)
+    dates = [pd.Timestamp(y, m, 1) for y in range(Y0, Y1 + 1) for m in range(1, 13)
+             if pd.Timestamp(y, m, 1) < now - pd.Timedelta(days=75)]
+    harmony("GLDAS_NOAH025_M", "2.1", RAW / "gldas", dates, pd.Timedelta(days=27), "gldas_noah025")
+
+
+def smap():
+    days = [t for t in sample_days() if t >= pd.Timestamp(2015, 4, 1)]
+    harmony("SPL4SMGP", "008", RAW / "smap", days, pd.Timedelta(hours=2, minutes=59, seconds=59), "smap_l4")
 
 
 def summary():
@@ -219,7 +216,7 @@ def summary():
     for f in sorted((RAW / "gldas").glob("*.nc4")):
         x = xr.open_dataset(f)
         a = float((x.SoilMoi0_10cm_inst + x.SoilMoi10_40cm_inst + x.SoilMoi40_100cm_inst).mean())
-        rows.append(dict(product="gldas", date=pd.Timestamp(f.stem[-6:] + "15").date(), top1m_mm=a,
+        rows.append(dict(product="gldas", date=(pd.Timestamp(f.stem[-8:]) + pd.Timedelta(days=14)).date(), top1m_mm=a,
                          below_mm=float(x.SoilMoi100_200cm_inst.mean())))
     out = pd.DataFrame(rows)
     out.round(1).to_csv(ROOT / "data" / "processed" / "soil_moisture_KRU.csv", index=False)
