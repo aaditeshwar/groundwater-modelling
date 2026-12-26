@@ -1617,6 +1617,33 @@ fortnightly), and E8t passes the GRACE limit by 0.2 mm/yr. Storage totals and th
 therefore to be quoted as ranges across starts. Open: the recharge factor is at its cap (median 1.97 of 2); why the
 starts differ (kinks at $d_0$ and the surface, derivative step); the 25 mm of quick runoff in November–May.
 
+*The cap on the recharge factor (E8v, E8w; 26 December, 09:40) — tried, E8t kept.* E8t's setup with the cap at 1.5
+(E8v1–3) and at 3 (E8w1–3), three starts each.
+
+| | E8t (cap 2) | cap 1.5, three starts | cap 3, three starts (lowest cost: E8w3) |
+|---|---|---|---|
+| Final cost | 21,160 | 21,628–21,772 | 20,766–21,023 (20,766) |
+| Wells, districts left out: all / deep (m) | 3.96 / 6.01 | 3.98–4.01 / 6.15–6.25 | 3.90–3.95 / 5.88–5.94 (3.90 / 5.88) |
+| GRACE, % from 33.8 mm/yr | −9.5 | −26 to −36 | −15 to +7 (+7.0) |
+| Median recharge factor; regions at the cap (of 12) | 1.97; 7 | 1.29–1.47; 5–6 | 2.15–2.61; 2–3 |
+| Quick runoff from full stores: 705 high MWS / rest, mm/yr | 304 / 17 | 275–288 / 10 | 257–353 / 31–36 |
+
+A lower cap fits worse and leaves storage far below GRACE; a higher cap fits better (E8w3 against E8t, paired
+bootstrap: wells with districts left out −0.07 m, 90% range −0.13 to −0.01; deep −0.13, −0.23 to −0.04) and passes
+the adoption rule. It is *not adopted*, on a check the rule does not hold: its rain recharge is not plausible in
+basalt. The model's rain recharge is the factor times CGWB's assessed figure, so the factor is the ratio to CGWB: 1.9
+over hard rock in E8t, 2.6 in E8w3, about 3 in all three basalt regions, where rain recharge becomes 26–29% of rainfall
+below 1,000 mm (17–20% in E8t; CGWB's own figures give 8–9%). In E8w3 14% of MWS recharge more than 30% of their
+rainfall (2.5% in E8t). The factor is also not pinned (median 2.15–2.61 across starts). Neither cap removes the
+quick runoff from full stores, which stays concentrated in the same 705 MWS.
+
+*Lead: recharge counted twice.* CGWB's "other sources" (canal seepage, tanks and ponds, conservation structures,
+return flow of surface irrigation; 55 mm a year over hard rock, with the groundwater-irrigation return already taken
+out) is added on top of the model's own seepage from water bodies and channels (35–40 mm; 111–213 mm in granite and
+sedimentary rock above 1,000 mm). Tanks, ponds and structures are in both. That is of the size of the water leaving
+full stores (61 mm). Running: E8x1–3, E8t's setup without the CGWB other-source recharge (`OTHER_RECHARGE=0`), three
+starts. Not yet checked: CGWB blocks are matched to MWS by name, and 193 names occur under more than one state.
+
 ## 13. Use-cases: methods and sample results
 
 Which calibrated run and which query-time switches each use-case uses, and why, is kept in one table in
