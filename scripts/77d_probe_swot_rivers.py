@@ -177,7 +177,7 @@ def place(f_pos, reaches):
     for n_, rid in enumerate(todo):
         try:
             r = S.get(HYDROCRON, params={"feature": "Reach", "feature_id": rid, "start_time": "2024-01-01T00:00:00Z",
-                                         "end_time": "2024-12-31T00:00:00Z", "output": "csv",
+                                         "end_time": "2024-12-31T00:00:00Z",
                                          "fields": "reach_id,time_str,p_lon,p_lat,p_width"},
                       headers={"Accept": "text/csv"}, timeout=40)
             if r.status_code == 200 and "p_lon" in r.text[:200]:

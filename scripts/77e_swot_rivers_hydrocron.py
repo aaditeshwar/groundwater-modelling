@@ -149,14 +149,18 @@ def sword_reaches(f_out, c, km):
 
 def series(folder, reaches):
     folder.mkdir(parents=True, exist_ok=True)
-    todo = [r for r in reaches if not (folder / f"{r}.csv").exists()]
+    # a file that is empty is not trusted (26 Dec: every request had been refused and was saved as "no data")
+    reaches = [r for r in reaches if not (folder / f"{r}.nodata").exists()]
+    todo = [r for r in reaches if not (folder / f"{r}.csv").exists() or (folder / f"{r}.csv").stat().st_size == 0]
+    end = time.strftime("%Y-%m-%dT00:00:00Z")
+    shown = 0
     print(f"series: {len(reaches) - len(todo)} saved, {len(todo)} to ask")
     bad, fi = 0, 0
     for n_, rid in enumerate(todo):
         try:
             r = S.get(HYDROCRON, params={"feature": "Reach", "feature_id": rid, "start_time": "2023-07-01T00:00:00Z",
-                                         "end_time": "2026-12-31T00:00:00Z", "output": "csv", "fields": FIELDS[fi]},
-                      headers={"Accept": "text/csv"}, timeout=60)
+                                         "end_time": end, "fields": FIELDS[fi]},
+                      headers={"Accept": "text/csv"}, timeout=60)  # no output=: it is refused with this Accept
             if r.status_code == 200 and r.text.lstrip().startswith("reach_id"):
                 (folder / f"{rid}.csv").write_text(r.text)
                 bad = 0
@@ -164,9 +168,14 @@ def series(folder, reaches):
                 fi += 1
                 print(f"  field list refused ({r.text[:160]!r}); using {FIELDS[fi]}")
                 todo.append(rid)
-            elif r.status_code == 400:  # no observations of this reach
-                (folder / f"{rid}.csv").write_text("")
+            elif r.status_code == 400 and "no data" in r.text.lower() or "not found" in r.text.lower():
+                (folder / f"{rid}.nodata").write_text(r.text[:300])  # no observations of this reach
                 bad = 0
+            elif r.status_code == 400:
+                bad += 1
+                if shown < 5:
+                    shown += 1
+                    print(f"  {rid}: http 400 {r.text[:300]!r}")
             else:
                 bad += 1
                 if bad <= 3:
