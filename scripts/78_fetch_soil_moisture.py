@@ -37,6 +37,11 @@ MODE = sys.argv[1]
 ROOT = Path(sys.argv[2])
 ARGS = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
 KEY = sys.argv[sys.argv.index("--key-file") + 1] if "--key-file" in sys.argv else None
+if KEY is None:
+    # the key's usual place beside the project folders (27 Dec 2026, at the user's request, so that a stopped fetch can
+    # be restarted without naming the file on the command line). Only its existence is checked here; it is read in get().
+    _k = ROOT.resolve().parents[2] / "useful-water-datasets" / "earthdata-key.txt"
+    KEY = str(_k) if _k.exists() else None
 Y0, Y1 = int(ARGS.get("from", 2016)), int(ARGS.get("to", 2026))
 BOX = dict(lat0=14.75, lat1=19.5, lon0=73.0, lon1=78.5)  # around the upper Krishna; the basin mask is applied later
 RAW = ROOT / "data" / "raw" / "soil_moisture"
@@ -50,6 +55,8 @@ def get(url, host, stream=False, timeout=300):
     u = urlsplit(url)
     if u.scheme != "https" or u.hostname != host or host not in TOKEN_HOSTS or u.username:
         return -1, None, None
+    if KEY is None:
+        return -5, b"no key file found: pass --key-file", None
     try:
         tok = Path(KEY).read_text().strip().split()[-1]
         r = requests.get(url, headers={"Authorization": "Bearer " + tok}, allow_redirects=False, timeout=timeout)
