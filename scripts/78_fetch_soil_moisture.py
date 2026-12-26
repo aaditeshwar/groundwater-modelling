@@ -115,10 +115,11 @@ def era5():
                     continue
                 if r.status_code == 200:
                     return r.content
-                if r.status_code in (403, 404):
-                    raise KeyError(k)
+                if r.status_code == 404:
+                    raise KeyError(k)  # truly absent: zarr asks for optional keys
                 time.sleep(3)
-            raise KeyError(k)
+            # NOT KeyError: zarr would take a failed read for a missing chunk and fill it with blanks, silently
+            raise RuntimeError(f"could not read {k} after 4 tries")
 
         def __contains__(self, k):
             try:
@@ -153,6 +154,9 @@ def era5():
         if f.exists() or not days:
             continue
         x = ds[vs].sel(time=days).sel(**sl).load()
+        blank = [v for v in vs if bool(x[v].isnull().all(("latitude", "longitude")).any())]
+        if blank:
+            sys.exit(f"  {y}: blank fields in {blank}: not saved, run again")
         x.to_netcdf(f)
         n += len(days)
         print(f"  {y}: {len(days)} dates, grid {x.sizes['latitude']} x {x.sizes['longitude']} -> {f.name}", flush=True)
