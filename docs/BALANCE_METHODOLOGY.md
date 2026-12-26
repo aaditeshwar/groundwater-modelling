@@ -1,9 +1,9 @@
 # A closed seasonal water balance for rural micro-watersheds: methodology
 
-Version 6, 2026-12-24 (adds §13, all use-cases with methods and sample results, including the what-if use-cases
-U4–U6; streamflow time series and the depth-clip finding in §12.5). Version 5 added §12.5, the first basin runs on the
-upper Krishna. Version 4 (2026-12-23) added §12, basin scale and streamflow; Appendix A, the MWS drainage
-graph and gauge matching; and Appendix B, all datasets. Full description of the method, with notation, equations, estimation at each step and the
+Version 7, 2026-12-26: §12.5–12.9 rewritten as the sequence of steps by which the basin model was arrived at, with
+the data errors found on the way (§12.6) and the rule by which a fit is chosen (§12.8); §13 rewritten on the current
+default, with a figure for a community and a basin map for each use-case. Earlier versions added the basin scale and
+streamflow (§12), the MWS drainage graph and gauge matching (Appendix A) and the datasets (Appendix B). Full description of the method, with notation, equations, estimation at each step and the
 reasons for each choice. How to run it: `BALANCE_PROCESS_FLOW.md`. Term tables, audits and run-by-run results:
 `WATER_BALANCE.md`. Equations are written in LaTeX (`$…$`, `$$…$$`); the figures are embedded from `docs/figures/`.
 A typeset copy is `BALANCE_METHODOLOGY.pdf` (pandoc + XeLaTeX; `sh build_pdf.sh` in `docs/`).
@@ -605,6 +605,9 @@ swings; (iii) granite-gneiss 750–1000 mm needs its own look (7 tehsils with ne
 
 ## 11. Limits and next steps
 
+These are the limits of the pilot fit on 40 scattered tehsils (§10). They led to the basin model of §12, whose own
+open issues are in §12.9.
+
 - The free-running model drifts at some wells by 1-2 m a year (fig_well_timeseries), because a small yearly imbalance
   (tens of mm) becomes metres where Sy is 1-3%; per-well net yearly change is predicted with r = 0.09. Anchoring to
   observed levels (resets) addresses this for monitored MWS; harmonic targets did not (§8).
@@ -649,8 +652,9 @@ The well fit and its checkpoint (batch 4, commit `a0aea9f`) are kept; the basin 
 
 **Unit.** One sub-basin of the CoRE basin table at a time. The Krishna (basin `04`, 21,007 MWS, 259,112 km²) has seven
 sub-basins. Upper Bhima (`BHU`, holding five pilot tehsils) was planned first; upper Krishna (`KRU`) was run first
-instead, because six of its gauges have under 31% of their catchment above dams and can serve as baseflow targets
-(§12.5).
+instead, because six of its gauges have under 31% of their catchment above dams and looked usable as baseflow
+targets. Several of them proved to be stations that observe only in the monsoon (§12.6), so the basin's dry-season
+drainage is now constrained through a prior learned from gauges across the Krishna (§12.7).
 
 | Sub-basin | MWS | Pilot tehsils (pilot MWS) |
 |---|---|---|
@@ -695,10 +699,12 @@ $$r^{Q}_{g,y,s} = w_Q\,\big(\log(\hat B_{g,y,s}+\epsilon) - \log(B_{g,y,s}+\epsi
 
 on the log scale because baseflow ranges over three orders of magnitude between the Western Ghats and the dry
 interior. $\epsilon = 1$ mm per season, so seasons with almost no flow do not dominate (the score is on
-$\log(\text{mm}+1)$); the weight $w_Q$ (`STREAMFLOW`) scales the gauge block against the wells, and 1, 3 and 10 were
-tried (§12.5). Only gauges with at most 31% of their catchment above dams (`GAUGE_MAX_DAMS`), and only water years
+$\log(\text{mm}+1)$); the weight $w_Q$ (`STREAMFLOW`) scales the gauge block against the wells. Only gauges with at most 31% of their catchment above dams (`GAUGE_MAX_DAMS`), and only water years
 with at least 80% daily coverage, enter the fit; at regulated gauges dry-season flow is mostly reservoir release. The other gauges
-serve as checks on the flood season and on the annual water balance.
+serve as checks on the flood season and on the annual water balance. A third condition was added later: zeros of
+a station that has stopped observing are missing, not zero (§12.6). In KRU only 4 gauge-seasons pass all three, so
+this block carries almost no weight there; the term stays in the model for basins whose gauges observe through the
+dry season.
 
 ### 12.4 Streamflow and dam data, first results (Krishna)
 
@@ -716,23 +722,22 @@ the Western Ghats (Mahishi, Hariharapura, Kalmane), Talikot on the Doni and Nava
 **Baseflow.** Daily discharge separated with the Lyne–Hollick filter (three passes, α = 0.925), the Eckhardt filter as
 a check (`87`). Median over years with good coverage:
 
-| Gauge (river) | Catchment (km²) | Above dams | Flow (mm/yr) | Baseflow index | Dry-season baseflow (mm/day) |
-|---|---|---|---|---|---|
-| Hariharapura (Tunga) | 660 | 0% | 3,871 | 0.53 | 1.61 |
-| Mahishi (Tunga) | 1,384 | 0% | 4,392 | 0.41 | 0.74 |
-| Kalmane (Tunga) | 207 | 0% | 4,536 | 0.39 | 1.24 |
-| Talikot (Doni) | 2,391 | 0% | 79 | 0.16 | 0.018 |
-| Vijayawada (Krishna) | 251,602 | 97% | 74 | 0.07 | 0.000 |
+| Gauge (river) | Catchment (km²) | Above dams | Flow (mm/yr) |
+|---|---|---|---|
+| Hariharapura (Tunga) | 660 | 0% | 3,871 |
+| Mahishi (Tunga) | 1,384 | 0% | 4,392 |
+| Kalmane (Tunga) | 207 | 0% | 4,536 |
+| Talikot (Doni) | 2,391 | 0% | 79 |
+| Vijayawada (Krishna) | 251,602 | 97% | 74 |
 
-The contrast is the point of the target: the wet basalt and granite of the Ghats keep rivers flowing through the dry
-season, the semi-arid interior almost not at all. The median baseflow index is 0.22 at gauges with under 30% of their
-catchment above dams and 0.20 at gauges above 85%; the filter does not separate release from baseflow, so the
-regulated gauges are not used as baseflow targets.
+The filter does not separate reservoir release from baseflow, so regulated gauges are not used as baseflow targets.
+Baseflow indices and dry-season baseflow per gauge were first computed before the closed-station zeros were found
+(§12.6) and are not given here; they are to be recomputed on the screened record.
 
 **Google flood-forecasting reanalysis (GRRR).** Modelled daily flow (2015–2026) at 1,918 outlets in the Krishna; 1,854
 match an MWS on the graph within 30% of their raster catchment (`88`). At 38 CWC gauges a GRRR outlet sits within 5 km
-with a raster catchment within 25%: median ratio GRRR/CWC 0.88 for mean flow and 0.92 for the dry season, median
-correlation of log daily flows 0.67. But at several gauges the paired outlet carries far less water than the river
+with a raster catchment within 25%: median ratio GRRR/CWC 0.88 for mean flow, median
+correlation of log daily flows 0.67 (the dry-season comparison is to be redone on the screened record). But at several gauges the paired outlet carries far less water than the river
 (Melaganur 0.001, Arjunwad 0.002, Yadgir 0.004 of CWC): those outlets are small HydroBASINS sub-basins beside the main
 river, and the raster check cannot tell them from the river itself. GRRR's own upstream area (HydroBASINS `UP_AREA`)
 is needed to pair outlets reliably; until then GRRR is a check only. GRRR knows no reservoirs, so it is closest to CWC
@@ -743,926 +748,191 @@ at undammed gauges (Mahishi 0.97, Kalmane 0.82 for mean flow). Chuphal & Mishra'
 its record is set aside until checked. Nandre (Yerala) matches no MWS: the raster gives 3,024 km² at the gauge, the
 Yerala's area just above its mouth, while the lowest Yerala MWS has its outlet on the Krishna.
 
-### 12.5 First basin runs: upper Krishna (KRU)
+### 12.5 How the upper-Krishna model was arrived at
 
-**Set-up.** All 4,515 MWS of KRU are simulated together, with every neighbour in the model and drainage routed down
-the graph. The targets are 3,307 seasonal changes at 449 wells in 60 tehsils (2,894 at shallow-store wells, 413 at
-deep-store wells), and 67 dry-season baseflow values at six gauges with at most 31% of their catchment above dams:
-Karad (Krishna, 29%), Warunji (Koyna, 18%), Samdoli (Warna, 30%), Sadalga (Dudhganga, 12%), Targaon (Krishna, 20%) and
-Talikot (Doni, 0%). A seventh, Navalgund, has no season with enough daily coverage. Each run starts from CLOSED5.
+*Why this section.* The basin model was not designed in one step. It was built by changing one thing at a time,
+keeping a change only when it was right in kind and no worse on data the fit had not seen. This section gives that
+sequence: what was changed, why, and what it did. Changes that were tried and set aside are listed with the reason,
+because a negative result is also a result. Runs whose verdict rested on data later found to be wrongly used are
+left out; the data errors themselves are in §12.6.
 
-The spatial test is harsher than in §10: each of the 13 districts is left out in turn (`LOO_GROUP=district`), not one
-tehsil, because neighbouring tehsils in a basin share flows and would leak information to each other. The temporal test
-fits 2017–21 and predicts the later years. Baseflow is scored on the temporal fit at the gauges themselves (a gauge's
-catchment spans several districts, so it has no spatial score). Errors in m (wells) and in $\log(\text{mm}+1)$ per
-season (gauges); skill is against predicting no change.
+**Set-up.** All 4,515 MWS of the upper Krishna (KRU) are simulated together, every neighbour in the model and
+drainage routed down the graph of MWS (Appendix A). The targets are 3,307 seasonal changes at 449 wells in 60
+tehsils (2,894 at open wells and shallow tube wells, 413 at borewells).
 
-| Run | Change | All wells, spatial: RMSE / r / skill | Shallow | Deep | All wells, temporal | Baseflow: RMSE / bias / r / KGE |
-|-------|------------------|------------------|----------------|----------------|-----------|--------------------|
-| E0 | B4 parameters transferred, no refit | 4.83 / 0.29 / −0.11 | 4.11 / 0.37 / 0.00 | 8.25 / 0.10 / −0.37 | – | 3.22 / +3.09 / 0.46 / −4.93 |
-| E1 | refit on KRU wells, gauges scored only | 4.16 / 0.43 / 0.18 | **3.51** / **0.51** / **0.27** | 7.20 / 0.31 / −0.04 | **3.16** / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
-| E2 | + baseflow block, $w_Q = 1$ (`STREAMFLOW=1`) | **4.05** / **0.47** / **0.22** | 3.53 / 0.51 / 0.26 | **6.66** / **0.41** / **0.11** | 3.19 / 0.54 | 2.65 / +2.44 / 0.36 / −3.68 |
-| E2w3 | + $w_Q = 3$ | 4.24 / 0.40 / 0.15 | 3.67 / 0.45 / 0.20 | 7.03 / 0.40 / 0.01 | 3.32 / 0.46 | 1.01 / +0.25 / 0.17 / −0.21 |
-| E2w10 | + $w_Q = 10$ | 4.15 / 0.42 / 0.18 | 3.67 / 0.45 / 0.20 | 6.61 / 0.44 / 0.13 | 3.29 / 0.48 | **0.92** / **+0.06** / **0.45** / **0.03** |
-| E1t | E1 with single tehsils left out | 4.30 / 0.38 / 0.12 | 3.49 / 0.53 / 0.28 | 7.93 / 0.17 / −0.26 | 3.16 / 0.55 | 3.23 / +3.10 / 0.40 / −4.93 |
-| *E3g* | *E2 + $k$ per gauge catchment (`K_RE=gauge`)* | 4.29 / 0.39 / 0.12 | 3.59 / 0.48 / 0.24 | 7.54 / 0.26 / −0.14 | 3.19 / 0.54 | 2.18 / +1.84 / 0.22 / −2.58 |
-| *E3t* | *E2 + $k$ per tehsil (`K_RE=tehsil`)* | 4.27 / 0.38 / 0.13 | 3.61 / 0.48 / 0.23 | 7.40 / 0.28 / −0.10 | 3.25 / 0.51 | 2.71 / +2.53 / 0.26 / −3.91 |
-| E3g3 | $k$ per gauge catchment, $w_Q = 3$ | 4.10 / 0.45 / 0.20 | 3.66 / 0.45 / 0.21 | 6.36 / 0.48 / 0.19 | 3.30 / 0.49 | 0.96 / +0.34 / 0.44 / −0.12 |
-| E3g10 | $k$ per gauge catchment, $w_Q = 10$ | **4.05** / **0.47** / **0.22** | 3.60 / 0.48 / 0.23 | 6.40 / 0.48 / 0.18 | 3.26 / 0.50 | 0.88 / +0.12 / 0.51 / 0.14 |
-| E3g10c | E3g10 + channel seepage capped (`CHANNEL_CAP=0.2`): KRU default | 4.12 / 0.43 / 0.21 | 3.67 / 0.45 / 0.20 | 6.45 / 0.44 / 0.17 | 3.30 / 0.48 | **0.77** / **+0.07** / **0.64** / **0.36** |
-| *E3g10cs* | *E3g10c + SPILL* | 4.24 / 0.38 / 0.15 | 3.74 / 0.41 / 0.17 | 6.77 / 0.29 / 0.08 | 3.32 / 0.47 | 1.38 / +0.75 / 0.26 / −0.61 |
-| *E3g10csK* | *E3g10cs + monsoon in the gauge target (109 gauge-seasons)* | 4.49 / 0.31 / 0.04 | 4.09 / 0.31 / 0.01 | 6.63 / 0.35 / 0.12 | 3.37 / 0.45 | 1.80 / +0.19 / 0.68 / 0.40 |
-| *E3t10* | *$k$ per tehsil, $w_Q = 10$* | 4.16 / 0.42 / 0.18 | 3.68 / 0.44 / 0.20 | 6.59 / 0.43 / 0.13 | 3.29 / 0.48 | 0.79 / +0.18 / 0.63 / 0.32 |
-| *E1s* | *E1 + SPILL* | 4.14 / 0.44 / 0.18 | 3.52 / 0.51 / 0.27 | 7.10 / 0.32 / −0.01 | 3.19 / 0.54 | 3.63 / +3.49 / 0.18 / −5.69 |
-| *E2w10s* | *E2w10 + SPILL* | 4.73 / 0.25 / −0.07 | 3.83 / 0.38 / 0.13 | 8.74 / 0.09 / −0.53 | 3.32 / 0.47 | 1.99 / +1.29 / −0.14 / −1.70 |
-| *E3g3s* | *E3g3 + SPILL* | 4.15 / 0.44 / 0.18 | 3.67 / 0.45 / 0.20 | 6.57 / 0.43 / 0.14 | 3.30 / 0.50 | 2.47 / +2.01 / −0.21 / −3.00 |
-| *E2w10sK* | *E2w10 + SPILL + monsoon in the gauge target (109 gauge-seasons)* | 4.32 / 0.35 / 0.11 | 3.69 / 0.43 / 0.19 | 7.34 / 0.22 / −0.08 | 3.29 / 0.48 | 1.74 / +0.54 / **0.72** / **0.49** |
-| *S1syd* | *E3g10c, hard-rock specific yield halved (`SY_HR_SCALE=0.5`)* | 4.27 / 0.38 / 0.13 | 3.80 / 0.40 / 0.14 | 6.70 / 0.34 / 0.10 | – | 0.75 / +0.13 / 0.69 / 0.37 |
-| *S2rchd* | *E3g10c, rain-recharge factor fitted (`ANCHOR=none`)* | **4.04** / **0.47** / **0.22** | **3.50** / **0.52** / **0.28** | 6.73 / 0.37 / 0.09 | – | 0.79 / +0.16 / 0.64 / 0.28 |
-| *S3shrd* | *E3g10c, well factor shrunk less (`K_SHRINK=2`)* | 4.17 / 0.41 / 0.17 | 3.67 / 0.44 / 0.20 | 6.69 / 0.39 / 0.10 | – | 0.80 / +0.12 / 0.61 / 0.30 |
-| *S4rchK* | *S2rchd + monsoon in the gauge target, $w_Q = 3$ (109 gauge-seasons)* | 4.21 / 0.42 / 0.15 | 3.53 / 0.51 / 0.26 | 7.41 / 0.31 / −0.10 | – | 2.51 / +0.36 / −0.12 / −0.37 |
-| E5scr | E3g10c with regulated gauges screened out (`GAUGE_SCREEN=1`; 4 gauges, 37 gauge-seasons): new KRU default | 4.08 / 0.45 / 0.21 | 3.59 / 0.48 / 0.24 | 6.56 / 0.39 / 0.14 | – | 0.84 / +0.08 / 0.39 / −0.01 |
-| *S2scr* | *E5scr, rain-recharge factor fitted* | 4.93 / 0.31 / −0.16 | 3.62 / 0.47 / 0.22 | 10.14 / 0.19 / −1.06 | – | 0.80 / +0.12 / 0.55 / 0.11 |
-| E5scrA1 | E5scr on the dataset's MWS links (`91 --dataset`; plan A1) | 4.08 / 0.45 / 0.21 | 3.59 / 0.48 / 0.24 | 6.56 / 0.39 / 0.14 | 3.20 / 0.53 | 0.84 / +0.08 / 0.39 / −0.01 |
-| *E6lat* | *E5scr + deep-store lateral flow (`DEEP_LAT=1`)* | 4.06 / 0.46 / 0.21 | 3.55 / 0.50 / 0.25 | 6.61 / 0.39 / 0.12 | 3.20 / 0.53 | 0.85 / +0.07 / 0.37 / −0.04 |
-| *E6well* | *E5scr + pumping limited by well depth (`WELL_LIMIT=1`), MI6 matched by tehsil name only* | 4.05 / 0.46 / 0.22 | 3.60 / 0.48 / 0.23 | 6.35 / 0.44 / 0.19 | 3.25 / 0.51 | 0.85 / +0.07 / 0.34 / −0.04 |
-| *E6* | *both, name-only matching* | 4.07 / 0.45 / 0.21 | 3.57 / 0.49 / 0.24 | 6.58 / 0.39 / 0.13 | 3.21 / 0.53 | 0.86 / +0.07 / 0.32 / −0.07 |
-| *E6well2* | *E6well, MI6 matched by state and tehsil with spelling aliases* | 4.09 / 0.44 / 0.20 | 3.58 / 0.49 / 0.24 | 6.64 / 0.34 / 0.11 | 3.23 / 0.52 | 0.85 / +0.10 / 0.38 / −0.02 |
-| *E62* | *both, corrected matching* | 4.38 / 0.35 / 0.09 | 3.85 / 0.39 / 0.12 | 7.05 / 0.26 / 0.00 | 3.26 / 0.51 | 0.86 / +0.08 / 0.34 / −0.05 |
-| *E6well3* | *E6well2, shallow tube wells with the shallow store, wells weighted by water pumped, depth spread at least 15%* | 4.11 / 0.43 / 0.19 | 3.61 / 0.47 / 0.23 | 6.65 / 0.35 / 0.11 | 3.23 / 0.52 | 0.85 / +0.09 / 0.37 / −0.03 |
-| *E6b1* | *E5scr + a bottom to the hard-rock shallow store (`SHALLOW_BOTTOM=1`)* | 4.09 / 0.45 / 0.20 | 3.59 / 0.48 / 0.24 | 6.61 / 0.39 / 0.12 | 3.22 / 0.52 | 0.84 / +0.08 / 0.41 / 0.01 |
-| *E6b2* | *E6b1 + specific yield falling with depth (`SY_LAYERS=1`)* | 4.73 / 0.30 / −0.07 | 4.08 / 0.34 / 0.01 | 7.91 / 0.25 / −0.26 | 3.32 / 0.46 | 0.79 / +0.10 / 0.54 / 0.15 |
-| *E6b1b* | *E6b1 on the current code (shallow tube wells assigned per tehsil by depth; return flow cut with pumping)* | 4.07 / 0.46 / 0.21 | 3.58 / 0.49 / 0.24 | 6.55 / 0.43 / 0.14 | 3.24 / 0.52 | 0.85 / +0.09 / 0.39 / −0.02 |
-| *E7a* | *E5scr + stage-1 prior on node drainage (σ 1.9)* | 4.10 / 0.44 / 0.20 | 3.59 / 0.48 / 0.24 | 6.67 / 0.40 / 0.11 | 3.17 / 0.54 | 0.85 / +0.10 / 0.40 / −0.02 |
-| *E7b* | *E7a + rain-recharge factor fitted (`ANCHOR=none`)* | **3.89** / **0.52** / **0.28** | **3.49** / **0.53** / **0.28** | **5.99** / **0.53** / **0.28** | 3.19 / 0.54 | 0.80 / +0.13 / 0.55 / 0.10 |
-| *E7d* | *E7b + GRACE (weight 1)* | 3.92 / 0.51 / 0.27 | 3.48 / 0.53 / 0.28 | 6.16 / 0.48 / 0.24 | 3.17 / 0.55 | 0.80 / +0.15 / 0.56 / 0.09 |
-| *E7f* | *E7b + GRACE (weight 100)* | 3.96 / 0.50 / 0.25 | 3.53 / 0.51 / 0.26 | 6.18 / 0.48 / 0.23 | 3.21 / 0.53 | 0.80 / +0.14 / 0.56 / 0.10 |
-| E7g | E7f with the recharge factor capped at 2 (`A_MAX=2`) | 4.00 / 0.48 / 0.24 | 3.55 / 0.50 / 0.25 | 6.29 / 0.47 / 0.21 | 3.23 / 0.53 | 0.80 / +0.13 / 0.56 / 0.09 |
-| *E7j* | *E7g + `SPILL=1` (water above the surface to the stream as drainage)* | 4.16 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.50 / 0.39 / 0.15 | 3.24 / 0.50 | 1.68 / +1.20 / 0.04 / −1.82 |
-| E7k | E7g + lateral flow capped (`LAT_CAP=1`): new KRU default | **3.93** / **0.51** / **0.26** | **3.50** / **0.52** / **0.27** | 6.15 / 0.50 / 0.24 | 3.18 / 0.54 | 0.80 / +0.14 / 0.56 / 0.09 |
-| *E7l* | *E7k + `SPILL_QUICK=1` (water above the surface booked as quick runoff)* | 3.96 / 0.50 / 0.25 | 3.51 / 0.52 / 0.27 | 6.28 / 0.48 / 0.21 | 3.20 / 0.54 | 0.80 / +0.14 / 0.57 / 0.09 |
-| *E7m* | *E7k, March–May recharge moved to the next monsoon (`Z_RECH=next`)* | **3.85** / **0.54** / **0.29** | **3.39** / **0.56** / **0.32** | 6.20 / 0.50 / 0.23 | 3.54 / 0.53 | 0.80 / +0.15 / 0.57 / 0.09 |
-| *E7n* | *E7k, March–May recharge dropped (`Z_RECH=none`)* | 4.01 / 0.49 / 0.23 | 3.54 / 0.51 / 0.26 | 6.42 / 0.44 / 0.17 | 3.96 / 0.48 | 0.81 / +0.12 / 0.55 / 0.07 |
-| *E7o* | *E7k, half the March–May recharge carried to the next monsoon, half lost (`Z_RECH=carry:0.5`)* | 3.88 / 0.53 / 0.28 | 3.37 / 0.57 / 0.33 | 6.39 / 0.47 / 0.18 | 3.76 / 0.51 | 0.80 / +0.12 / 0.55 / 0.09 |
-| *E7p* | *the same with a quarter carried (`carry:0.25`)* | 3.96 / 0.51 / 0.25 | 3.46 / 0.54 / 0.29 | 6.46 / 0.47 / 0.16 | 3.86 / 0.49 | 0.81 / +0.14 / 0.55 / 0.07 |
-| *E7q* | *E7k, channel seepage ramped over 1.5 m below $d_0$ (`CHANNEL_RAMP=1.5`)* | 3.98 / 0.49 / 0.25 | 3.53 / 0.51 / 0.26 | 6.26 / 0.49 / 0.21 | 3.19 / 0.54 | 0.80 / +0.14 / 0.57 / 0.09 |
-| *E7h* | *E5scr + shallow wells' May trends as a target (`SHALLOW_TREND=1`)* | 4.05 / 0.46 / 0.22 | 3.58 / 0.49 / 0.24 | 6.46 / 0.41 / 0.16 | 3.20 / 0.53 | 0.84 / +0.09 / 0.39 / −0.01 |
-| *E7i* | *E7g + `SHALLOW_TREND=1`* | 4.28 / 0.40 / 0.13 | 3.54 / 0.51 / 0.26 | 7.67 / 0.28 / −0.18 | 3.25 / 0.52 | 0.80 / +0.13 / 0.56 / 0.09 |
-| *E7c* | *E5scr + GRACE yearly storage (weight 1)* | 4.05 / 0.46 / 0.22 | 3.59 / 0.48 / 0.24 | 6.44 / 0.41 / 0.17 | 3.18 / 0.53 | 0.85 / +0.08 / 0.36 / −0.03 |
-| *E7e* | *E5scr + GRACE (weight 100)* | 4.09 / 0.45 / 0.20 | 3.58 / 0.49 / 0.24 | 6.62 / 0.40 / 0.12 | 3.20 / 0.53 | 0.83 / +0.10 / 0.43 / 0.01 |
-| *E6b3* | *E5scr + terrain: plain/non-plain indicator on the well factor (`AMP_EXTRA=thickness,terrain`) and ridge + slope share on $k$ (`K_COV=terrain`)* | 4.15 / 0.42 / 0.18 | 3.71 / 0.43 / 0.19 | 6.45 / 0.42 / 0.17 | 3.29 / 0.49 | 0.78 / +0.12 / 0.60 / 0.14 |
+**Tests.** Two tests on data the fit has not seen. *Districts left out:* each of the 13 districts is left out in
+turn and predicted; whole districts, not tehsils, because neighbouring tehsils in a basin share flows and would
+leak information to each other. *Later years:* the model is fitted on 2017–21 and predicts 2022–23. Errors are the
+RMSE of the seasonal change in metres. Whether a difference between two runs is larger than noise is judged by a
+paired bootstrap over tehsils (§12.8).
 
-**What the runs show.**
+**The steps.**
 
-- *B4's parameters do not carry over.* Transferred unchanged (E0), they predict the KRU wells worse than no change
-  (skill −0.11; deep-store wells −0.37), and they put several times too much baseflow in the rivers: a bias of +3.1 in
-  $\log(\text{mm}+1)$, so modelled (mm + 1) is about 22 times the observed. Parameters fitted on scattered tehsils in other
-  basins describe those tehsils, not a region.
-- *Refitting on the basin's own wells helps a lot (E1).* Spatial RMSE falls from 4.83 to 4.16 m and r rises from 0.29
-  to 0.43, even with whole districts left out. But fitting wells alone leaves the baseflow bias where it was (+3.10):
-  the wells cannot tell how much of the dry-season fall in head is drainage to rivers and how much is pumping (§6.1).
-- *Streamflow at weight 1 helps the wells too (E2).* The gauges lower the drainage coefficient $k$ in 12 of 13
-  regions (e.g. basalt 750–1000 mm 0.63 → 0.10, granite-gneiss < 750 mm 0.44 → 0.16) and raise the threshold $d_0$
-  (10 regions) and the exponent $\beta$ (12 regions) a little. Less drainage means more of the dry-season fall is pumping, and the left-out wells
-  improve: all wells 4.16 → 4.05 m, deep-store wells most (7.20 → 6.66 m, skill −0.04 → 0.11). Baseflow bias falls
-  from +3.10 to +2.44, still far too much flow. Temporal skill is unchanged (3.16 vs 3.19 m).
-- *At $w_Q = 3$ the baseflow level is right but the wells lose (E2w3).* The bias almost vanishes (+0.25; KGE
-  −4.93 → −0.21), but left-out wells get worse (4.24 m, r 0.40) and the baseflow correlation drops (0.36 → 0.17):
-  the fit lowers drainage everywhere without yet finding a pattern that suits both targets.
-- *At $w_Q = 10$ both targets are matched about as well as either alone (E2w10).* Baseflow is unbiased (+0.06) and
-  its correlation is the best of all runs (0.45); left-out wells are back to the E1 level (4.15 m against 4.16 m),
-  and deep-store wells are the best of all runs (6.61 m, skill 0.13). The fit gets there by a much smaller
-  drainage coefficient in every hard-rock region (median $k$ 0.47 in E1, 0.03 in E2w10) and a steeper recession
-  (exponent $\beta$ 1.0–1.2 → 1.9–2.7): drainage stays small until the water table nears the stream threshold
-  $d_0$ and then rises fast. No parameter sits at a bound, though $k$ in wet basalt (0.005) is close to zero. So the conflict at $w_Q = 3$ was a local compromise, not
-  a contradiction between the targets; with the gauges given enough weight the fit moves to a different shape of
-  recession that both accept.
-
-- *Drainage by group (E3).* At $w_Q = 1$, letting $k$ vary by tehsil or by gauge catchment makes the left-out wells
-  worse (4.27–4.29 m): with the wells dominating the fit, the group effects soak up well errors rather than real
-  differences, and a left-out district gets the regional value back. At $w_Q = 3$ the gauge effects help (E3g3):
-  the best left-out wells so far (4.10 m, r 0.45) and the best deep-store wells (6.36 m, skill 0.19), with baseflow
-  nearly unbiased (+0.34, r 0.44). Its gauge multipliers are all small (×0.02 to ×0.07), which says again that the
-  regional $k$ is too large everywhere rather than that catchments differ. The tehsil effects range from ×0.05
-  (Ramdurg) to ×5.6 (Gokak).
-
-- *Gauge-catchment drainage at $w_Q = 10$ gives the best wells (E3g10)*: 4.05 m, r 0.47, with dry-season baseflow
-  nearly unbiased (+0.12, r 0.51). Per-tehsil drainage at the same weight (E3t10) is a little worse on both.
-- *Capping channel seepage (E3g10c) is the working default for KRU.* It removes the cause of the flooded shallow
-  stores (below), costs 0.07 m on the left-out wells (4.12 m) and gives the best dry-season baseflow of all runs
-  (bias +0.07, r 0.64, KGE 0.36). At the example MWS of §13, channel seepage falls from 75–111 mm a season to 0–31 mm
-  and the shallow water table stays 3–7 m below the surface instead of at it. With the cap, SPILL is rarely
-  triggered and, fitted, makes both targets worse (E3g10cs); adding the monsoon to the gauge target (E3g10csK)
-  matches the seasonal shape (r 0.68, KGE 0.40 over all seasons) at a cost to the wells (4.49 m). SPILL stays
-  available as a mass-balance guard, off by default.
-- *A single tehsil left out is not easier than a district (E1t).* Leaving out one tehsil gives 4.30 m against 4.16 m
-  for a district (E1); the deep-store wells are worse (7.93 against 7.20 m). So the neighbours in the fit do not leak
-  information into the left-out tehsil, and the district test is not harsher in practice; the tehsils of a district
-  differ more from each other than the district does from its region.
-
-**Where the model works.** Figure 7 compares the runs region by region and Figure 8 gauge by gauge; Figure 9 gives the
-default run's (E3g10c) seasonal swing by region and store, Figures 10 and 11 its well series and summaries.
-
-- *By aquifer.* Basalt holds most wells (277 shallow-store wells in 46 tehsils): RMSE 3.78 m against 4.31 m for no
-  change (skill 0.12, r 0.48). Granite-gneiss shallow wells (80) have smaller changes and little skill (2.81 against
-  2.98 m); schist-quartzite (30) almost none (4.35 against 4.59 m). Deep-store wells gain most where there are
-  enough of them: basalt 7.22 against 8.27 m (20 wells), granite-gneiss 3.78 against 4.03 m (18).
-- *By region.* The best groups are wet basalt shallow wells (> 1000 mm, 101 wells: skill 0.18, r 0.59), dry basalt
-  deep wells (< 750 mm: 0.15, r 0.54) and dry sedimentary deep wells (0.16, r 0.61). The worst are the
-  granite-gneiss and schist groups with under 20 wells, where skill is 0.00–0.05. Refitting on the basin (E0 → E1)
-  helped most in schist-quartzite < 750 mm (7.33 → 4.62 m) and sedimentary < 750 mm deep wells (14.9 → 7.9 m),
-  regions that were barely represented in the pilot fit. Streamflow (E1 → E2w10) helped wet basalt deep wells most
-  (9.94 → 5.25 m), where E1 had drained too much.
-- *The swing is too small.* Across regions the model's mean seasonal swing is a fraction of the wells' (basalt
-  shallow wells 1.3–2.8 m against 5.9–6.2 m; Figure 9). In Figure 11 the predicted monsoon rise is about a third
-  of the measured one and the dry-season fall is close to zero at most wells. This is now the largest error, and it
-  is the same in all runs, so it does not come from drainage; candidates are specific yield in basalt, the monsoon
-  recharge prior and the shrinkage of the well factor $A_w$ (median 0.75).
-- *The deep store declines too fast.* The model's deep store falls by about 0.4 m a year in most tehsils, while the
-  deep wells' long-term trend is near zero (Figure 11d).
-- *Baseflow is near zero in most dry seasons.* Observed dry-season baseflow at the six gauges is 0–40 mm, and zero
-  in many years, with peaks in a few wet years (2019, 2022). E0–E2 put 60–100 mm into the rivers every year
-  (Figure 8); E2w10 gets the level (2–3 mm) but not the peaks, which may be late recession after a wet monsoon or
-  releases from small reservoirs not in GDW.
-
-**Screening regulated gauges (E5scr).** Two-thirds of the observed dry-season baseflow values (45 of 67
-gauge-seasons) are exactly zero. In the dry season much of that is real: rivers above the dams in this basin run dry
-by March. But the daily record shows that at some gauges the zeros are not natural. At Karad and Warunji the
-discharge is zero on 28% of August days and 61–74% of September–October days, and in August it is either exactly 0
-or at least 59 m³/s, with nothing in between: the mark of regulated releases switched on and off, or of low flows
-booked as zero, not of a river drying. The 31%-above-dams rule does not catch these gauges. `GAUGE_SCREEN=1` drops a
-gauge as regulated when more than 10% of its measured July–September days are zero and the 5th percentile of its
-non-zero July–September flows is above a tenth of their median, and at the gauges kept, counts runs of 3 or more zero
-days in July–September as missing. In KRU it drops 12 of the basin's gauges, among them three of the six inside the model
-(Karad, Warunji and Talikot); Samdoli, Sadalga and Targaon remain, with 37 gauge-seasons. The refit
-(E5scr) is slightly better on the wells (4.08 m, skill 0.21, against 4.12 m and 0.19) and becomes the KRU default.
-Its baseflow score is on fewer, harder gauge-seasons and is not comparable with the others. Freed from the regulated zeros, it also
-gives more baseflow at the screened gauges (Karad, Warunji, Talikot in Figure 12), closer to their observed seasonal means.
-
-**Inputs refreshed on the dataset's graph (A1, E5scrA1).** KRU's MWS links now come from the pan-India graph in
-useful-water-datasets (`derived/mws_connectivity`, the graph CoRE is to receive) instead of KRU's own raster walk;
-the two are built by the same method and agree on 21,004 of 21,007 basin-04 MWS (the dataset adds a downstream link
-for three MWS that ended in pits). Gauge catchments in the joint fit (53) use the same graph. Gauge 042 (Upper Krishna
-Division, Pune) sits on a tributary matched to the main river's MWS (raster catchment 3,024 km² against 9,652 km² on
-the graph); it was already out of the fit, which takes only gauges whose match is flagged `ok`. The other 58 gauges'
-raster and graph areas agree within 7%, so the planned switch to graph areas for the mm conversion changed nothing in
-KRU and was not made; where the two differ, the gauge is dropped (stage 1 will apply the same rule). E5scrA1 scores
-exactly as E5scr: the three changed links are outside KRU. Adopted.
-
-**Deep lateral flow and pumping limited by well depth (A2, E6).** Two features, each a switch:
-
-- *Deep lateral flow* (`DEEP_LAT=1`): Darcy flow between neighbouring hard-rock deep stores, as between shallow
-  stores, with its own transmissivity $T_2$ per region (0.5–500 m²/day, prior the sub-type's CGWB exploratory
-  value). Alone (E6lat) it helps the shallow wells slightly (3.55 m) and not the deep ones. The fitted $T_2$ is poorly
-  constrained: in one region it moved from 127 to 16 m²/day between E6lat and E6. Kept as a switch, off by default,
-  until the stage-1 prior or bounds on storage give it something to fit.
-- *Pumping limited by well depth* (`WELL_LIMIT=1`): each season, the share of an MWS's wells shallower than the
-  water table cannot pump; pumping = demand × (1 − dry share), the rest reported as shortfall (lost to users, not
-  drawn from the aquifer), return flow reduced with it. Well depths: the 6th MI Census village medians and 75th
-  percentiles of the MWS's tehsil, as lognormals weighted by wells in use (dug wells for the shallow store, tube wells
-  for the deep; both in alluvium). The water depth compared is anchored, because the model's absolute depths are
-  weak (§13.6): each November it is reset to the measured depth (the MWS's own wells for 366 MWS, the median of its
-  tehsil's MWS of the same class for 4,056, the model's own for 93), and the model's change is added after that.
-  The first runs matched MI tehsils by name alone, which left 842 MWS unmatched (spellings such as Savadatti/Soundatti,
-  Belagavi/Belgaum) and mixed same-name tehsils across states (Khanapur, Ron, Shahpur, Patan); with matching by
-  state and tehsil and an alias table (`config/mi6_tehsil_alias.csv`) 4,471 of 4,515 MWS have depths. E6well's
-  apparent gain on the deep wells (6.35 m) did not survive the corrected matching (E6well2: 6.64 m against E5scr's
-  6.56 m); 9% of pumping demand goes unmet, almost all of it from tube wells, and with deep lateral flow added
-  (E62) the wells' error rises to 4.38 m. **E5scr stays the KRU default.** The limit stays a switch for the
-  what-if queries (U4, U5), where wells going dry is the answer asked for; its anchoring on tehsil medians is the
-  first suspect and is being checked.
-
-  *Why E6well2's shortfall was too large, and the fix (E6well3).* In E6well2, 12 tehsils held 81% of the unmet
-  pumping and Koregaon, Khatav, Wai (Satara) and Kagal (Kolhapur) lost 44–53% of their demand. There, 55–64% of the
-  MI Census tube wells are *shallow* tube wells, 5–12 m deep (dug wells 9–11 m; medium tube wells 40–50 m, deep ones
-  about 100 m), and all tube wells had been pooled into the deep store's depth curve, so the deep store's wells
-  counted as dry once its water table passed about 15 m. The share of shallow pumping that the model moves to the
-  deep store (`SEMI`) was also limited by those tube wells, not by the dug wells that pump it. Many villages report
-  one depth for all their wells (75th percentile equal to the median), which made the dry share jump at one depth.
-  E6well3 puts shallow tube wells with the dug wells (shallow store), weights wells by the water they pump
-  (horsepower × hours, from the MI Census) instead of by number, gives each village's depths at least a 15% spread,
-  and limits the moved share by the shallow wells. The unmet share falls from 8.4% to 2.0% of demand (area-weighted;
-  Koregaon 47% → 9%, Wai 53% → 4%, Kagal 45% → 3%), now led by Jath and Khatav, the driest tehsils. The wells'
-  scores barely move (all 4.11 m, deep 6.65 m), still a little worse than E5scr. The tehsils with the large
-  shortfalls have no deep observation wells, so the limit is not tested by the wells where it bites most. **Adopted
-  for the what-if queries (U4, U5: E6well3 settings), not for the default fit, which stays E5scr.**
-
-  *Where unmet demand goes.* Nowhere: it is water not withdrawn, a loss to the users, and return flow falls with it;
-  nothing is moved to the other store, to neighbours or to surface water, though leakage and lateral inflow grow on
-  their own as the water table falls. In the 2017–24 fit the pumping is an input (CGWB block extraction spread by
-  ET-based crop water use), so a shortfall there says the modelled levels could not have supplied it: the input is too
-  high locally, the well depths or bottom too shallow, or the water came from sources the model does not carry
-  (deepened bores, tankers, tanks, canals); this is part of why the limit does not improve the fit. Decided: unmet in
-  the calibration; in the what-ifs, a switch moves part of the unmet shallow demand to the deep store (wells deepened,
-  up to the share of deep wells still working), and the shortfall is also reported as irrigated area lost per MWS.
-
-**On $d_0$.** $d_0$ is the drainage level, fitted per region: drainage to streams is $k\,S_{y1}\,1000\,(d_0 - d_1)^{\beta}$
-when the water table is above it and zero below, and streams lose water to the aquifer only where the water table is
-below it. Making it seasonal or fortnightly was considered and not adopted: the stream beds do not move with the
-seasons, two well readings a year cannot separate a seasonal $d_0$ from $k$, $\beta$ and recharge, and the seasonal
-change in how much of the network meets the water table is what $\beta > 1$ already gives. If baseflow asks for a
-seasonal term, it goes on $k$ (or $k$ tied to drainage density), tested against the gauges.
-
-**Aquifer storage (A2b, agreed, not yet run).** The model has no aquifer bottom or thickness, so it cannot say how
-much room an aquifer has, which is what decides whether recharge works can add storage. WELL Labs' monitoring of
-recharge pits in Jalna (Marathwada, 2024–25) found the weathered basalt thin, with $S_y$ about 0.02, filling early in
-the monsoon (waterlogging from lack of storage, not from impermeable black soil), ridges draining faster than
-valleys, and no measurable effect of the pits on water levels. Planned: a bottom to the shallow store at the 75th
-percentile of the MI dug-well depths (dug wells reach the base of the weathered zone), checked against Pelletier
-regolith thickness; specific yield falling with depth in two layers; the room left at the end of the monsoon and the
-whole bucket per MWS; recharge from U6 works capped by that room, the rest reported as rejected and routed as
-baseflow; a map of room and of how often the aquifer fills; and ridge, slope and valley groups of CoRE's 11 terrain
-classes, at each observation well (a swing factor per group) and as MWS shares (covariates on $k$ and $d_0$). CGWB
-"dry" readings were ruled out earlier as poor data. NAQUIM aquifer thickness (district reports for all states, one
-aquifer table per district with ranges only, plus per-well annexures; partly scrambled when extracted) is left for
-later. The fill timing within the monsoon waits for the fortnightly step and the daily-rainfall check.
-
-*Bottom and layered specific yield (E6b1, E6b2).* The bottom (75th percentile of the tehsil's dug and shallow
-tube-well depths; median 36 m, 10th–90th percentile 14–40 m over the 4,468 hard-rock MWS that have one) almost never
-stops pumping (about 1 Mm³ in eight years) and leaves the wells' scores unchanged (E6b1: 4.09 m). What it adds is
-the storage answer: the bucket between $d_0$ and the bottom has a median of 504 mm, and at the end of the monsoon
-the median MWS-year has no room left: in 67.5% of MWS-years less than 10 mm. In most years the weathered zone is
-full after the monsoon, as WELL Labs found in Jalna, so works there add little lasting storage. Specific yield
-falling below the split depth (E6b2; fitted factor $m$ 0.23–0.58 by region) shrinks the bucket by about 30% (353 mm)
-and makes the wells clearly worse (4.73 m; deep 7.91 m, worse than no change), though baseflow improves (r 0.54):
-rejected. The bottom is adopted for the storage outputs and the U6 cap (no new fitted parameter, so it can be added
-to E5scr at query time), not for the default fit. Both runs used shallow tube wells in the shallow group everywhere;
-in north Karnataka these are about 35 m deep (fractured zone), so the bottoms there are too deep. Shallow tube wells
-are now assigned per tehsil (with the dug wells only where their median is within 1.5 × the dug wells' 75th
-percentile). Rerun with that rule (E6b1b): the wells score as E5scr (4.07 m), the bucket's median is 502 mm, and
-69.6% of MWS-years have less than 10 mm of room at the end of the monsoon. The rule moved few wells: only 11 of KRU's
-77 tehsils (215 MWS) now put their shallow tube wells with the deep store, because in north Karnataka the MI Census
-dug wells are deep too (75th percentile 38 m in Gadag, 56 m in Ron), so the 35 m shallow tube wells there fall
-within 1.5 × of them. Those dug-well depths are doubtful for a weathered zone (WELL Labs and NAQUIM give 5–20 m in
-the Deccan basalt; Sangli's Aquifer I is 5–20 m thick), so the bottom may be too deep in north Karnataka; an absolute
-cap (or Pelletier's regolith thickness, or NAQUIM later) is the open choice. Since the store is full at the end of
-most monsoons either way, the U6 answer there does not change.
-
-*Terrain classes checked (09t).* The CoRE terrain raster on the mount (`terrain_raster_fabdam_pan_india.tif`, 30 m,
-codes 1–11, undocumented in the file) reproduces the API's per-MWS terrain shares exactly (non-negative regression of
-each API share on the raster's class shares, R² = 1.00 for all four groups over the 4,515 KRU MWS), which gives the
-grouping: plain = code 5; slope = 6, 8; valley = 1, 2, 4, 9; ridge = 3, 7, 10, 11. Of KRU's 530 observation wells,
-462 (87%) sit on plains and only 18–26 in each of the other groups, too few to fit a separate swing factor per group
-with districts left out; a single plain/non-plain factor, and the MWS shares on $k$ and $d_0$, are tried first.
-
-*Terrain in the fit (E6b3).* The plain/non-plain indicator on the well factor came out at −0.02 for hard rock: no
-effect, as the few wells off the plains suggested. The ridge + slope share on $k$ came out at −0.74 for hard rock
-(per standard deviation of the share): MWS with more ridge and slope drain *more slowly* at the MWS scale, the
-opposite of the within-watershed picture from Jalna (ridges drain fast towards the valleys). The two are not in
-conflict: Jalna's is about where water goes inside a watershed, whereas $k$ is how fast an MWS drains to its streams,
-and hilly MWS hold thinner weathered zones and fewer losing reaches. Baseflow improves (r 0.39 → 0.60, KGE −0.01 →
-0.14) and deep wells a little (6.56 → 6.45 m), but the shallow wells get worse (3.59 → 3.71 m) and so do all wells
-(4.08 → 4.15 m). Not adopted as the default; kept as a switch, and worth trying again with the stage-1 baseflow prior,
-which should take over the baseflow it helps with. $d_0$ by terrain was not tried.
-
-**The seasonal swing (S1–S4).** The modelled swing is a third to a half of the wells' (Figure 9). Three levers were
-tested on E3g10c, each with districts left out:
-
-- *Smaller specific yield in hard rock* (S1, halved): the swing grows, but unevenly, overshooting badly in
-  schist-quartzite 750–1000 mm (9.7 m against 2.9 m in the wells), and the wells' error rises to 4.27 m. Rejected.
-- *Recharge fitted instead of held at the CGWB block estimate* (S2): the only lever that helps. The shallow wells'
-  error falls from 3.67 to 3.50 m and their correlation rises from 0.45 to 0.52; the modelled swing grows in most
-  shallow regions (basalt < 750 mm 1.3 → 2.1 m, granite-gneiss 750–1000 mm 1.35 → 2.15 m, schist-quartzite < 750 mm
-  0.05 → 1.0 m), still about half the wells'. The CGWB block recharge appears too low here. But the deep wells get
-  worse (6.73 m), and with the regulated gauges screened out (S2scr) the deep wells' error reaches 10.1 m: freed
-  recharge then has too little to hold it, and the deep store absorbs it. A freed recharge needs a constraint
-  other than the gauges, such as a prior from the daily soil balance (§12.6) or the CGWB figure with a looser prior.
-- *Less shrinkage of each well's own factor* (S3): no gain. Rejected.
-- *S2 plus the monsoon in the gauge target* (S4): the shallow wells hold (3.53 m) but the deep wells worsen (7.41 m);
-  fitted before the screen, it was pulled towards the regulated zeros, so it is to be rerun on the screened gauges.
-
-![Upper Krishna (KRU), runs compared: RMSE of seasonal well changes per region and store with whole districts left out, each run against predicting no change (open circle); groups with 5 or more wells. E3g10c2 is E3g10c refitted on the rebuilt inputs (with the last elevation tile); its scores are the same.](figures/fig_basin_runs_regions_kru.png){width=85%}
-
-![KRU, baseflow per run. (a) Baseflow of the dry season (November–May) per gauge and water year, mm over the gauge's catchment on a log scale (0 at the bottom): observed (black dots; open circles where the observed baseflow is 0, the river dry or the gauge regulated) and each run's final fit (coloured lines). (b) Observed against modelled baseflow for each gauge and dry season (November–February, March–May), log(mm + 1); the line is 1:1. E5scr is fitted and drawn only at the screened gauges (Samdoli, Sadalga, Targaon). E1, whose baseflow is off this scale (it is not fitted to the gauges), is left out.](figures/fig_basin_runs_baseflow_kru.png){width=95%}
-
-![KRU, E5scr: mean seasonal swing by region and store, model (filled) against wells (open), districts left out. Groups with 5 or more wells. The error by region is in Figure 7.](figures/fig_perf_regions_kru.png){width=68%}
-
-![KRU, E5scr: measured depth to water (points) and modelled depth (solid: final fit; dashed: district left out) at one typical well per aquifer type and store, chosen as in Figure 4.](figures/fig_well_timeseries_kru.png){width=72%}
-
-![KRU, E3g10c: measured against predicted with districts left out: mean monsoon and dry-season change per well, net yearly change per well (6 or more changes), and deep-store trend per tehsil.](figures/fig_scatter_kru.png){width=80%}
-
-**Streamflow over time (Figure 12, E3g10 against E3g10c; E2w10sK is discussed below).** Observed baseflow at the target gauges is strongly seasonal: 1–10 mm/day
-through the monsoon and the weeks after, close to zero by February. The modelled drainage is nearly flat across the
-seasons: about 0.3 mm/day in E1, all year, and about 0.01 mm/day in E2w10. Only the dry seasons are fitted
-(`SF_SEASONS=R,Z`), so the gauges can only push drainage down, and E2w10 met them by making drainage tiny everywhere.
-That has a cost the scores do not show: with almost no drainage, the shallow store of many MWS fills to the surface
-in the monsoon, and the simulation clipped the depth at zero, so the excess water left the balance unaccounted for
-(at the U4–U6 example MWS, up to 160 mm in a season). This also flattens the monsoon rise at the wells. Two changes
-follow: water above the surface now leaves as rejected recharge and is counted as drainage (`SPILL=1`), and the
-monsoon season is added to the gauge target, so that the rejected recharge has to appear as monsoon baseflow.
-
-With SPILL alone (E2w10s, E3g3s) the wells get worse and the dry-season baseflow is too high again (bias +1.3 to
-+2.0): the spilled water now reaches the gauges in the dry season too. With the monsoon also in the target
-(E2w10sK) the modelled drainage follows the seasonal shape of the observed baseflow (about 1 mm/day in
-the monsoon, 0.01–0.1 mm/day in the dry season; r 0.72 and KGE 0.49 over all seasons), at a cost to the left-out
-wells (4.32 m). Why the stores fill in the first place turned out to be the *channel* term: 5% of all surface runoff
-arriving from upstream seeps into each MWS (§3.3). On the scattered pilots few MWS had much upstream; in a basin an
-MWS on a main river receives the runoff of thousands of km², and 5% of it is 100–300 mm a season over the MWS (at
-the example MWS of §13, 111 mm in one summer and 301 mm in the 2019 monsoon), even where the stream should be
-gaining from the aquifer. Real channel losses are limited by the wetted channel area and stop where the water table
-reaches the stream bed. `CHANNEL_CAP` holds seepage to at most 0.2 mm/day over the MWS and only where the water
-table is below the drainage threshold $d_0$; the results of the capped runs are in the table above (E3g10c, E3g10cs, E3g10csK).
-
-*Why Figure 12 compares fortnights with seasons.* The soil and surface step runs by fortnight, but the groundwater
-step, and so the drainage to streams, runs by season (§3.3): the model has one drainage value for each of the three
-seasons. Figure 12 therefore shows the observed baseflow as fortnightly means, which keep its shape, against the
-model's seasonal steps; the black bars give the observed means over the same three seasons, which is the
-like-for-like comparison. The comparison makes the main limit plain: the model does not track the peaks and troughs of
-baseflow. In the default run (dry seasons fitted) the modelled drainage is 0.001–0.08 mm/day in every season, while
-the observed baseflow rises to 1–10 mm/day in the monsoon and falls to near zero by February; the monsoon is
-under-estimated a hundred times or more, and nothing can vary within a season. Tracking the hydrograph needs
-two things: the monsoon in the gauge target (E2w10sK showed that the seasonal shape can be matched, at a cost to the
-wells), and a groundwater step by fortnight, so that recharge and drainage can rise and recede after each spell of
-rain. The second is a change to the model (the stores, Darcy flow and the well factor are now seasonal) and is
-listed in §12.6.
-
-![KRU: observed baseflow at the gauges inside the model with at least 100 days of record, as means over the model's seasons (black bars; June–October, November–February, March–May) and as fortnightly means (thin grey), with daily discharge faint behind; against the modelled drainage of all MWS upstream, as a mean per season (coloured steps): E3g10c2 and E5scr (regulated gauges screened out). "Regulated": dropped by the screen, not fitted. Log scale; values below 0.001 mm/day drawn at 0.001.](figures/fig_streamflow_kru.png){width=85%}
-
-### 12.6 Next steps
-
-1. Finish E1t (one tehsil left out, for comparison with §10).
-2. The monsoon in the gauge target without losing the wells: monsoon baseflow includes interflow that the model
-   does not carry, so fit the monsoon season with a lower weight or to the recession only.
-3. The seasonal swing: of the three levers tried (S1–S3), only a fitted recharge helps, and it needs a constraint
-   other than the gauges. Rerun S4 on the screened gauges; abstraction from rivers ($\hat E$, MI Census lift
-   schemes), and dry-season pumping from MI and CGWB as targets in their own right.
-4. Leave one gauge out to get a spatial score for baseflow. A groundwater step by fortnight, so that drainage can
-   follow the baseflow hydrograph (Figure 12).
-5. Rerun KRU with the last missing elevation tile (N16 E075) in place; then upper Bhima and the other Krishna
-   sub-basins, in drainage order.
-6. Pair GRRR outlets by their own upstream areas; add Chuphal & Mishra as a check.
-7. *Recharge timing from a daily soil balance (future task).* Rain recharge is fixed in amount at the CGWB block
-   estimate and spread over seasons and years by the spill of a monthly soil bucket (62), in which a month's ET is
-   taken out of its rain at once. CoRE's runoff is computed daily with the 5-day antecedent rainfall and published
-   as fortnightly sums, so P − runoff already carries the effect of intense against uniform rain; but the monthly
-   netting does not: in a month with one large storm the soil fills and drains below the roots within days, before
-   most of the ET, while the monthly bucket nets the month's ET first and shows little spill. Erratic years then look
-   drier than they were, which would blur the year-to-year anomalies (the weakest part of the fit) and may help
-   explain why the swing deficit is largest in the dry regions. *Quick check first:* from daily rainfall (IMD gridded
-   0.25°), an erratic-rain index per MWS and year (the share of monsoon rain in its 5 wettest days); if the wells'
-   anomaly errors follow it, *then the fix:* a daily soil bucket per MWS with daily rain, CoRE's fortnightly runoff
-   split over the days by a daily SCS-CN with the same 5-day antecedent rule (so the fortnightly sums still match),
-   MODIS ET from its 8-day composites capped by the soil water, and recharge timing (and, as a variant, its amount)
-   from the daily spill.
-8. *Query scripts for the use-cases.* `96_query.py` on a fitted run: U1, U1.1 and U2 for an MWS or village; U3 with
-   chosen drought years; U4 with an industry type or a draw; U5 with a number of bores or the largest sustainable;
-   U6 with crop changes and works, each writing a table and the community figure.
-
-### 12.7 A two-stage prior from the basin's gauges
-
-*Why.* After the regulation screen only four gauges inside KRU (37 gauge-seasons) are fitted, too few to pin the
-drainage terms down or to let the recharge factor be freed (S2scr: deep wells 10.1 m). Gauges across the whole
-Krishna basin carry information on how much baseflow a catchment of a given climate, size and regulation gives in
-each season. Stage 1 learns that from coarse inputs and scores it on gauges it has not seen; stage 2 (53) takes its
-predictions at large nodes inside KRU as soft priors on the modelled drainage, weighted by 1/σ².
-
-*Stage 1* (`98_stage1.py`). Inputs per gauge catchment (MWS upstream on the graph), all from CoRE's fortnightly
-hydrology for the basin's 21,007 MWS (fetched for this; 23 MWS in three Telangana tehsils return no data): the
-season's P − runoff − ET and the two seasons before (mm/day), the season's rain, log catchment area, the share above
-dams and drainage density (B1's `dline` store). Target: log(seasonal mean Lyne–Hollick baseflow + 0.01 mm/day),
-seasons with 90% of days measured, 2017–24, gauges kept by the regulation screen, matched `ok`, at most 80% above
-dams (the share is a feature; with the 31% rule of the micro-watershed fit only 6 gauges remained, too few). Ridge
-regression on standardised features, its strength chosen by leave-one-gauge-out error.
-
-| Training set | Gauges / seasons | Leave-one-gauge-out RMSE (log) | r | Skill vs seasonal mean |
+| Step | Change | Why | Wells, districts left out: all / shallow / deep (m) | Later years (m) |
 |---|---|---|---|---|
-| all screened gauges | 20 / 243 | 1.40 | 0.78 | 0.41 |
-| without the four KRU stage-2 gauges | 17 / 189 | 1.16 | 0.84 | 0.63 |
+| 0 | Parameters of the 40-tehsil pilot fit (§10) carried to the basin, no refit | the starting point | 4.83 / 4.11 / 8.25 | – |
+| 1 | Refitted on the basin's wells | a basin has its own aquifers and its own pumping | 4.16 / 3.51 / 7.20 | 3.16 |
+| 2 | Seepage from stream channels capped (`CHANNEL_CAP=0.2`) | uncapped, channels receiving up to 300 mm a season from upstream flooded the stores below them | | |
+| 3 | A prior on dry-season drainage from the basin's gauges (two stages, §12.7), and the yearly storage change compared with GRACE | wells alone leave drainage and storage free: many parameter sets fit the wells equally | | |
+| 4 | Recharge factor freed up to twice CGWB's figure (`A_MAX=2`); lateral flow between shallow stores capped (`LAT_CAP=1`) | with storage held by GRACE the recharge can be fitted; uncapped lateral flow moved more water between neighbours than the gradients support | 3.93 / 3.50 / 6.15 | 3.18 |
+| 5 | Timing of recharge within the year corrected (§12.6, error 2); deep-store parameters of a region with few borewells held near the class value (`DEEP_SHRINK=10`) | with one district left out, a region kept no borewell and its deep store was free: one borewell's predicted swing changed sign | 3.96 / 3.52 / 6.23 | 3.18 |
+| 6 | Leakage between the stores computed from mid-season levels (`LEAK_MID=1`) | computed from the levels at the start of a season, leakage peaked in the rabi and the deep store filled in the wrong season | | |
+| 7 | Closed-station zeros removed from the gauge data and the drainage prior rebuilt (§12.6, error 1) | the dry-season "baseflow" being fitted was a station that had stopped observing | | |
+| 8 | Recharge reaching a store already at the surface booked as quick runoff (`SPILL_QUICK=1`) | 52 mm a year was being dropped from the balance (§12.6, error 3) | | |
+| 9 | Drainage exponent held at its prior; the fit chosen as the lowest-cost of three starts (§12.8) | the exponent and the drainage rate trade off and the data cannot separate them; a single start is not reproducible | **3.96 / 3.58 / 6.01** | **3.07** |
 
-The second set is used, so that stage 2 does not count the KRU gauges' data twice. Its own errors understate the
-spread inside KRU: the KRU gauges, left out in the first set, have an RMSE of about 1.9 (003 1.42, 007 2.05, 040
-2.20), so stage 2 uses σ = 1.9 (a factor of about 6 either way: a weak prior). The prior is set at 44 nodes of KRU
-(MWS draining at least 500 km², all upstream inside KRU, thinned to one where the drainage enters a new doubling class
-so the same river is not counted many times), with the dam share set to 0 (the model's drainage is natural flow).
+Step 9 is the current default, E8t. Against step 5 (E7t), by paired bootstrap: later years better by 0.11 m (90%
+range 0.01–0.20), open wells in later years by 0.09 m (0.04–0.14); districts left out, a tie.
 
-*Stage 2* (`STAGE1=stage1_prior_KRU.csv STAGE1_SIGMA=1.9` in 53): one residual per node and dry season,
-(log(modelled drainage above the node + 0.01) − stage-1 mean) / σ. Runs E7a (E5scr + the prior) and E7b (+ the
-recharge factor freed, `ANCHOR=none`) are running.
+**What the sequence shows.** The error with districts left out fell most at step 1 and little afterwards: from 4.16
+to 3.96 m for all wells, with borewells improving from 7.2 to 6.0 m. What the later steps bought is mostly not a
+lower well error. It is a model that is right for the right reasons: a water balance that closes; a storage change
+within 10% of what GRACE sees; drainage to streams consistent with what gauges elsewhere in the basin show (the
+misfit to the gauge prior fell from 1.49 to 1.08 in log units); a deep store that fills in the right season (MWS
+where November is deeper than May fell from 381 to 288); and almost none of the cases where a drought made wells
+shallower (8% of MWS to 0.7%, §13.6). These are the properties the use-cases of §13 depend on, since they ask the
+model about changes it was not fitted to: a new draw, a run of droughts, added recharge.
 
-*GRACE* (`99_grace_subbasin.py`; JPL mascons RL06.3 CRI, each MWS takes the 0.5° cell holding its centroid, 33 cells
-over KRU, area-weighted). The water year's change in total storage is taken from April–May to April–May, when soil and
-small surface stores are near their dry state, so it is mostly groundwater plus the large reservoirs. The GRACE /
-GRACE-FO gap leaves out 2017 and 2018. In 53 (`GRACE=grace_KRU_yearly.csv`) the model's yearly storage change is
-computed from its depths (−Δ depth × $S_y$, both stores, area-weighted) and compared with GRACE, residual
-(model − GRACE) / 40 mm per water year.
+**Where it works and where it does not.** Open wells are predicted better than borewells throughout. The model
+gives the direction and timing of the seasonal change and the ranking of years; it does not give a depth to the
+metre for one village (§13.1).
 
-*A leak found on the way: water dropped at the surface.* The balance's storage term $\Delta S_1$ and the storage from
-the depths differ by about 47 mm a year in E5scr (68 in E7g): when a season's gain would lift the water table above
-the ground, the depth is clipped at 0 and the excess is lost from the books (`SPILL`, which sends it to the stream as
-drainage, is off; it worsened the baseflow in E3g10cs). The table is at the surface at the end of 18% of MWS-seasons
-in E5scr (27% of monsoons), most in schist 750–1,000 mm (45%), basalt 750–1,000 mm (36%) and sedimentary > 1,000 mm
-(31%). Three alluvium MWS in Gokak (Belagavi; region alluvium < 750 mm, no wells to hold its transmissivity) drop
-about 9,800 mm a year each: lateral flow is computed once a season from the starting levels, and with the fitted
-$T$ of 2,078 m²/day across a 9.9 km shared border it moves four to five times the water that would level the pair,
-so their tables swap between the surface and the 200 m floor every season (±56,000 mm). `LAT_CAP=1` limits each
-pair's flow in a season to half the volume that would level their tables (E7k: E7g with the cap; E7j: E7g with
-`SPILL=1`, which sends the water reaching the surface to the stream). The deep store has no such leak.
-Comparisons of the balance terms with GRACE are therefore made with the storage from the depths, which the GRACE term
-in the fit also uses:
+**Tried and set aside.** Each was a switch, tested the same way.
 
-| Water year (mm) | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mean | r with GRACE |
-|---|---|---|---|---|---|---|---|---|
-| GRACE | +106 | +72 | +101 | −27 | −93 | +44 | +34 | – |
-| E5scr | +56 | +56 | +29 | +15 | −26 | +18 | +25 | 0.89 |
-| E7g | +80 | +70 | +51 | +9 | −20 | +23 | +36 | 0.93 |
+- *Pumping limited by well depth, and lateral flow in the deep store.* Neither improved the fit. Both are kept as
+  switches for the use-cases that need them (a draw that should stop when wells go dry; a deep draw that should
+  reach the neighbours).
+- *A bottom to the shallow store and a specific yield that falls with depth.* The bottom is the depth above which
+  three-quarters of a tehsil's dug wells end (Minor Irrigation Census), at most 25 m, the usual limit of the
+  weathered zone. It does not change the fit; it is kept for the use-cases.
+- *Terrain* (plain or not) as a covariate of the well factor: no effect in hard rock.
+- *A fortnightly step for groundwater* in place of one step a season. With three starts on the corrected data it was
+  no better on wells (open wells with districts left out 0.08 m worse than step 5, outside noise) and took four
+  times as long. Its one steady gain was somewhat fewer reversals. The seasonal step stays.
+- *A wider or narrower cap on the recharge factor.* At 1.5 the fit is worse and storage falls 26–36% below GRACE.
+  At 3 the wells fit slightly better, but rain recharge reaches 26–29% of rainfall in basalt below 1,000 mm, three
+  times CGWB's figure, which is not plausible. The cap stays at 2, where the factor sits at the cap in most hard-rock
+  regions: an open issue (§12.9).
+- *Other-source recharge left out* (canals, tanks, structures from CGWB): storage 24–35% below GRACE and wells worse.
+- *Deep-store variants* (the deep head as a slowly drained level; part of the monsoon recharge sent straight to the
+  deep store): wells worse.
 
-Both follow GRACE closely in pattern; E7g's mean matches it. The model's storage does not drift; what drifts is the
-balance's books, through the water dropped at the surface. (An earlier reading of the balance terms, which suggested
-that E5scr gained twice and the freed-recharge runs three to four times GRACE's storage, counted that dropped water as
-storage and is withdrawn.)
+### 12.6 Data errors found and corrected
 
-*Stage-2 results (E7a–E7i).* With the recharge factor held at the CGWB value, neither the stage-1 prior (E7a) nor
-GRACE (E7c, E7e) changes much: the prior agrees with E5scr's dry-season node drainage within its spread (median log
-difference +0.07 in R, +0.42 in Z), and E5scr's storage already follows GRACE. Freeing the recharge factor with the
-stage-1 prior in place (E7b) is the first change in the basin runs that clearly improves every group of wells with
-districts left out: all wells 4.08 → 3.89 m (skill 0.21 → 0.28), shallow 3.59 → 3.49 m, deep 6.56 → 5.99 m (r 0.39 →
-0.53), baseflow r 0.39 → 0.55; without the prior the same freedom sent the deep wells to 10.1 m (S2scr). Its recharge
-is high, though (factor: median 1.8 in hard rock, 3–4.5 in basalt), and much of the extra goes out of the books at
-the surface. Adding GRACE (E7d weight 1, E7f weight 100) costs the wells a little; capping the factor at 2 (E7g:
-recharge 103 against 57 mm a year) keeps most of the gain (all wells 4.00 m, shallow 3.55 m, deep 6.29 m, baseflow
-r 0.56) with storage matching GRACE (mean +36 against +34 mm a year, r 0.93). All three basalt regions sit at the cap,
-so their factor is set by it. The shallow-trend target (E7h, E7i) has little effect and with E7g's settings makes
-the deep wells worse in Bagalkot and Belagavi (E7i: 7.67 m): not adopted. One region shows the recharge factor is
-poorly pinned: basalt 750–1,000 mm moves from 3.9 to 1.1 times CGWB between E7d and E7f with little change in fit.
+Four times the model's behaviour pointed to an error in the data or in how it was used. They are recorded because
+finding them changed the model more than any change of structure did, and because the same errors can sit in other
+basins.
 
-E7g was better than E5scr on every group of wells with districts left out and on baseflow, with storage matching
-GRACE. Two fixes followed. *Lateral flow capped* (`LAT_CAP=1`, E7k): the overshoot was wider than Gokak (15 MWS had
-seasonal lateral flows above 1,000 mm in E7g, none in E7k); with the cap the wells improve again (all 3.93 m, shallow
-3.50 m, deep 6.15 m), baseflow and storage are unchanged (mean +37 mm a year, r 0.93 with GRACE). *Water above the
-surface:* sent to the stream as drainage (`SPILL=1`, E7j) it closes the books but makes the modelled baseflow about
-three times the observed (bias +1.20 in log) and the wells worse: rejected; physically this water is mostly quick
-(saturation-excess) runoff, not baseflow. `SPILL_QUICK=1` books it as its own term, quick runoff, which closes the
-balance (about 55 mm a year in E7k) without changing depths, drainage or scores (E7l, the same scores as E7k
-expected).
+1. *Zeros of closed gauging stations read as dry rivers.* Several CWC stations observe only in the monsoon. Their
+   record on India-WRIS holds 0 from the day the station closes to the next June: the flow goes from tens of m³/s to
+   exactly 0 overnight, often on a month end, with no low flows between. At the three gauges inside KRU, 77–100% of
+   March–May days and 58–100% of November–February days were such zeros, and they had been averaged into the
+   dry-season baseflow the model was fitted to. *How it was found:* no setting of the drainage law could give
+   baseflow in the rabi and none in summer; the daily record was then opened. *Correction:* a run of three or more
+   zero days not preceded by a recession (the last flow at or above 5% of the gauge's median, or the record opening
+   with zeros) is missing, not zero (`GAUGE_SCREEN=2`). Of 37 gauge-seasons inside KRU, 4 remain; the basin's own
+   gauges can no longer be a target, and the drainage prior (§12.7), rebuilt without the zeros, carries the
+   streamflow evidence. Every verdict that had rested on the false target was withdrawn.
+2. *The table that times recharge within the year.* Months of evapotranspiration were missing for some MWS and some
+   irrigation rows were repeated, so recharge fell in the wrong season in places. *How it was found:* the first
+   drought map showed 27% of MWS shallower after a drought. *Correction:* all months filled from the same month's
+   mean, one row per MWS and season, and a check for repeats.
+3. *Water dropped at the surface.* When a season's gain would lift the water table above the ground, the level was
+   held at the surface and the excess left the balance unrecorded: 52 mm a year over hard rock, 101 mm above the
+   gauges. *How it was found:* the yearly terms of the stores did not sum to their change in level. *Correction:*
+   the excess is booked as quick runoff and sent down the stream.
+4. *CGWB figures joined to blocks by name alone.* MWS are overlaid on the block polygons by area, but the recharge
+   figures of the CGWB reports, which the polygon layer lacks, were joined to the polygons by block name; a name
+   found in two states took the middle of both. Five of KRU's 107 blocks were affected (the two Khanapurs:
+   other-source recharge 106 mm in both, correctly 6 mm in Karnataka and 193 mm in Maharashtra); 366 MWS change.
+   *Correction:* the join is by state and name (`BLOCK_JOIN=state`). It is in every fit from here on; the current
+   default was fitted before it (§12.9).
 
-E7l closes the shallow balance (spill 49 mm a year, books minus depth storage 0.0) but scores a little below E7k
-(deep 6.28 against 6.15 m), for a reason not yet found; E7k stays the default and the spill is booked in E7l's
-outputs only.
+Two more are known and not yet corrected: CoRE's ET rasters hold no data for July–August 2024 in some MWS while its
+fortnightly series has values (the series is used); and the GRACE target includes reservoir storage (§12.9).
 
-*Dry-season rises.* In the first U1 test (Ramdurg, basalt < 750 mm) the shallow table rose from 5.98 m in November
-2017 to 1.00 m in May 2018 (4.45 → 2.24 m in 2021), driven by March–May rain recharge (111 and 70 mm) from the monthly
-soil bucket; the monsoon of 2017 gave only 9 mm. Across KRU 10% of MWS-years rise by more than 1 m over November–May
-(24% in 2017, 34% in 2021), against 9% of the wells' pairs in those years (Ramdurg: none). Dry soil and the hot
-season's ET take most pre-monsoon rain, and CGWB's May readings come before the late-May storms. Tested: the
-March–May recharge moved to the following monsoon (`Z_RECH=next`, E7m) or dropped (`Z_RECH=none`, E7n). Both remove the false
-rises (November–May rises above 1 m: wells 7.3% of pairs, E7k 9.9% of MWS-years, E7m 1.8%, E7n 1.6%; 2021: 8.5%,
-37.6%, 0.9%, 0.7%). Dropping the recharge (E7n) makes the later years worse than predicting no change (temporal
-3.96 m, skill −0.11) and storage follows GRACE less well (r 0.69): some pre-monsoon recharge is real. Moving it
-(E7m) gives the best scores so far on districts left out (all wells 3.85 m, shallow 3.39 m) but worse later years
-(3.54 m, skill 0.11): the wet March–May of 2021 arrives whole in the 2022 monsoon (recharge 202 mm; storage +47 mm
-where GRACE shows −27). Neither adopted. Carrying only a share and losing the rest (E7o half, E7p a
-quarter) is worse still on the later years (3.76 and 3.86 m): the less is carried, the worse, and the recharge factor
-leans on its cap. The temporal test is narrower than its label: its changes are those of 2022 and the 2023 monsoon
-(none for 2024, none for November 2023–May 2024). On those same changes predicted by the district-left-out fits,
-which include 2022–23, E7m and E7k tie (3.12 and 3.13 m), and E7m is better on the November–May changes (2017–21:
-3.63 against 3.90 m; 2021: 3.31 against 3.70 m, bias −0.42 against −2.01). So E7m's weaker temporal score comes from
-fitting on 2017–21 and predicting ahead: without the pre-monsoon recharge the shallow store starts the 2022 monsoon
-emptier and takes in too much (2022 storage +47 mm in E7m against +10 in E7k and −27 in GRACE). The choice between E7k
-(better on later years and GRACE's yearly pattern, r 0.93 against 0.74) and E7m (better on districts left out, on
-the dry-season changes, no false rises) is left open for now; E7k stays the default and U1 marks its May levels of
-2017 and 2021 as uncertain. The temporal-test predictions are now saved (53). Split by year (E7k2 and E7m2, reruns of E7k and E7m;
-E7k2 reproduces E7k's scores exactly, so the runs are repeatable), the whole gap is the 2022 monsoon at shallow wells:
-the wells rose 2.10 m on average, E7m predicts 3.22 m (RMSE 3.86 m) and E7k 1.22 m (2.84 m). Elsewhere E7m is level or
-better (November 2022–May 2023, shallow: 2.58 against 2.92 m; 2023 monsoon: 2.61 against 2.65 m). E7m's weakness is
-one unusual monsoon after a very wet March–May, not a general failure ahead; E7k undershoots the same monsoon by
-nearly as much. With a test of 2022 and one more monsoon, this does not settle the choice by itself. Ramping the channel seepage on below $d_0$ (E7q), to remove the on/off jump that a U4 query met (a
-1 cm crossing of $d_0$ added 18 mm of seepage), costs the wells a little (all 3.93 → 3.98 m, deep 6.15 → 6.26 m) and
-changes nothing else: not adopted; U4/U5 answers near $d_0$ are read with that jump in mind.
+### 12.7 The drainage prior from the basin's gauges, and GRACE
 
-**E7k is the KRU default** (E7g + `LAT_CAP=1`): stage-1 prior σ 1.9, GRACE
-weight 100, recharge factor fitted up to 2, lateral flow capped. Against E5scr, with districts left out: all wells
-4.08 → 3.93 m (skill 0.21 → 0.26), shallow 3.59 → 3.50 m, deep 6.56 → 6.15 m, baseflow r 0.39 → 0.56. Still open: the
-quick spill does not yet reach the stream network downstream, and why the wells ask for more recharge than CGWB's
-(the three basalt regions sit at the cap; the fixed hard-rock specific yield is the first suspect).
+*Why.* Wells constrain the change of level, which is recharge and pumping divided by a storage coefficient. They
+do not say how much water leaves to streams, nor fix the storage coefficient itself: a model with twice the recharge
+and twice the storage fits the wells as well. Two further kinds of evidence are brought in, each weakly weighted.
 
-*Input bug found by the U3.1 map (25 Dec).* The table that times recharge within the year (soil-bucket spill by
-season, `et_by_cover_mws_rs2.5`, from `62_et_by_cover.py`) had two faults. (1) The bucket stepped only through months
-with ET rows, and the ET table lacks whole months for many MWS (July 2024 at 1,930 of KRU's 4,515, August 2024 at
-1,170, July 2020 at 1,935, July–August 2025 at about 1,180), so the rain of those months never entered the bucket:
-2024's kharif spill was too low at those MWS, and 925 MWS showed more kharif spill in the 2023 drought than in 2024
-although their kharif rain was below 0.8 of 2024's (13 of 2,574 with a complete 2024 kharif). (2) The blue-water
-table has a row per tehsil where an MWS spans tehsils, and the merge repeated the months of 1,687 MWS (37%), whose
-rain and ET went through the bucket two to four times. Fixed: every month of the record for every MWS, a missing
-month taking that MWS's mean ET and cover shares for the same calendar month; one blue-water row per MWS and season;
-a stop if months repeat. The table was also built with a model folder that holds no KRU MWS, so the rain recharge
-subtracted from the bucket input and the trees' groundwater use were zero. E7r (E7k on the fixed table, `ET_TAG=_v2`)
-tests the two fixes alone; a v3 table built from E7k2's own recharge follows. Every closed-balance score above rests
-on the faulty table. E7r (1,349 s): wells with districts left out 4.03 m (E7k 3.93), shallow 3.50 (3.50), deep 6.67
-(6.15), later years 3.20 (3.18), baseflow r 0.55 (0.56), storage +37.3 mm/yr against GRACE's +33.8 (r 0.92). 85% of
-the added deep error is one 35 m borewell at Khanapur (MWS 18_72291, schist/quartzite 750–1,000 mm, six readings):
-with Belagavi district left out its region keeps only three shallow wells, nothing holds the deep parameters (sd2
-about 0.008, so 1 mm moves the level 0.12 m), and the predicted swing flips sign; its two 25 m swings rest on one
-May 2018 reading at 34.3 m, nearly the well's depth (likely a pumping level). Without it E7r and E7k are level (all
-3.93 against 3.92 m, deep 6.22 against 6.14 m). **E7r replaces E7k as the KRU default**: its inputs are right, and the
-loss is one poorly held left-out case. A v3 table built from E7r's own recharge and depths (recharge taken out of the
-bucket input, trees drawing on groundwater: 67 and 1.2 mm/yr) was refitted as E7s (1,180 s): baseflow improves (RMSE
-0.78, r 0.61, KGE 0.13, against 0.81, 0.55, 0.07; four gauges, 37 gauge-seasons), deep wells 6.24 m, but shallow wells
-worsen (3.58 against 3.50 m; Radhanagari, Khanapur, Gaganbavda) and the later-years test too (3.23 against 3.20 m);
-storage +30.5 mm/yr (r 0.92). Without the Khanapur well: all 3.97 against 3.94 m, deep 6.10 against 6.22 m. **Not
-adopted**: no better on the wells, the table depends on a fitted run, and it is circular for timing, since the spill
-that times the recharge would be computed after recharge was taken out of the bucket; v3 stays for the ET and tree
-accounting, where recharge should be subtracted. E7t tests `DEEP_SHRINK=10`: a hard-rock region's deep-store
-parameters (sy2, sd2, leakage c, deep share f) get a prior width of SIG_REGION × √(n_deep/10), at least a fifth,
-recounted in each left-out fold without that fold's wells; KRU has 52 deep wells, and 10 of its 12 hard-rock regions
-have fewer than 10 (three none). 53 now saves each fold's parameters (`closed_fold_params.csv.gz`). E7t (1,168 s): all wells 3.96 m (E7r 4.03),
-shallow 3.52 (3.50), deep 6.23 (6.67), later years 3.18 (3.20), baseflow RMSE 0.79, r 0.57, KGE 0.12 (0.81, 0.55,
-0.07), storage +36.5 mm/yr (r 0.92). The Khanapur borewell left out: RMSE 10.3 m, r 0.94 (E7r 20.9 m, r −0.45), every
-predicted change now of the right sign; without it all 3.94 m in both, deep 6.15 against 6.22 m. In the full fit
-the region's sd2 is 0.025 (E7r 0.008), so a millimetre moves the level a third as much. With Belagavi left out the
-region's deep parameters still sit 5–10 prior widths from the class value (sy2, sd2, leakage c), so something besides
-deep wells pulls them, likely shallow wells through leakage; and the hard-rock class deep share f moves from 0.44 to
-0.78, so that share leans on one district. **E7t is the KRU default.** Not done: tie sd2 and leakage more firmly to the
-hard-rock mean where a region has few deep wells; save each left-out fold's parameters.
+*Stage 1: what gauges across the Krishna basin say* (`98_stage1.py`). For each gauge catchment (the MWS upstream on
+the graph) the inputs are, from CoRE's fortnightly hydrology: the season's rain minus runoff minus
+evapotranspiration and the same for the two seasons before, the season's rain, the catchment's area, the share above
+dams, and the drainage density. The target is the seasonal mean baseflow (Lyne–Hollick filter) in seasons with 90%
+of days measured, at gauges that pass the regulation screen and the closed-station screen. A ridge regression is
+fitted and scored by leaving each gauge out in turn: 15 gauges, 141 gauge-seasons, RMSE 1.00 in log units,
+correlation 0.83, skill 0.66 against the seasonal mean. (Before the closed-station zeros were removed: 17 gauges,
+RMSE 1.16.) The gauges inside KRU are not used in training, so their data are not counted twice.
 
-### 12.8 The deep store, the time step and the gauge graph (25 December)
+*Stage 2: a prior in the joint fit.* The regression is applied at 44 nodes of KRU (MWS draining at least 500 km²,
+thinned so that one river is not counted many times), with the dam share set to zero, since the model's drainage is
+natural flow. Each node and dry season adds one residual to the fit: the log of the modelled drainage above the
+node against the regression's value, divided by a spread of 1.9 (a factor of about 6 either way: a weak prior). With the regression's own error of
+1.0 as the spread, the nodes are fitted better but the wells worse (borewells 6.08 against 5.89 m) and the deep
+storage goes back to its bound, so the weak prior is kept. The value 1.9 was first set from the misfit at KRU's own
+gauges, before their zeros were found (§12.6); it is to be set again from clean data.
 
-*Deep store, November deeper than May (E7t).* In 381 of 4,512 hard-rock MWS (8%) the November borewell level is
-more than 2 m deeper than the next May in at least half the years (more than 5 m in 188); 343 of them are basalt
-below 750 mm (27% of that region); E7u has 528, E7v 318. The cause is the DUAL_S2 bookkeeping: November and February
-levels move with the small elastic sy2 (0.004 in basalt < 750 mm), May with the drained sd2 (0.075) for the whole
-year's change, so a kharif deficit (borewell pumping 58 mm against leakage 28 mm) lowers November by about 7 m and the
-drop all but vanishes in May with no water coming in. So November borewell levels there are too deep and May levels
-answer too little to pumping, which makes the May-based headroom and drought answers optimistic there. A structural
-fix (a slow drained level each season with an elastic swing on top that returns by the year's end, rather than
-switching coefficients in May) needs a decision and a refit; the kharif borewell pumping of those MWS should be
-checked as well.
+*GRACE* (`99_grace_subbasin.py`). The JPL mascon solution, each MWS taking the 0.5° cell that holds its centre. The
+change of total water storage from April–May of one year to April–May of the next, when soil and small surface
+stores are near their dry state, is compared with the model's yearly change of groundwater storage, with a spread of
+40 mm. The gap between the two GRACE missions leaves out 2017 and 2018. The target still holds the change in large
+reservoirs (§12.9).
 
-*E7x (`DUAL_ADD=1`, approved 25 Dec): not adopted.* The deep head as a slow drained level moved every season, plus an
-elastic swing about the usual seasonal path (the running mean of past years' net change spread by days), zero in May.
-Shallow wells 3.47 m (E7t 3.52), baseflow r 0.60 (0.57), but deep wells fail: 7.41 m, r −0.30 (6.23 m, r 0.47), and
-the later-years test 3.34 m (3.18); storage +41.6 mm/yr (r 0.89); sd2 at its bound 0.08 in all 12 hard-rock regions.
-The November reversal falls in basalt below 750 mm (343 → 17 MWS) but spreads elsewhere (1,137 MWS in all; basalt
-above 1,000 mm 693 of 1,162): the usual path spreads the year's gain by days (42% by November), but the model's deep
-store gains about 70 mm a year of which only 5 mm in the kharif and 45 mm in the rabi, so November reads as a
-shortfall every year. That points to the cause behind both this and the E7t reversal: in the model the deep store
-gains little or loses water in the monsoon (kharif borewell pumping against leakage) and fills in the rabi, while deep
-wells rise in the monsoon. (E7w for comparison: storage +34.0 mm/yr but r 0.75; reversal 334 MWS.) Leakage from the shallow store, proportional to
-the head difference, is too small then, so the deep store lacks monsoon recharge; neither bookkeeping can fix a
-balance with the wrong sign. Next: a share of the monsoon recharge passing straight to the fractured zone (through
-fractures and borewell shafts, as Ballukraya & Srinivasan describe), fitted per class.
+### 12.8 How a fit is chosen, and how two runs are compared
 
-*Monsoon recharge straight to the fractured zone (`DEEP_RECH=1`, approved 25 Dec): not adopted.* A fitted share r2
-of the hard-rock rain recharge goes to the deep store directly (through fractures and borewell shafts) instead of
-only by leakage. E7y (E7t + DEEP_RECH): the deep store's mean kharif gain rises from 11 to 18 mm, now above its rabi
-gain (11 mm), but the November reversal barely falls (381 → 364; basalt < 750 mm 343 → 271, schist 6 → 58); wells
-4.03 m (E7t 3.96), deep 6.56 (6.23), later years 3.18, baseflow r 0.51 (0.57), storage +40.8 mm/yr (r 0.90). Fitted
-r2 about 0.35 in granite-gneiss, 0.59 in schist < 750 mm, 0.20 in basalt < 750 mm, near 0 in the wetter basalt and
-schist. E7z (with DUAL_ADD too) is worse (all 4.42 m, deep 8.31 m, later years 4.50 m; reversal 1,070). In E7x, E7y
-and E7z sd2 runs to (or next to) its upper bound 0.08 in almost every hard-rock region (E7t 0.003–0.078): the fit
-wants the deep level to move little from year to year, which points at the deep store's yearly balance (kharif
-borewell pumping, leakage) rather than at its storage bookkeeping. Next: check the CoRE/MI borewell pumping by
-season against the deep wells' own yearly change, before another structural change.
+*Why.* Runs were at first compared on single fits and small gaps in the scores. Two checks showed what such
+comparisons can bear, and the procedure was changed.
 
-*The deep store's seasonal balance (diagnostic, 25 Dec, E7t, hard rock).* Deep pumping in the model is fairly even
-through the year (19, 16 and 18 mm in kharif, rabi and summer; 35% in kharif; from `gw_withdrawals_pilots`, script
-48: MI Census kharif pump energy plus a third of perennial, the rest split by ET-based irrigation, then a share f of
-shallow pumping moved to the deep store), and leakage into it is larger in the rabi than in the kharif (32, 35, 25
-mm). So the deep store gains 11 mm in the kharif and 23 mm over the dry season, while deep wells rise 3.1 m in the
-monsoon and fall 2.4 m in the dry season (medians, 50 wells). The model's dry-season fall comes mostly from switching
-from sy2 to sd2 in May, not from losing water; in most regions no storage value can turn its seasonal balance into
-the observed changes. Moving all kharif deep pumping to the dry season would still leave a dry-season gain, so the
-pumping split is not the main cause. Leakage is computed from the head difference at the start of each season, so the
-monsoon rise of the shallow table drives leakage only from November. `LEAK_MID=1` uses the mid-season heads, solved
-exactly (implicit midpoint, stable for any c): E8a (E7t + LEAK_MID), E8b (with DEEP_RECH too). sy2 also looks about
-ten times too high in basalt above 1,000 mm (0.044 against an implied 0.004). Results: E8a (LEAK_MID) wells 3.91 m
-(E7t 3.96), deep 5.91 (6.23), later years 3.08 (3.18), the best of the day on those three; leakage now peaks in the
-kharif (39/31/26 mm) and the reversal falls to 290; but baseflow r 0.34 (0.57) and sd2 sits by its bound (0.071–0.079)
-everywhere, and the deep store still gains 17 mm over the dry season. E8b (with DEEP_RECH) is level on all wells
-(3.96 m), deep 6.11, later years 3.09, reversal 257, sd2 off its bound, but baseflow r 0.36. Neither adopted under
-the rule (no worse on baseflow); both show the deep store's timing is a step-size problem, which A7 addresses.
+*Noise between runs.* The left-out predictions of two runs are compared by a paired bootstrap that resamples whole
+tehsils (60, of which 14–16 have borewells) and gives a 90% range for the difference in RMSE. A gap whose range
+includes zero is a tie. On this measure a difference of 0.05 m in the all-wells score is not separable from noise,
+and borewell differences need to exceed about 0.2 m.
 
-*Fortnightly substeps (A7a, `SUBSTEPS=<n>`).* Each season is stepped in n parts with its inputs spread evenly and the
-levels updated after each, so leakage, drainage, channel seepage, lateral flow and the well limit follow the moving
-water table; n = 1 is the old scheme exactly (a replay of E7t at full precision matches the saved run to 0.0005 m;
-`93_replay_check.py`). E7t's parameters replayed with 8 substeps, without refitting: wells 3.85 m (3.97 replayed at
-one step), shallow 3.50, deep 5.73; reversal 272 (381); deep store net 13/13/8 mm, leakage 34/31/27 mm by season.
-Refit E9a (E7t + SUBSTEPS=8, about 2 h): wells 3.96 m (E7t 3.96), shallow 3.57 (3.52), deep 6.05 (6.23), later years
-3.09 (3.18), reversal 255 (381; 112 by more than 5 m), but baseflow r 0.33 (0.57) as in E8a, storage +40.6 mm/yr
-(r 0.90), sd2 at its bound in every hard-rock region, and the deep store still gains 7 mm in March–May while the deep
-wells fall 2.35 m (model 0.8 m). Not adopted: E7t stays. Both E8a and E9a move leakage into the monsoon and both lose
-baseflow, so the loss follows the leakage timing (less water left in the shallow store to drain after the monsoon),
-not the stepping; the baseflow score rests on 4 gauges and 37 gauge-seasons. E9c adds `SUB_SHAPE=1` (part 2: each
-season's recharge spread by CoRE's fortnightly rain surplus, channel inflow by runoff, pumping by the irrigation
-deficit), running; replayed with E9a's parameters it gives 308 reversals and a deep dry-season gain of 6 mm, so the
-input shapes alone do not settle the dry season either. E9c (8,250 s): worse than E9a on every well test (all 4.00 m,
-shallow 3.60, deep 6.10, later years 3.17), reversal 354, baseflow r 0.31; only storage comes closer to GRACE (+34.1
-mm/yr). Not adopted; SUB_SHAPE dropped for now.
+*Noise between starts.* The same model fitted from three different starting points gave a yearly storage swing 7%,
+11% and 18% below GRACE, and a borewell error from 5.95 to 6.14 m. Two fits reached the same final cost with a
+drainage exponent of 1.08 and 1.80, the drainage rate compensating (0.37 and 0.03). Raising the optimiser's
+evaluation limit changed nothing. So neither a 10% limit on the storage swing nor a gap of 0.1–0.2 m on borewells
+can be judged on one fit.
 
-*Why baseflow falls (gauge check, 25 Dec).* At the three scored KRU gauges the rivers carry 3.91 mm in the rabi and
-0.02 mm in the summer (means; the median rabi season is 0.05 mm and one, 040 in 2019, 37.8 mm). E7t gives 0.98 and
-0.67: too little in the rabi and far too much in the summer, so its drainage is already too even; E8a, E9a and E9c
-give 0.77–0.78 and 0.70–0.71, and 87% of the extra error is the rabi. The drainage exponent b collapses towards 1 as
-the scheme changes (median 1.46 in E7t, 1.31 E8a, 1.11 E9a, 1.02 E9c in hard rock): near-linear drainage carries
-on into the summer. The wells pull towards it and the three gauges against it, and with 37 gauge-seasons the wells
-win; the deep store's sd2 sits at its 0.08 bound in E8a, E9a and E9c. Choices for the next runs (asked of the user):
-hold b near E7t's values (or a tighter prior) in E8a/E9a; a larger weight on the baseflow targets; a prior or
-higher bound for sd2. (Replays and queries through 95 now read the run's full-precision parameters;
-the 3-decimal CSV files had put a few MWS up to 2–3 m off.)
+*Procedure adopted.* (i) The drainage exponent is held at its prior of 1.5, since the data cannot separate it from
+the drainage rate. (ii) Each candidate model is fitted from three starts and the fit with the lowest final cost is
+the candidate. (iii) It becomes the default if it is no worse than the current default on wells in both tests beyond
+bootstrap noise, its storage swing is within 10% of GRACE's, its misfit to the drainage prior is no larger, and its
+balance closes. (iv) A check outside the rule is applied by judgement: fitted values must be physically plausible
+(the cap-3 run of §12.5 passed the rule and was refused on its recharge).
 
-*E7w (E7t + `Z_RECH=next`, E7m on the fixed table).* Wells with districts left out 3.89 m (E7t 3.96), shallow 3.43
-(3.52), deep 6.23 (6.23), but later years 3.54 (3.18) and baseflow r 0.53 (0.57). **The same trade-off as E7k against
-E7m, so E7t stays the default (decided 25 Dec)**: moving March–May recharge to the next monsoon fits the wells better
-across space and removes false dry-season rises, but predicts later years worse (the 2022 monsoon at shallow wells),
-and the later-years test is the one a nowcast depends on.
+*What stays uncertain after this.* Holding the exponent did not remove the spread between starts: over three starts
+of the default set-up the storage swing ran from 9.5% to 23% below GRACE, and over eight starts with the corrected
+block join from 9% to 29%, with final costs within 1% of each other. Totals of storage and the drainage rate from
+this model are therefore quoted as ranges across starts, not as single values. What held in every start: the gain in
+later years over step 5, drainage near 60 mm a year, the fit to the drainage prior, and fewer reversals.
 
-*A8, gauge graph (approved 25 Dec), first step.* Stage 1 with `--increments`: a gauge with gauges upstream is trained
-on its baseflow less that measured at its nearest upstream gauges (regulated ones included), over the intervening
-area. Of the 59 Krishna gauges 29 have a gauge upstream, but in half the matched seasons (48 of 97) the increment is
-zero or negative: between gauges the river loses water (reservoirs, canal off-takes, evaporation, seepage), so
-dropping those seasons keeps only gaining reaches and biases the prior high (median K 1.09 against 0.48 mm/day), and
-the leave-one-gauge-out skill falls (r 0.81, skill 0.53, against 0.84 and 0.63 on 17 headwater-and-whole gauges).
-Not adopted as is; the losses are information, and the next version should model them (a loss term per reach with a
-dam or canal between gauges) instead of dropping them. The four KRU stage-2 gauges have no gauge upstream, so stage 2
-in KRU is unchanged by A8 either way.
+### 12.9 Open issues
 
-*A8 with loss terms (approved 25 Dec).* Surface water along each reach from CoRE's waterbody layer on the mount
-(`base_layers/surface_waterbodies/pan_india_waterbodies_with_mws.fgb`, 276,483 waterbodies in the Krishna;
-`08b_waterbodies_mount.py`): water spread by year and season, classed by overlay on CoRE's river and canal layers
-(`base_layers/river`, `base_layers/canal`, the layers the API uses) and on the repaired drainage lines, and split
-among MWS by the area inside each. The classes agree with 26,256 API waterbodies for 80.5% by number and 98.8% by
-area; the API counts a waterbody within about 500 m of a river or canal as on it, and the stricter overlay is kept
-for storage and evaporation. Two forms were tried. (i) One model with an asinh target so losing seasons count:
-leave-one-gauge-out r 0.12, skill −0.17 (the target turns small gains and losses into large swings of sign).
-(ii) The baseflow model on whole catchments in log space, and reach losses as a separate linear model of the
-increment's residual in mm/day (open-water evaporation from the network's spread, its change between seasons, canal
-spread, dam share): on 12 reaches and 93 seasons (34 losing) the natural gain alone gives r 0.38 with the observed
-increment and the loss model makes the left-out reaches worse (r 0.27); one small reach between large rivers
-(005-UKDPUNE, about 270 km² between gauges carrying thousands) holds 95% of the error; without it the gain alone gives
-r 0.62 and the loss model −0.09, with unphysical coefficients (evaporation ×68, canals adding water). **Not adopted.**
-An increment is the difference of two large measured flows, and the reaches between Krishna gauges are short beside
-the catchments above them, so the gauge errors swamp what the reach adds or loses; twelve reaches are too few to
-learn losses from. Stage 1 keeps its 17 whole-catchment gauges. What could change this: measured reservoir storage
-(CWC) on the reaches with a large dam, reaches whose own area is a large share of the downstream catchment, and
-more basins.
+1. *The storage coefficient of the deep store is not pinned by the data.* The fit reaches GRACE's storage swing only
+   by taking the drained storativity of the fractured zone to its upper bound (0.08) in most regions, far above its
+   prior (0.015). Part of the reason is the target: GRACE's May-to-May change is of *total* water storage and still
+   holds the large reservoirs (Koyna, Warna, Almatti and others), while the model's side is groundwater alone, so a
+   reservoir change is fitted as groundwater. Reservoir live storage from India-WRIS is being fetched to take it
+   out.
+2. *The recharge factor sits at its cap of 2* in most hard-rock regions, while about 60 mm a year leaves full stores
+   as quick runoff, concentrated in a tenth of the MWS, which also receive large seepage from water bodies. Recharge
+   from tanks and structures may be counted twice, once in CGWB's other-source figure and once in the model's own
+   seepage.
+3. *The corrected block join is not yet in the default.* With it, the lowest-cost of eight starts ties the default
+   on all wells and open wells but is 0.22 m worse on borewells with districts left out (90% range 0.05–0.41). The
+   default was itself the best of only three starts, so the comparison is repeated once issue 1 is settled.
+4. *No streamflow target inside the basin.* After the closed-station screen the model's drainage rests on the prior
+   alone. Candidates: river water levels at the seasonal stations through the dry season; reservoir inflows; the
+   wider gauge set of CAMELS-IND for stage 1; and Google's streamflow reanalysis, as a check only, since it is model
+   output.
+5. *Dry-season rises.* Recharge in March–May is booked to the season it falls in and gives rises of the open-well
+   level in some dry seasons; they are marked as unsure in the outputs.
+6. *August and January well readings* are not yet used; the January reading constrains how fast the level falls
+   after the monsoon, which is the drainage rate.
 
-
-
-*Holding the drainage exponent, more baseflow weight and a wider deep-storage bound (E8c–E8f, tried, not adopted).*
-Three ways to keep E8a's well gains while bringing baseflow back, each on top of E8a: E8c pulls $b$ towards its prior
-(class and region spread 0.3), E8d triples the baseflow weight (10 → 30), E8e raises the upper bound of $s_{d2}$ from
-0.08 to 0.2 with a tighter pull to its prior; E8f does all three.
-
-| Run | LOO all / shallow / deep (m) | Temporal | Baseflow RMSE / r / KGE | GRACE mm/yr (obs 33.8) | Nov>May | $b$ median | R / Z baseflow, mm (obs 3.91 / 0.02) |
-|---|---|---|---|---|---|---|---|
-| E7t | 3.96 / 3.52 / 6.23 | 3.18 | .79 / .57 / .12 | 36.5 | 381 | 1.46 | .98 / .67 |
-| E8a | 3.91 / 3.54 / 5.91 | 3.08 | .86 / .34 / −.07 | 36.1 | 290 | 1.31 | .77 / .70 |
-| E8c | 3.97 / 3.57 / 6.09 | 3.11 | .85 / .36 / −.05 | 36.7 | 267 | 1.29 | .79 / .70 |
-| E8d | 3.97 / 3.62 / 5.87 | 3.24 | .73 / .62 / .27 | 50.2 | 215 | 2.90 | 1.34 / .43 |
-| E8e | 3.97 / 3.55 / 6.14 | 3.10 | .78 / .62 / .13 | 51.3 | 269 | 1.40 | 1.04 / .65 |
-| E8f | 3.92 / 3.60 / 5.67 | 3.14 | .69 / .67 / .35 | 65.8 | 126 | 2.44 | 1.51 / .36 |
-
-*Why none is adopted.* E8f is the best yet on deep wells and on baseflow, and has the fewest November-deeper-than-May
-MWS, but it gets there by nearly shutting off drainage from the weathered zone (mean hard-rock drainage 51 mm/yr in
-E8a, 7 in E8f; $b$ near its upper bound of 3 in E8d) and keeping the water in storage: the yearly storage swing is
-about twice GRACE's. Its rabi baseflow is still well under the observed. E8c did not test what was meant: its spread
-narrowed $b$ but left the median at 1.29. With the wider bound, $s_{d2}$ goes to about 0.19–0.20 in basalt above
-1,000 mm, so it is still not identified by these data. E7t stays the default.
-
-*Holding storage to GRACE (E8g, E8h, tried, not adopted).* E8f with the $s_{d2}$ bound back at 0.08 (E8g) and E8d
-(E8h), each with the GRACE weight tripled (100 → 300):
-
-| Run | LOO all / shallow / deep (m) | Temporal | Baseflow RMSE / r / KGE | GRACE mm/yr (obs 33.8) | Nov>May | $b$ | Drainage, mm/yr | R / Z baseflow, mm |
-|---|---|---|---|---|---|---|---|---|
-| E7t | 3.96 / 3.52 / 6.23 | 3.18 | .79 / .57 / .12 | 36.5 | 381 | 1.46 | 37.5 | .98 / .67 |
-| E8g | 3.96 / 3.60 / 5.91 | 3.21 | .74 / .61 / .26 | 47.2 | 184 | 2.28 | 10.3 | 1.32 / .40 |
-| E8h | 3.96 / 3.61 / 5.83 | 3.24 | .74 / .62 / .26 | 43.6 | 224 | 2.89 | 12.6 | 1.32 / .43 |
-
-Most of the baseflow gain survives (KGE .26 against .12), and deep wells stay better than E7t, but storage still gains
-10–13 mm/yr more than GRACE, drainage stays at a third of E7t's or less, and shallow wells and the later-years test
-are slightly worse. So E7t stays. What cuts drainage is the baseflow weight, which rests on 3 gauges and 37
-gauge-seasons; a weight between (20) is the next thing to try.
-
-*Diagnostics on the saved runs, no refit (`94_diagnostics.py`, plan A11, 25 December).* Before more refits, four
-checks of what the comparisons above can bear.
-
-(a) *Are the score gaps real?* Paired bootstrap of the left-out predictions (60 tehsils resampled, 14–16 for deep
-wells, so the ranges may be somewhat narrow; baseflow by gauge-year). E8h minus E7t: deep wells −0.40 m (90% range
-−0.70 to −0.17), shallow wells +0.09 m (+0.05 to +0.14), baseflow r +0.08 (+0.04 to +0.12); later years not
-separable from zero except shallow wells, +0.13 m. E8a minus E7t: baseflow r −0.20 (−0.32 to −0.11), wells not
-separable. So the trade-off is real and not noise: E8h gains 0.4 m on borewells and loses 0.1 m on open wells.
-
-(b) *Where the drainage goes (E7t, hard rock, mm).* Drainage is 9.9 / 20.3 / 7.7 in kharif / rabi / summer, 38 a
-year; pumping from the deep store is 18.5 / 16.4 / 17.7, nearly flat, which is doubtful for irrigation and bears on
-the deep store's wrong season (to be traced to its source). Recharge in March–May is 25 mm and recharge from other
-sources 16 mm, which keeps the shallow store draining in summer. The yearly terms sum to a net storage gain of about
-85 mm, which has to be explained before the terms are used further.
-
-(c) *What the baseflow target is.* Above the three scored gauges (003, 007, 040-UKDPUNE) the model drains only
-1–3 mm a year. The observed rabi baseflow comes almost wholly from three years (2019: 17 mm, 2020: 3.6, 2022: 5.1;
-other years under 0.2), while the model gives about 1 mm in every year; observed kharif baseflow by the same filter
-is 140–370 mm against under 1 mm modelled. The target is therefore a wet-year pulse in three catchments that the
-model hardly drains, not the basin's dry-season drainage; raising its weight (E8d–E8h) changed drainage over the
-whole basin to fit it.
-
-(d) *Can the structure fit it?* The E7t parameters replayed over a grid of the hard-rock drainage coefficient
-(×0.25 to ×4) and exponent (fitted, 1.5 to 3): rabi and summer baseflow move together, their ratio never passes
-about 2 where the wells still fit (observed about 200), and no cell beats the fit. The drainage law alone cannot dry
-the streams in summer or give the wet-year pulse; the threshold depth $d_0$, held fixed here, is the next thing to
-vary.
-
-*Consequences.* A slow deep-store source for streams is ruled out (summer baseflow is already too high). The
-baseflow weight should not be raised further on this target. Next (plan A11 rest, A12): the $d_0$ grid, the storage
-closure, the seasonal split of pumping, regulation above the three gauges, then one structural refit.
-
-*The dry-season baseflow target in KRU was false (plan A11, 25 December, late).* Following (c) above, the daily
-records of the three scored gauges were opened. 003 (Samdoli, Warna) and 007 (Sadalga, Dudhganga) are CWC "seasonal"
-stations, and 040 (Targaon, Krishna) behaves the same: the flow goes from tens of m³/s to exactly 0 overnight, often
-on 31 October or 30 November, and stays 0 to the next June; under 1% of positive days are below 2 m³/s. In March–May
-the record is 77–100% zeros in every year, and in November–February 58–100%. These are zeros of a station that has
-stopped observing, not of a dry river, and they were averaged into the rabi and summer "baseflow" (3.91 and 0.02 mm).
-With them set to missing (`GAUGE_SCREEN=2`: a run of 3 or more zero days that is not preceded by a recession, i.e.
-whose last flow was at or above 5% of the gauge's median flow, or that opens the record), 4 of the 37 gauge-seasons
-remain, too few to score. *Consequences:* (i) every baseflow score of the KRU runs so far, and the rule that kept
-E8a out, rested on this target and is withdrawn; (ii) E8d–E8h cut drainage partly to match the false zeros; (iii)
-KRU has no dry-season streamflow target of its own for now, only the stage-1 prior; (iv) other fixes that were judged
-on this baseflow (SPILL, Z_RECH among them) are to be looked at again (plan A7c).
-
-*Other diagnostics of the same evening.* Storage closure: in hard rock the shallow store's yearly terms sum to +54 mm
-but its depth changes by 1 mm; 52 mm a year (101 mm above the three gauges) is recharge arriving at a store already
-at the surface, clipped and lost from the balance (33% of hard-rock MWS are at the surface at the end of the kharif,
-49% above the gauges). `SPILL_QUICK=1` books it as quick runoff and hardly changes the scores (E7l against E7k); it
-should be on in the next default so the balance closes. The deep store closes. Shifting $d_0$ by −3 to +4 m does not
-change the picture of the grid in (d). The kharif share of pumping is 37% (MI Census pump energy, kharif plus a third
-of perennial); perennial energy is 19% overall but concentrated in a minority of MWS.
-
-*Stage-1 prior rebuilt without the closed-station zeros (`98_stage1.py --closed`).* Training gauges 17 → 15 (028 and
-034 drop out), gauge-seasons 189 → 141, leave-one-gauge-out RMSE 1.16 → 1.00 (log), rabi sigma 1.29 → 0.92. The prior
-at the 44 KRU nodes now asks for much more baseflow: median 12 → 31 mm in the rabi, 4 → 15 mm in summer. Running:
-E8j (E7t with `GAUGE_SCREEN=2` and this prior) and E8k (the same with `LEAK_MID=1`), to be judged on wells, GRACE and
-drainage.
-
-*Refits without the false zeros (E8j, E8k; 25 December, 23:30).* E8j is E7t with `GAUGE_SCREEN=2` and the rebuilt
-stage-1 prior; E8k adds leakage from mid-season levels (`LEAK_MID=1`, E8a's scheme).
-
-| | E7t | E8a | E8j | E8k |
-|---|---|---|---|---|
-| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.91 / 3.54 / 5.91 | 3.98 / 3.51 / 6.33 | 3.92 / 3.54 / 5.95 |
-| Wells, later years (m) | 3.18 | 3.08 | 3.10 | 3.06 |
-| GRACE, mm/yr (obs 33.8) | 36.5 | 36.1 | 31.4 | 31.6 |
-| November deeper than May, MWS | 381 | 290 | 444 | 286 |
-| Hard-rock drainage K / R / Z (year), mm | 10 / 20 / 8 (38) | 14 / 25 / 12 (51) | 15 / 26 / 14 (55) | 18 / 28 / 16 (61) |
-| RMS against the rebuilt prior (log) | 1.49 | 1.38 | 1.12 | 1.09 |
-
-Paired bootstrap against E7t (90% range): E8k later years −0.11 m (−0.20 to −0.01), deep wells with districts left out
-−0.28 m (−0.52 to 0.00), shallow +0.02 (−0.02 to +0.07). With the false zeros gone, more drainage no longer costs
-anything on the wells: the rebuilt prior improves the later-years test for open wells in both runs, and `LEAK_MID`
-brings the deep-well gain and fewer reversals. E8k passes the adoption rule (wells no worse in both tests beyond
-noise, GRACE within 10%, prior fit no worse) except that the recharge lost at the surface is not yet booked, so the
-default candidate is E8l = E8k with `SPILL_QUICK=1`. Open in E8k: $s_{d2}$ sits at its bound (0.079) in every
-hard-rock region, and KRU has no independent baseflow check beyond the prior. Running: E8l; E8m (E8l with the prior's
-own spread, `STAGE1_SIGMA=1.0`); E9d (E8l with 8 substeps a season).
-
-*Gauge data that could replace the lost target (looked at 25 December).* Maharashtra's Hydrology Project gauges are
-not downloadable (sold on request by the Data Analysis Circle, Nashik; its Water Year Books give monsoon monthly
-volumes only). CAMELS-IND (Mangukiya et al. 2025; Zenodo 14999580, CC BY 4.0; fetched with `75c_fetch_camels_ind.py`)
-holds daily CWC flow 1980–2020 for 242 peninsular catchments: more hard-rock gauges for stage 1 after the same
-closed-station screen, and the earlier record of the KRU stations. Also approved for fetching: India-WRIS reservoir
-levels and HydroBASINS upstream areas (to pair GRRR outlets). GRRR is to be tested against the 141 clean gauge-seasons
-before any use as a prior (plan A13).
-
-*With the lost recharge booked (E8l, E8m; 25 December, 23:57).* E8l is E8k with `SPILL_QUICK=1`; E8m is E8l with
-the prior at its own spread (`STAGE1_SIGMA=1.0`).
-
-| | E7t | E8k | E8l | E8m |
-|---|---|---|---|---|
-| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.92 / 3.54 / 5.95 | 3.91 / 3.54 / 5.89 | 3.97 / 3.57 / 6.08 |
-| Wells, later years (m) | 3.18 | 3.06 | 3.09 | 3.11 |
-| GRACE, mm/yr (obs 33.8) | 36.5 | 31.6 | 29.5 | 31.1 |
-| November deeper than May, MWS | 381 | 286 | 302 | 298 |
-| $s_{d2}$ median (range) | .045 (.003–.079) | .079 (all) | .063 (.038–.077) | .080 (all) |
-| Drainage / quick runoff from full stores, mm/yr | 38 / not booked | 61 / not booked | 63 / 60 | 63 / 60 |
-| RMS against the rebuilt prior (log) | 1.49 | 1.09 | 1.12 | 1.00 |
-
-E8l keeps E8k's gains (bootstrap against E7t: deep wells −0.34 m, 90% range −0.58 to −0.02; later years, open wells
-−0.09 m, −0.14 to −0.05; shallow with districts left out +0.02, within noise), the shallow store's balance now
-closes, and $s_{d2}$ leaves its bound in every hard-rock region. It is *not yet adopted*: its storage swing is 12.7%
-below GRACE's, outside the 10% agreed. The tighter prior (E8m) fits the nodes better but costs well skill and sends
-$s_{d2}$ back to its bound. To check: the water leaving full stores is 60 mm a year, 25 mm of it in November–May,
-which is high for quick runoff (recharge from canals and tanks arriving at stores already at the surface is the likely
-source). Running: E8n and E8o (E8l with the GRACE weight at 200 and 300), E9d (E8l with 8 substeps).
-
-*More weight on GRACE (E8n, E8o; 26 December, 00:40), and a doubt about the fits.* E8l with the GRACE weight at 200
-(E8n) and 300 (E8o):
-
-| | E7t | E8l | E8n | E8o |
-|---|---|---|---|---|
-| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.91 / 3.54 / 5.89 | 3.92 / 3.54 / 5.95 | 3.99 / 3.57 / 6.19 |
-| Wells, later years (m) | 3.18 | 3.09 | 3.05 | 3.10 |
-| GRACE, mm/yr (obs 33.8) | 36.5 (+8.1%) | 29.5 (−12.7%) | 30.1 (−11.1%) | 32.8 (−2.8%) |
-| November deeper than May, MWS | 381 | 302 | 285 | 281 |
-| $b$ median | 1.46 | 1.08 | 1.80 | 1.05 |
-| RMS against the rebuilt prior (log) | 1.49 | 1.12 | 1.10 | 1.11 |
-
-Neither passes cleanly: E8n is the best yet on the later years (−0.13 m against E7t, 90% range −0.18 to −0.07; deep
-wells −0.56, −0.90 to −0.13) but is 11.1% under GRACE; E8o is within GRACE but loses the gain with districts left out
-(deep 6.19; shallow +0.05, range 0.00 to +0.10). None is adopted. *The doubt:* the median exponent goes 1.08, 1.80,
-1.05 and the median drainage coefficient 0.36, 0.03 as the weight goes 100, 200, 300, so the fits are not settling
-on one solution, and differences of this size between runs may be fit-to-fit noise. Each fit is capped at 50 function
-evaluations. Tuning the GRACE weight to get under 10% would be fitting the rule, so instead the stability is tested
-(`53`: `START_SEED`, `MAX_NFEV`, optimiser status now printed): E8p and E8q (E8n from two jittered starts) and E8r (E8n
-with the cap at 150).
-
-*How stable is a fit? (E8p, E8q, E8r, E9d; 26 December, 01:35.)* E8n refitted from two jittered starts (E8p, E8q)
-and with the evaluation cap at 150 (E8r, identical to E8n: the cap was not the cause); E9d is E8l with 8 substeps.
-
-| | E7t | E8n = E8r | E8p | E8q | E9d |
-|---|---|---|---|---|---|
-| Wells, districts left out: all / shallow / deep (m) | 3.96 / 3.52 / 6.23 | 3.92 / 3.54 / 5.95 | 3.94 / 3.54 / 6.05 | 3.99 / 3.58 / 6.14 | 3.94 / 3.55 / 5.99 |
-| Wells, later years (m) | 3.18 | 3.05 | 3.06 | 3.06 | 3.06 |
-| GRACE, % from 33.8 mm/yr | +8.1 | −11.1 | −17.9 | −7.0 | +3.3 |
-| November deeper than May, MWS | 381 | 285 | 304 | 288 | 247 |
-| $b$ / $k$ medians | 1.46 / .21 | 1.80 / .03 | 1.02 / .34 | 1.08 / .37 | 1.08 / .41 |
-| Final cost | – | 21,474.7 | 21,638.9 | 21,474.9 | – |
-
-What this shows. (i) The start alone moves the storage swing from 7% to 18% below GRACE and the deep-well error with
-districts left out from 5.95 to 6.14 m, so neither a 10% GRACE limit nor a gap of 0.1–0.2 m in that test can be
-judged on a single fit; several comparisons above (§12.7–12.8) were within this noise. (ii) $b$ and $k$ trade off:
-E8q and E8r reach the same cost (21,474.9 and 21,474.7) with $b$ 1.08 and 1.80 and $k$ 0.37 and 0.03; the data do
-not separate them. (iii) The optimiser stops on a small step while the gradient is still large, which points to kinks
-in the model (thresholds at $d_0$ and the surface) or to the coarse derivative step (0.01). (iv) What holds from
-every start: the later-years gain over E7t (0.11–0.13 m, outside bootstrap noise in all), drainage near 60 mm/yr, the
-fit to the prior (1.09–1.12 against 1.49) and fewer reversals. E9d passes the adoption rule as written (GRACE +3.3%)
-but on a single fit and with $s_{d2}$ at its bound in every region, so it is not adopted on that alone.
-
-*Rule for choosing a fit from here on:* $b$ pinned to its prior of 1.5 (it is not identifiable beside $k$), three
-starts, the fit with the lowest final cost is the candidate, the adoption rule is applied to that fit, and the spread
-across starts is reported with it. Running: E8s–E8u (E8l so pinned, seeds 1–3) and E9e–E9g (E9d so pinned, seeds 1–3).
-
-*Exponent pinned, three starts each (E8s–E8u seasonal, E9e–E9g fortnightly; 26 December) — E8t adopted.*
-
-| | E8s | **E8t** | E8u | E9e | **E9f** | E9g |
-|---|---|---|---|---|---|---|
-| Final cost | 21,387 | **21,160** | 21,283 | 21,443 | **21,261** | 21,337 |
-| Wells, districts left out: all / shallow / deep (m) | 3.95 / 3.56 / 5.99 | 3.96 / 3.58 / 6.01 | 4.02 / 3.56 / 6.36 | 3.96 / 3.58 / 5.99 | 3.98 / 3.60 / 6.05 | 3.96 / 3.57 / 6.04 |
-| Wells, later years (m) | 3.06 | 3.07 | 3.11 | 3.08 | 3.06 | 3.08 |
-| GRACE, % from 33.8 mm/yr | −22.8 | −9.5 | −15.2 | −13.0 | −4.6 | +10.2 |
-| November deeper than May, MWS | 325 | 288 | 302 | 274 | 279 | 265 |
-| $k$ median / $s_{d2}$ median | .14 / .049 | .07 / .058 | .24 / .053 | .21 / .046 | .11 / .079 | .13 / .079 |
-| RMS against the rebuilt prior | 1.11 | 1.08 | 1.13 | 1.12 | 1.09 | 1.11 |
-
-The lowest-cost fit of each family is the candidate. *E8t* against E7t (paired bootstrap, 90% range): later years
-−0.11 m (−0.20 to −0.01), open wells in later years −0.09 (−0.14 to −0.04); with districts left out all 0.00 (−0.08
-to +0.09), shallow +0.06 (−0.01 to +0.14), deep −0.22 (−0.44 to +0.11). It meets the rule (wells no worse than E7t
-beyond noise in both tests, storage within 10% of GRACE, prior fit no worse, lost recharge booked) and is **the KRU
-default from 26 December**. *E9f* is worse than E7t on open wells with districts left out (+0.08, +0.01 to +0.16) and
-has $s_{d2}$ at its bound, so the fortnightly step is not adopted; it costs four times the run time and its only
-steady gain is somewhat fewer reversals (265–279 against 288–325).
-
-*What the adoption rests on, and what it does not.* It rests on the later-years test, the closed balance and the
-corrected streamflow evidence; E7t was fitted to closed-station zeros and loses 52 mm a year at the surface. It does
-not rest on the districts-left-out test, where E8t ties E7t. Pinning $b$ did not remove the spread between starts:
-the storage swing runs from 9.5% to 23% below GRACE over the three seasonal starts (13% below to 10% above for the
-fortnightly), and E8t passes the GRACE limit by 0.2 mm/yr. Storage totals and the drainage rate from this model are
-therefore to be quoted as ranges across starts. Open: the recharge factor is at its cap (median 1.97 of 2); why the
-starts differ (kinks at $d_0$ and the surface, derivative step); the 25 mm of quick runoff in November–May.
-
-*The cap on the recharge factor (E8v, E8w; 26 December, 09:40) — tried, E8t kept.* E8t's setup with the cap at 1.5
-(E8v1–3) and at 3 (E8w1–3), three starts each.
-
-| | E8t (cap 2) | cap 1.5, three starts | cap 3, three starts (lowest cost: E8w3) |
-|---|---|---|---|
-| Final cost | 21,160 | 21,628–21,772 | 20,766–21,023 (20,766) |
-| Wells, districts left out: all / deep (m) | 3.96 / 6.01 | 3.98–4.01 / 6.15–6.25 | 3.90–3.95 / 5.88–5.94 (3.90 / 5.88) |
-| GRACE, % from 33.8 mm/yr | −9.5 | −26 to −36 | −15 to +7 (+7.0) |
-| Median recharge factor; regions at the cap (of 12) | 1.97; 7 | 1.29–1.47; 5–6 | 2.15–2.61; 2–3 |
-| Quick runoff from full stores: 705 high MWS / rest, mm/yr | 304 / 17 | 275–288 / 10 | 257–353 / 31–36 |
-
-A lower cap fits worse and leaves storage far below GRACE; a higher cap fits better (E8w3 against E8t, paired
-bootstrap: wells with districts left out −0.07 m, 90% range −0.13 to −0.01; deep −0.13, −0.23 to −0.04) and passes
-the adoption rule. It is *not adopted*, on a check the rule does not hold: its rain recharge is not plausible in
-basalt. The model's rain recharge is the factor times CGWB's assessed figure, so the factor is the ratio to CGWB: 1.9
-over hard rock in E8t, 2.6 in E8w3, about 3 in all three basalt regions, where rain recharge becomes 26–29% of rainfall
-below 1,000 mm (17–20% in E8t; CGWB's own figures give 8–9%). In E8w3 14% of MWS recharge more than 30% of their
-rainfall (2.5% in E8t). The factor is also not pinned (median 2.15–2.61 across starts). Neither cap removes the
-quick runoff from full stores, which stays concentrated in the same 705 MWS.
-
-*Lead: recharge counted twice.* CGWB's "other sources" (canal seepage, tanks and ponds, conservation structures,
-return flow of surface irrigation; 55 mm a year over hard rock, with the groundwater-irrigation return already taken
-out) is added on top of the model's own seepage from water bodies and channels (35–40 mm; 111–213 mm in granite and
-sedimentary rock above 1,000 mm). Tanks, ponds and structures are in both. That is of the size of the water leaving
-full stores (61 mm). Running: E8x1–3, E8t's setup without the CGWB other-source recharge (`OTHER_RECHARGE=0`), three
-starts. Not yet checked: CGWB blocks are matched to MWS by name, and 193 names occur under more than one state.
-
-*CGWB figures joined to blocks by state and name (`BLOCK_JOIN=state`; E8y1–8, 26 December) — correct input, not yet
-the default.* MWS are overlaid on the SOGE block polygons by area (`09d`), but the rain and other-source recharge of
-the CGWB reports, which the polygon layer lacks, were joined to those polygons by block name alone; a name found in
-two states took the median of both. Joined by state and name, 106 of 107 KRU blocks match; five had a mixed figure
-(the two Khanapurs: other-source recharge 106 mm in both, correctly 6 mm in Karnataka and 193 mm in Maharashtra),
-and 366 MWS change. Eight starts with the corrected join: final cost 21,286–21,496 (E8t 21,160), storage 9–29% below
-GRACE, and only two starts within 10%, both with $s_{d2}$ at its bound in every region. The lowest-cost start (E8y3)
-ties E8t on all and on shallow wells but is 0.22 m worse on deep wells with districts left out (90% range +0.05 to
-+0.41). It is not adopted on that; the corrected join is kept for every later fit, and E8t stays the default with
-the note that five of its blocks carry a mixed CGWB figure.
-
-*What the eight starts show about storage.* Costs differ by 1% while the storage swing runs from 9% to 29% below
-GRACE: the fit does not pin the storage change, and it reaches GRACE only by taking $s_{d2}$ to its bound of 0.08, far
-above its prior of 0.015. Looking at how the target is built explains part of it. The target (`99_grace_subbasin.py`)
-is the May-to-May change of *total* water storage from the JPL mascons; soil moisture, surface water and reservoirs
-are still in it. The model's side is groundwater alone. A May-to-May change in the large reservoirs of the upper
-Krishna is therefore fitted as groundwater and pushes $s_{d2}$ up. *Next:* reservoir live storage from India-WRIS
-(`77c_fetch_wris_reservoir.py`, fetching), its April–May change taken out of the target, then the fit repeated with
-the corrected join. Running meanwhile: E8z1–3, the corrected join with $s_{d2}$ pinned at its prior, to see how far
-from GRACE a physically usual storativity leaves the model.
 
 ## 13. Use-cases: methods and sample results
 
@@ -1693,17 +963,17 @@ the basin by one indicator, in a few classes.
 
 | | Question | Method | For a community (one MWS) | For the basin | Status on E8t (26 Dec 2026) |
 |---|---|---|---|---|---|
-| U1 | How deep is the water, in open wells and in borewells, where there is no observation well? | the fitted balance, read at each MWS | November and May depth by year, with a band (Fig. 13) | map of May depth (Fig. 14) | built; error with districts left out 3.6 m (open wells), 6.0 m (borewells) |
+| U1 | How deep is the water, in open wells and in borewells, where there is no observation well? | the fitted balance, read at each MWS | November and May depth by year, with a band (Fig. @fig:u1) | map of May depth (Fig. @fig:u1map) | built; error with districts left out 3.6 m (open wells), 6.0 m (borewells) |
 | U1.1 | Where does our village's water come from, and where does it go? | MWS terms carried to villages by area; homes and animals from the census | the village sheet; stocks-and-flows picture: to draw | – | sheet built on the 40 pilot tehsils; KRU sheets on E8t to build |
 | U1.2 | What does this year look like? | the fitted model stepped through the current water year with this year's rain | this November's and next May's depth against last year's: figure to draw | – | built; pumping carried from last year |
-| U2 | How much rabi crop can this monsoon's gain carry? | water gained by the stores over the monsoon, as hectares of a crop | gain per year and the wheat or gram area it carries (Fig. 16) | – | built; to be scored against the rabi area actually sown (plan A4) |
-| U3 | As things stand, what do one, two or three drought years in a row do? | control run: past years replayed with the driest kharif repeated, against normal years | how much lower the level is in May, and how slowly it recovers (Fig. 17) | – | built |
-| U3.1 | Which MWS suffer most in a run of droughts? | U3 for every MWS at once | – | map of extra May fall (Fig. 18) | built |
-| U4 | What will a new industry do to the water here? | a draw added at the MWS; difference from the control run | change of the May level over the years, one panel per industry (Fig. 19) | – | built; six sectors on E8t |
-| U5 | How many more borewells can we add? | N new bores added; the most that keeps within two limits | extra depth and lasting decline against N, with the answer (Fig. 20) | – | built |
-| U5.1 | How many more borewells can each MWS take? | U5 for every MWS, in batches that do not interact | – | map of bores per 100 ha (Fig. 21) | built |
-| U6 | What would recharge works or a change of crops do? | recharge added or the irrigation draw changed; difference from the control run | change of the May level for works, a crop change, and both (Fig. 22) | – | built; room limit and drought sequences to add |
-| U6.1 | If we add recharge here, does it stay, or is the answer on the demand side? | extra recharge added every monsoon; what cannot enter, what drains to the stream, what stays | of every 100 m³ added, where it goes (Fig. 23) | map of the share that stays (Fig. 24) | built |
+| U2 | How much rabi crop can this monsoon's gain carry? | water gained by the stores over the monsoon, as hectares of a crop | gain per year and the wheat or gram area it carries (Fig. @fig:u2) | – | built; to be scored against the rabi area actually sown (plan A4) |
+| U3 | As things stand, what do one, two or three drought years in a row do? | control run: past years replayed with the driest kharif repeated, against normal years | how much lower the level is in May, and how slowly it recovers (Fig. @fig:u3) | – | built |
+| U3.1 | Which MWS suffer most in a run of droughts? | U3 for every MWS at once | – | map of extra May fall (Fig. @fig:u31map) | built |
+| U4 | What will a new industry do to the water here? | a draw added at the MWS; difference from the control run | change of the May level over the years, one panel per industry (Fig. @fig:u4) | – | built; six sectors on E8t |
+| U5 | How many more borewells can we add? | N new bores added; the most that keeps within two limits | extra depth and lasting decline against N, with the answer (Fig. @fig:u5) | – | built |
+| U5.1 | How many more borewells can each MWS take? | U5 for every MWS, in batches that do not interact | – | map of bores per 100 ha (Fig. @fig:u51map) | built |
+| U6 | What would recharge works or a change of crops do? | recharge added or the irrigation draw changed; difference from the control run | change of the May level for works, a crop change, and both (Fig. @fig:u6) | – | built; room limit and drought sequences to add |
+| U6.1 | If we add recharge here, does it stay, or is the answer on the demand side? | extra recharge added every monsoon; what cannot enter, what drains to the stream, what stays | of every 100 m³ added, where it goes (Fig. @fig:u61) | map of the share that stays (Fig. @fig:u61map) | built |
 
 ### 13.1 U1: the water level where there is no observation well
 
@@ -1720,18 +990,18 @@ which years are better or worse and how an MWS compares with its neighbours; a d
 is beyond it. Two rises of the open-well level during a dry season (2017–18 and 2021–22 at the example MWS) are
 marked as unsure in the figure: recharge in March–May is booked to the season it falls in.
 
-*For a community (Figure 13).* November and May depth, year by year, for open wells and borewells, with the range
+*For a community (Figure @fig:u1).* November and May depth, year by year, for open wells and borewells, with the range
 of the 40 settings shaded. At the example MWS the open-well level swings between about 2 m after a good monsoon
 and 6 m in May; borewells between 8 and 11 m.
 
-![U1 for a community: depth to water in November and May at the example MWS, open wells and borewells; line, the middle of 40 equally good model settings; shaded, their range; open dots, dry-season rises the model is unsure of. E8t.](figures/fig_uc_u1_e8t.png){width=75%}
+![U1 for a community: depth to water in November and May at the example MWS, open wells and borewells; line, the middle of 40 equally good model settings; shaded, their range; open dots, dry-season rises the model is unsure of. E8t.](figures/fig_uc_u1_e8t.png){#fig:u1 width=75%}
 
-*For the basin (Figure 14).* The median May depth of 2017–24 per MWS. Open wells: under 2 m in 953 MWS, 2–5 m in 1,096, 5–10 m in 2,182, deeper in 284; basin median 5.4 m. Borewells: 10–20 m
+*For the basin (Figure @fig:u1map).* The median May depth of 2017–24 per MWS. Open wells: under 2 m in 953 MWS, 2–5 m in 1,096, 5–10 m in 2,182, deeper in 284; basin median 5.4 m. Borewells: 10–20 m
 in nearly all MWS (median 14.9 m). The borewell map says little: the deep store's absolute level is set mostly by
 its starting value and the model is fitted to changes, not depths, so differences between MWS in borewell depth are
 not to be read from it. The open-well map is the usable one.
 
-![U1 for the basin: median depth to water in May, 2017–24, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock, where the model's absolute depth is weakly set. E8t.](figures/map_depth_e8t.png){width=100%}
+![U1 for the basin: median depth to water in May, 2017–24, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock, where the model's absolute depth is weakly set. E8t.](figures/map_depth_e8t.png){#fig:u1map width=100%}
 
 ### 13.2 U1.1: the village water balance
 
@@ -1743,7 +1013,7 @@ recharged, held in the soil), the uses (crops, trees and grass on rain; irrigati
 sources (soil, shallow and deep groundwater, surface water, piped supply) and the groundwater account, which closes
 by construction.
 
-*Sample (Figure 15; Konheri, Mohol tehsil, 2017–24, from the fit on the 40 pilot tehsils, §10).* Of about 15
+*Sample (Figure @fig:u11; Konheri, Mohol tehsil, 2017–24, from the fit on the 40 pilot tehsils, §10).* Of about 15
 million m³ of rain a year, 12.3 million are held in the soil and used where they fall, 9.0 million of them by crops;
 1.5 million run off and 1.2 million recharge the aquifer. Irrigation pumping takes 1.1–3.0 million m³ a year;
 groundwater storage fell in four of the seven years. Homes and animals take 0.14 million m³ a year.
@@ -1754,7 +1024,7 @@ uncertainty. *To do:* the same sheet for upper-Krishna villages on E8t, and a st
 community: the stores drawn as boxes sized by what they hold, arrows sized by the yearly flows between rain, soil,
 the two aquifer stores, the stream, crops and homes.
 
-![U1.1 sample: Konheri (Mohol), water balance from the closed model. (a) Where the rain goes, million m³ a year (2017–24 average). (b) The groundwater account per water year: in (up), out (down), change in storage (diamond).](figures/konheri_closed_balance.png){width=80%}
+![U1.1 sample: Konheri (Mohol), water balance from the closed model. (a) Where the rain goes, million m³ a year (2017–24 average). (b) The groundwater account per water year: in (up), out (down), change in storage (diamond).](figures/konheri_closed_balance.png){#fig:u11 width=80%}
 
 ### 13.3 U1.2: this year's water level (nowcast)
 
@@ -1781,7 +1051,7 @@ MWS whose CoRE inputs end before the monsoon does are flagged as "not a forecast
 *Method.* The gain of both stores over the monsoon (November against the May before), as a volume over the MWS,
 divided by a crop's irrigation need (wheat about 400 mm, gram about 150 mm).
 
-*Sample (Figure 16).* At the example MWS the gain ranges from a loss of 0.61 million m³ (2018) to a gain of 1.62
+*Sample (Figure @fig:u2).* At the example MWS the gain ranges from a loss of 0.61 million m³ (2018) to a gain of 1.62
 million m³ (2019, about 400 ha of wheat or 1,080 ha of gram); the stores lost water over the monsoons of 2018, 2021
 and 2023, and the figure shows no rabi area for those years.
 
@@ -1790,7 +1060,7 @@ and should be read as more or less than other years, not as a number of hectares
 village actually sows also depends on canal water and prices. *To do (plan A4):* score the gain against the rabi
 area sown, canal MWS apart.
 
-![U2 for a community: water added to the ground by each monsoon at the example MWS, and the area of wheat or gram it could irrigate. E8t.](figures/fig_uc_u2_e8t.png){width=75%}
+![U2 for a community: water added to the ground by each monsoon at the example MWS, and the area of wheat or gram it could irrigate. E8t.](figures/fig_uc_u2_e8t.png){#fig:u2 width=75%}
 
 ### 13.5 U3: droughts as things stand (the control run)
 
@@ -1805,14 +1075,14 @@ a normal monsoon in those places. Pumping follows the year replayed. The answer 
 the difference from this run. An industry or a set of new borewells can so be judged in normal years and again in a
 run of droughts, when its draw competes with irrigation most.
 
-*Sample (Figure 17).* At the example MWS one drought year leaves the borewell level 0.15 m lower in May than a
+*Sample (Figure @fig:u3).* At the example MWS one drought year leaves the borewell level 0.15 m lower in May than a
 normal year would, two in a row 0.30 m, three 0.46 m. The gap closes slowly afterwards, by about 0.02 m a year: a
 run of droughts is felt for years.
 
 *How far to trust it.* The size depends on the storage coefficients (as U2); the order of MWS and the slow recovery
 are the firmer results.
 
-![U3 for a community: how much lower the borewell level is in May after one, two or three drought years in a row than after normal monsoons, at the example MWS. E8t.](figures/fig_uc_u3_e8t.png){width=75%}
+![U3 for a community: how much lower the borewell level is in May after one, two or three drought years in a row than after normal monsoons, at the example MWS. E8t.](figures/fig_uc_u3_e8t.png){#fig:u3 width=75%}
 
 ### 13.6 U3.1: which MWS suffer most in a run of droughts (map)
 
@@ -1822,12 +1092,12 @@ are the firmer results.
 drought: two kharifs like 2023 against two like 2024, the rest of the year and pumping as in 2024, so that only the
 monsoon differs. The indicator is the extra fall of the May level after the second drought year.
 
-*Result (Figure 18).* The median extra fall is 0.92 m for open wells and 0.52 m for borewells; 848 MWS (19%) lose
+*Result (Figure @fig:u31map).* The median extra fall is 0.92 m for open wells and 0.52 m for borewells; 848 MWS (19%) lose
 more than 2 m in open wells, 344 in borewells, concentrated in the west-central part of the basin and along the
 eastern end. 30 MWS (0.7%) come out shallower after the drought and are shown as their own class (unsure, not
 drought-proof).
 
-![U3.1: extra fall of the May water level after two monsoons as dry as 2023, against two like 2024, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock. E8t.](figures/map_drought_e8t.png){width=100%}
+![U3.1: extra fall of the May water level after two monsoons as dry as 2023, against two like 2024, per MWS (points at MWS centres). Left, open wells; right, borewells in hard rock. E8t.](figures/map_drought_e8t.png){#fig:u31map width=100%}
 
 ### 13.7 U4: a new industry
 
@@ -1852,7 +1122,7 @@ are left out. A sugar mill draws only in its crushing season.
 | Bottling plant | 200,000 |
 | Textile dyeing cluster (10 units) | 3,600,000 |
 
-*Sample (Figure 19), one panel per industry.* Change of the water level in May at the example MWS, after 8 and 24
+*Sample (Figure @fig:u4), one panel per industry.* Change of the water level in May at the example MWS, after 8 and 24
 years (the rain of 2017–24 used three times over, to see the long run):
 
 | Industry | Borewells, 8 / 24 years (m) | Open wells, 8 / 24 years (m) | Share of the water that would have drained to the stream |
@@ -1875,7 +1145,7 @@ largely by less drainage to the stream, a large one by mining storage. The effec
 under-stated, because the model moves little water sideways in the deep store. *To do:* the same under a drought
 sequence; the cluster as its own figure.
 
-![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Dotted lines: where the rain of 2017–24 starts again. E8t.](figures/fig_uc_u4_e8t.png){width=90%}
+![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Dotted lines: where the rain of 2017–24 starts again. E8t.](figures/fig_uc_u4_e8t.png){#fig:u4 width=90%}
 
 ### 13.8 U5: how many more borewells
 
@@ -1896,7 +1166,7 @@ Economic Review). A less cautious 2 m can be shown alongside (`depth_limit=`), a
 the users; the figure shows the whole curve. A fall that levels off still dries wells, so the trend alone is too
 lenient a test.
 
-*Sample (Figure 20).* Up to 40 new borewells: with 40 the May level ends 0.61 m deeper and the lasting decline is
+*Sample (Figure @fig:u5).* Up to 40 new borewells: with 40 the May level ends 0.61 m deeper and the lasting decline is
 0.036 m a year; with 80 the level ends 1.2 m deeper, over the limit. A second test, whether existing wells run dry
 (their depths from the Minor Irrigation Census), limits nothing at this MWS: no pumping goes unmet even with 640
 bores.
@@ -1905,7 +1175,7 @@ bores.
 best given as a range ("some tens, not hundreds"). Each MWS is tested alone, so answers for neighbouring MWS do not
 add up.
 
-![U5 for a community: extra May depth and lasting decline against the number of new borewells at the example MWS, with the 1 m limit and the answer. E8t.](figures/fig_uc_u5_e8t.png){width=80%}
+![U5 for a community: extra May depth and lasting decline against the number of new borewells at the example MWS, with the 1 m limit and the answer. E8t.](figures/fig_uc_u5_e8t.png){#fig:u5 width=80%}
 
 ### 13.9 U5.1: borewell headroom for every MWS (map)
 
@@ -1916,10 +1186,10 @@ in 15 batches whose members neither touch nor share a neighbour or a drainage li
 121 replays take 25 seconds. At the example MWS the batched replay gives the same answer as the single query to
 three decimals.
 
-*Result (Figure 21).* The median headroom is 20 bores per MWS, 2.5 per 100 ha. 482 MWS can take only 5–10, 3,587
+*Result (Figure @fig:u51map).* The median headroom is 20 bores per MWS, 2.5 per 100 ha. 482 MWS can take only 5–10, 3,587
 take 20–40, 428 take 80–160 and 18 more than that; none has no headroom.
 
-![U5.1: the number of new borewells each MWS can take within the two limits of U5 (points at MWS centres). Each MWS tested alone. E8t.](figures/map_headroom_e8t.png){width=60%}
+![U5.1: the number of new borewells each MWS can take within the two limits of U5 (points at MWS centres). Each MWS tested alone. E8t.](figures/map_headroom_e8t.png){#fig:u51map width=60%}
 
 ### 13.10 U6: recharge works and crop changes
 
@@ -1931,7 +1201,7 @@ shallow store in the monsoon (storage × fills in a season × the share that inf
 ground and by the runoff there is to catch; what it holds back is taken from the MWS downstream. Both are
 differences from the control run, in normal years or under a drought sequence.
 
-*Sample (Figure 22), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by about
+*Sample (Figure @fig:u6), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by about
 0.01 m, in open wells and borewells alike. (ii) Moving 20 ha from rabi jowar (about 150 mm of irrigation) to
 sugarcane (about 1,500 mm) lowers the borewell level by 0.70 m after 8 years and 1.53 m after 24, still falling, and
 the open-well level by 0.44 and 0.50 m. (iii) Both together: 0.69 and 1.52 m for borewells. The works give back about
@@ -1941,7 +1211,7 @@ the open-well level by 0.44 and 0.50 m. (iii) Both together: 0.69 and 1.52 m for
 sizes and fill rates are illustrative and should come from the MGNREGA asset records or local surveys. *To do:* the
 same under a drought sequence; other crop changes (to gram, to drip).
 
-![U6 for a community: change of the water level in May with new works, with 20 ha moved from jowar to sugarcane, and with both, at the example MWS; one panel per scenario, the same scale in all. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){width=90%}
+![U6 for a community: change of the water level in May with new works, with 20 ha moved from jowar to sugarcane, and with both, at the example MWS; one panel per scenario, the same scale in all. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){#fig:u6 width=90%}
 
 ### 13.11 U6.1: can recharge works add storage here? (supply side or demand side)
 
@@ -1963,12 +1233,12 @@ full when its level stood above the depth from which it drains. That depth is a 
 followed the fit: it called 83% of hard-rock MWS full on one model and 96% on the next, with the same share of
 stores at the surface (about a third). Asking what happens to added water does not hang on that definition.
 
-*For a community (Figure 23).* At the example MWS, of every 100 m³ that works add, 12 stay in the ground and 88 flow
+*For a community (Figure @fig:u61).* At the example MWS, of every 100 m³ that works add, 12 stay in the ground and 88 flow
 out to the stream within the eight years; none is refused. Ten millimetres a year raise the May level by 0.09 m in
 open wells and 0.04 m in borewells. Works here mainly feed the stream below, which is a benefit to those downstream
 but not to this MWS's wells; this is why U6's works moved the level by only 0.01 m.
 
-*For the basin (Figure 24).* The median MWS keeps 23% of added recharge; 39% drains to the stream and 27% cannot
+*For the basin (Figure @fig:u61map).* The median MWS keeps 23% of added recharge; 39% drains to the stream and 27% cannot
 enter. In 2,352 MWS (52%) under a quarter stays, in 1,431 a quarter to a half, in 506 a half to three quarters, in
 226 more. Where it does not stay differs by region: in the middle-rainfall belt (750–1,000 mm) of basalt, granite
 and schist the stores are full and 57–77% is refused; in basalt under 750 mm and above 1,000 mm it enters and
@@ -1979,9 +1249,9 @@ is the screen for U6: supply-side works where most of the water stays, demand-si
 (§12.8); the pattern by region is firmer than a single MWS's percentage. "Stays" is counted over eight years and
 includes water still on its way out.
 
-![U6.1 for a community: where the water added by recharge works would go at the example MWS, of every 100 m³. E8t.](figures/fig_uc_u61_e8t.png){width=75%}
+![U6.1 for a community: where the water added by recharge works would go at the example MWS, of every 100 m³. E8t.](figures/fig_uc_u61_e8t.png){#fig:u61 width=75%}
 
-![U6.1 for the basin: the share of added monsoon recharge that stays in the ground over 2017–24, per MWS (points at MWS centres). E8t.](figures/map_retain_e8t.png){width=60%}
+![U6.1 for the basin: the share of added monsoon recharge that stays in the ground over 2017–24, per MWS (points at MWS centres). E8t.](figures/map_retain_e8t.png){#fig:u61map width=60%}
 
 ### 13.12 What is still needed before these go to a Gram Sabha
 
