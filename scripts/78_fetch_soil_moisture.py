@@ -264,11 +264,19 @@ def summary():
         a = float((x.SoilMoi0_10cm_inst + x.SoilMoi10_40cm_inst + x.SoilMoi40_100cm_inst).mean())
         rows.append(dict(product="gldas", date=(pd.Timestamp(f.stem[-8:]) + pd.Timedelta(days=14)).date(), top1m_mm=a,
                          below_mm=float(x.SoilMoi100_200cm_inst.mean())))
+    import netCDF4
+    for f in sorted((RAW / "smap").glob("*.nc4")):  # root zone = top 1 m; the profile's depth varies by cell (to
+        g = netCDF4.Dataset(str(f))["Geophysical_Data"]  # bedrock), so it is kept as a volume fraction
+        rz, pr = np.ma.filled(g["sm_rootzone"][:].astype(float), np.nan), np.ma.filled(g["sm_profile"][:].astype(float), np.nan)
+        rz[rz < 0], pr[pr < 0] = np.nan, np.nan
+        rows.append(dict(product="smap", date=pd.Timestamp(f.stem[-8:]).date(), top1m_mm=float(np.nanmean(rz)) * 1000,
+                         below_mm=np.nan, profile_m3m3=float(np.nanmean(pr)),
+                         water_table_m=float(np.nanmean(np.ma.filled(g["depth_to_water_table_from_surface"][:].astype(float), np.nan)))))
     out = pd.DataFrame(rows)
-    out.round(1).to_csv(ROOT / "data" / "processed" / "soil_moisture_KRU.csv", index=False)
+    out.round(3).to_csv(ROOT / "data" / "processed" / "soil_moisture_KRU.csv", index=False)
     if len(out):
         out["date"] = pd.to_datetime(out.date)
-        am = out[out.date.dt.month.isin([4, 5])].assign(year=lambda d: d.date.dt.year, tot=lambda d: d.top1m_mm + d.below_mm)
+        am = out[out.date.dt.month.isin([4, 5])].assign(year=lambda d: d.date.dt.year, tot=lambda d: d.top1m_mm + d.below_mm.fillna(0))
         g = am.groupby(["product", "year"])[["top1m_mm", "tot"]].mean().round(1)
         g["d_top1m"] = g.groupby("product").top1m_mm.diff().round(1)
         g["d_tot"] = g.groupby("product").tot.diff().round(1)
