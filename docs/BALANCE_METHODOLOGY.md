@@ -958,8 +958,12 @@ The use-cases fall into three kinds, and the order below follows them.
 
 The figures for a community follow a few rules: one question per figure, asked in its title; the water level as
 depth below the ground in metres, the number people know from their wells, open wells and borewells apart; volumes
-in m³ or as hectares of a crop; a shaded band where the model is unsure; no model terms. Maps colour every MWS of
-the basin by one indicator, in a few classes.
+in m³ or as hectares of a crop; no model terms. Every figure of a modelled level carries a band: the answer is
+computed for 40 parameter sets that fit the data about equally well (§6.4), the line is the middle of the 40 and the
+band holds 8 in 10 of them. The bands are lopsided, with more room on the bad side than the good, and the best fit
+often sits at the good edge, which is why the middle and not the best fit is drawn. The band covers what the
+parameters leave open; it does not cover errors in the inputs or in the model's structure, so it is a lower bound on
+the uncertainty. Maps colour every MWS of the basin by one indicator, in a few classes, from the best fit.
 
 | | Question | Method | For a community (one MWS) | For the basin | Status on E8t (26 Dec 2026) |
 |---|---|---|---|---|---|
@@ -1075,14 +1079,15 @@ a normal monsoon in those places. Pumping follows the year replayed. The answer 
 the difference from this run. An industry or a set of new borewells can so be judged in normal years and again in a
 run of droughts, when its draw competes with irrigation most.
 
-*Sample (Figure @fig:u3).* At the example MWS one drought year leaves the borewell level 0.15 m lower in May than a
-normal year would, two in a row 0.30 m, three 0.46 m. The gap closes slowly afterwards, by about 0.02 m a year: a
-run of droughts is felt for years.
+*Sample (Figure @fig:u3).* At the example MWS one drought year leaves the borewell level 0.16 m lower in May than a
+normal year would (8 in 10 of the parameter sets: 0.12–0.38 m), two in a row 0.33 m (0.24–0.75), three 0.49 m
+(0.36–1.08). The gap closes slowly afterwards, by about 0.02 m a year: a run of droughts is felt for years. The
+range is lopsided: the effect could be twice the middle value, hardly less than three-quarters of it.
 
 *How far to trust it.* The size depends on the storage coefficients (as U2); the order of MWS and the slow recovery
 are the firmer results.
 
-![U3 for a community: how much lower the borewell level is in May after one, two or three drought years in a row than after normal monsoons, at the example MWS. E8t.](figures/fig_uc_u3_e8t.png){#fig:u3 width=75%}
+![U3 for a community: how much lower the borewell level is in May after one, two or three drought years in a row than after normal monsoons, at the example MWS. Line: middle of 40 parameter sets; band: 8 in 10 of them. E8t.](figures/fig_uc_u3_e8t.png){#fig:u3 width=75%}
 
 ### 13.6 U3.1: which MWS suffer most in a run of droughts (map)
 
@@ -1125,17 +1130,20 @@ are left out. A sugar mill draws only in its crushing season.
 *Sample (Figure @fig:u4), one panel per industry.* Change of the water level in May at the example MWS, after 8 and 24
 years (the rain of 2017–24 used three times over, to see the long run):
 
-| Industry | Borewells, 8 / 24 years (m) | Open wells, 8 / 24 years (m) | Share of the water that would have drained to the stream |
-|---|---|---|---|
-| Textile dyeing unit | −0.98 / −2.16 | −0.55 / −0.63 | 66% |
-| Data centre | −0.96 / −2.11 | −0.53 / −0.61 | 66% |
-| Sugar mill | −0.80 / −1.76 | −0.42 / −0.49 | 62% |
-| Bottling plant | −0.55 / −1.20 | −0.29 / −0.34 | 66% |
-| Dairy | −0.30 / −0.66 | −0.16 / −0.18 | 66% |
-| Tannery | −0.16 / −0.36 | −0.09 / −0.10 | 67% |
+| Industry | Borewells after 8 years (m) | Borewells after 24 years (m) | Open wells after 24 years (m) | Share that would have drained to the stream |
+|---|---|---|---|---|
+| Textile dyeing unit | −1.04 (−0.91 to −1.81) | −2.22 (−2.00 to −2.92) | −0.63 (−0.43 to −0.79) | 66% |
+| Data centre | −1.02 (−0.89 to −1.76) | −2.16 (−1.94 to −2.84) | −0.61 (−0.41 to −0.77) | 66% |
+| Sugar mill | −0.85 (−0.73 to −1.46) | −1.80 (−1.63 to −2.38) | −0.50 (−0.39 to −0.60) | 62% |
+| Bottling plant | −0.58 (−0.50 to −1.00) | −1.24 (−1.13 to −1.63) | −0.36 (−0.29 to −0.44) | 66% |
+| Dairy | −0.32 (−0.28 to −0.55) | −0.68 (−0.62 to −0.91) | −0.19 (−0.16 to −0.23) | 66% |
+| Tannery | −0.17 (−0.15 to −0.30) | −0.37 (−0.34 to −0.50) | −0.10 (−0.09 to −0.13) | 67% |
+
+Middle of the 40 parameter sets, with the range of 8 in 10 of them in brackets; the share from the stream is the
+best fit's.
 
 A single unit of the larger sectors (260,000–360,000 m³ a year, 16–21 mm over the MWS) lowers the borewell level by
-about 1 m in 8 years and 2 m in 24, and it is still falling at the end. The open-well level drops by about half a
+about 1 m in 8 years and 2 m in 24 (up to 1.8 and 2.9 m), and it is still falling at the end. The open-well level drops by about half a
 metre in the first years and then holds. About two-thirds of the water is water that would otherwise have drained
 to the stream, so the stream below loses flow; the rest comes out of storage. A cluster of ten textile units is a
 draw of another order (214 mm a year over the MWS, close to all irrigation pumping) and is kept out of the figure.
@@ -1145,7 +1153,7 @@ largely by less drainage to the stream, a large one by mining storage. The effec
 under-stated, because the model moves little water sideways in the deep store. *To do:* the same under a drought
 sequence; the cluster as its own figure.
 
-![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Dotted lines: where the rain of 2017–24 starts again. E8t.](figures/fig_uc_u4_e8t.png){#fig:u4 width=90%}
+![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Lines: middle of 40 parameter sets; bands: 8 in 10 of them. Dotted lines: where the rain of 2017–24 starts again. E8t.](figures/fig_uc_u4_e8t.png){#fig:u4 width=90%}
 
 ### 13.8 U5: how many more borewells
 
@@ -1166,16 +1174,18 @@ Economic Review). A less cautious 2 m can be shown alongside (`depth_limit=`), a
 the users; the figure shows the whole curve. A fall that levels off still dries wells, so the trend alone is too
 lenient a test.
 
-*Sample (Figure @fig:u5).* Up to 40 new borewells: with 40 the May level ends 0.61 m deeper and the lasting decline is
-0.036 m a year; with 80 the level ends 1.2 m deeper, over the limit. A second test, whether existing wells run dry
-(their depths from the Minor Irrigation Census), limits nothing at this MWS: no pumping goes unmet even with 640
-bores.
+*Sample (Figure @fig:u5).* Up to 40 new borewells in the middle case: with 40 the May level ends 0.64 m deeper
+(0.57–1.01 m over the parameter sets) and the lasting decline is 0.04 m a year; with 80 it ends 1.26 m deeper, over
+the limit. Nine in ten of the parameter sets allow 40; the rest allow only 20, since at 40 the upper end of the
+range is already at the limit. Only the counts 5, 10, 20, 40, 80 and so on are tested, so the answer is "about 40,
+possibly 20", not a number in between. A second test, whether existing wells run dry (their depths from the Minor
+Irrigation Census), limits nothing at this MWS: no pumping goes unmet even with 640 bores.
 
 *How far to trust it.* The answer rests on modelled *changes*, which the model predicts better than depths, and is
 best given as a range ("some tens, not hundreds"). Each MWS is tested alone, so answers for neighbouring MWS do not
 add up.
 
-![U5 for a community: extra May depth and lasting decline against the number of new borewells at the example MWS, with the 1 m limit and the answer. E8t.](figures/fig_uc_u5_e8t.png){#fig:u5 width=80%}
+![U5 for a community: extra May depth and lasting decline against the number of new borewells at the example MWS, with the 1 m limit and the answer. Lines: middle of 40 parameter sets; bands: 8 in 10 of them. E8t.](figures/fig_uc_u5_e8t.png){#fig:u5 width=80%}
 
 ### 13.9 U5.1: borewell headroom for every MWS (map)
 
@@ -1201,17 +1211,18 @@ shallow store in the monsoon (storage × fills in a season × the share that inf
 ground and by the runoff there is to catch; what it holds back is taken from the MWS downstream. Both are
 differences from the control run, in normal years or under a drought sequence.
 
-*Sample (Figure @fig:u6), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by about
-0.01 m, in open wells and borewells alike. (ii) Moving 20 ha from rabi jowar (about 150 mm of irrigation) to
-sugarcane (about 1,500 mm) lowers the borewell level by 0.70 m after 8 years and 1.53 m after 24, still falling, and
-the open-well level by 0.44 and 0.50 m. (iii) Both together: 0.69 and 1.52 m for borewells. The works give back about
-0.015 m of the 1.53 m that the cane costs: at this MWS, works of this size do not offset a crop change of this size.
+*Sample (Figure @fig:u6), one panel per scenario.* (i) Twenty farm ponds and two check dams raise the May level by
+0.01–0.02 m, in open wells and borewells alike. (ii) Moving 20 ha from rabi jowar (about 150 mm of irrigation) to
+sugarcane (about 1,500 mm) lowers the borewell level by 0.74 m after 8 years (0.64–1.29 over the parameter sets) and
+1.57 m after 24 (1.42–2.07), still falling, and the open-well level by 0.51 m (0.39–0.61). (iii) Both together:
+1.55 m for borewells after 24 years (1.41–2.05). The works give back about 0.02 m of the 1.6 m that the cane costs,
+far less than the width of the band: at this MWS, works of this size do not offset a crop change of this size.
 
 *How far to trust it.* Usable to compare options at one MWS, which is the point of the three panels. The structure
 sizes and fill rates are illustrative and should come from the MGNREGA asset records or local surveys. *To do:* the
 same under a drought sequence; other crop changes (to gram, to drip).
 
-![U6 for a community: change of the water level in May with new works, with 20 ha moved from jowar to sugarcane, and with both, at the example MWS; one panel per scenario, the same scale in all. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){#fig:u6 width=90%}
+![U6 for a community: change of the water level in May with new works, with 20 ha moved from jowar to sugarcane, and with both, at the example MWS; one panel per scenario, the same scale in all. Lines: middle of 40 parameter sets; bands: 8 in 10 of them. Structure sizes are illustrative. E8t.](figures/fig_uc_u6_e8t.png){#fig:u6 width=90%}
 
 ### 13.11 U6.1: can recharge works add storage here? (supply side or demand side)
 
@@ -1255,8 +1266,9 @@ includes water still on its way out.
 
 ### 13.12 What is still needed before these go to a Gram Sabha
 
-1. Every answer as a range: the what-if runs over the 40 parameter sets, widened by the districts-left-out error
-   and by the spread between fits from different starts (§12.8).
+1. Wider ranges: the bands now cover the 40 parameter sets of one fit; they are still to be widened by the
+   districts-left-out error and by the spread between fits from different starts (§12.8), and the maps and the
+   U2 and U6.1 figures still show the best fit alone.
 2. The figures and maps marked "to draw" in the table above.
 3. Back-tests: an industry or a cluster of bores that started during 2017–24 in a monitored area; MWS with many
    MGNREGA structures against similar ones without.
