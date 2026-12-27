@@ -248,6 +248,7 @@ SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 #   between storage and depth changes (and the spill at the surface with it); the rate laws keep sy1. Off (0) by
 #   default; not to be combined with SHALLOW_BOTTOM or SY_LAYERS.
 SY_TOP = float(os.environ.get("SY_TOP", "0") or 0)
+RECH_MIX = float(os.environ.get("RECH_MIX", "0") or 0)  # see load(): recharge timing between soil spill and rain
 SY_TOP_MULT = float(os.environ.get("SY_TOP_MULT", "4") or 4)
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
@@ -632,6 +633,26 @@ def load():
         print(f"closed balance: recharge timing from spill (root scale {ROOT_SCALE}); seepage driver median "
               f"water share K {np.median(D.wshare[:, :, 0]):.4f}; industry median {np.median(ind):.2f} mm/yr, "
               f"90th pct {np.quantile(ind, 0.9):.2f}")
+    if RECH_MIX > 0:
+        # RECH_MIX=<m> (2026-12-28): the yearly totals of the recharge shape are pulled a share m of the way from the
+        # soil-spill timing towards rain less runoff of the year (each scaled to mean 1 over the fit years); the split
+        # of a year over its seasons stays that of the spill (a year without spill puts its recharge in the monsoon).
+        # Why: the spill of a soil bucket of 2.5 x capacity is all-or-nothing. In E20h2 one year holds a median 32% of
+        # eight years' recharge (2020: 2.5 times the mean year, about five times CGWB's yearly figure with a near 2),
+        # 18% of the MWS get under 5% of their mean recharge in 2024 although the monsoon was above the drought line,
+        # and the shallow store fills to the surface in the wet years (November median 0 m against 3.3 m measured).
+        # CGWB's own estimate is rain times an infiltration factor, i.e. proportional to rain.
+        inf_y = (cube("precip_mm") - cube("runoff_mm")).clip(min=0).sum(axis=2)
+        m_inf = inf_y[:, :NFIT].mean(axis=1)
+        r_y = np.nan_to_num(inf_y / np.where(m_inf > 0, m_inf, np.nan)[:, None])
+        y_old = D.rshape.sum(axis=2)
+        y_new = (1 - RECH_MIX) * y_old + RECH_MIX * r_y
+        split = np.where(y_old[:, :, None] > 0, D.rshape / np.where(y_old > 0, y_old, 1.0)[:, :, None], np.array([1.0, 0.0, 0.0])[None, None, :])
+        D.rshape = split * y_new[:, :, None]
+        tot = y_new[:, :NFIT]
+        print(f"RECH_MIX={RECH_MIX}: largest single-year share of recharge, median over MWS "
+              f"{np.median(tot.max(axis=1) / np.maximum(tot.sum(axis=1), 1e-9)):.2f} (was "
+              f"{np.median(y_old[:, :NFIT].max(axis=1) / np.maximum(y_old[:, :NFIT].sum(axis=1), 1e-9)):.2f})", flush=True)
     if os.environ.get("Z_RECH", "keep") != "keep":
         # Z_RECH=next|none|carry:<f> (2026-12-25): the soil bucket's March-May spill gave dry-season rises of the water table in
         # 10% of MWS-years (2017, 2021: up to 5 m) that the wells do not show (rises > 1 m in 9% of their Nov-May pairs,
