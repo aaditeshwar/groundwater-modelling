@@ -258,6 +258,9 @@ if DEEP_RECH:
 #   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
 import rainsrc  # noqa: E402
 REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else f"mws_regions_pilots{rainsrc.TAG}.csv"
+# REGIONS_FILE=<name in data/interim> (2026-12-27): the regions table by name, e.g. the CoRE-rain regions with RAIN=imd,
+# to tell apart what the changed rain does and what the changed grouping of MWS into regions does
+REGION_FILE = os.environ.get("REGIONS_FILE", REGION_FILE)
 DEEP_WEIGHT = 1.0 if os.environ.get("SEMI", "0") == "1" else 0.5  # deep-store observations count half, unless SEMI=1
 DEEP_SHRINK = float(os.environ.get("DEEP_SHRINK", "0"))  # see setup: deep-store prior width by deep wells per region
 SIG_CLASS, SIG_REGION = 1.5, 0.7   # prior widths in logit units: class around prior, region around class
