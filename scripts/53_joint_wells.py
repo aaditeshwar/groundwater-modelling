@@ -551,8 +551,11 @@ LEVEL_SIGMA = float(_os.environ.get("LEVEL_SIGMA", "1") or 1)
 LEVEL_MIN = int(_os.environ.get("LEVEL_MIN", "5") or 5)
 
 
-def level_targets(D, exclude=None, quiet=False):
+def level_targets(D, exclude=None, quiet=False, last_year=None):
+    """last_year: only levels up to that water year (the temporal test fits 2017-21 and must not see later levels)"""
     o = D.lev_obs
+    if last_year is not None:
+        o = o[o.year_end <= last_year]
     yi = {y: k for k, y in enumerate(b49.YEARS)}
     o = o[o.after.isin(["K", "Z"]) & (~o.deep.astype(bool)) & o.uid.isin(D.ix) & o.year_end.isin(b49.YEARS)]
     ex = set([exclude] if isinstance(exclude, str) else (exclude or []))
@@ -793,7 +796,7 @@ def main():
     if SHALLOW_TREND:
         shallow_targets(D)
     if LEVEL_W > 0:
-        level_targets(D)
+        level_targets(D, last_year=2021)  # for the temporal fit, which comes first; reset to all years after it
     print(f"switches: CLOSED {b49.CLOSED}, PUMP_YEAR {b49.PUMP_YEAR}, HOMES {b49.HOMES}, DEEP_TREND {DEEP_TREND}")
     W = well_covariates(D)
     print(f"amplification: region intercepts {AMP_REGION}, extra covariates {AMP_EXTRA}; k covariate {K_COV}")
@@ -832,6 +835,8 @@ def main():
                          **b49.metrics(gg.ddtw - gg.clim, gg.hybrid - gg.clim)))
     tep.round(3).to_csv(P / "jointw_predictions_temporal.csv.gz", index=False)  # per change, for scores by year
     print(f"temporal done ({time.time() - t0:.0f}s)", flush=True)
+    if LEVEL_W > 0:
+        level_targets(D, quiet=True)
 
     sf_rows = []
 
