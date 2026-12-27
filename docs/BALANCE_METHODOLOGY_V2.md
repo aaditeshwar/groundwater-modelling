@@ -597,8 +597,9 @@ Appendix C. What it established, and what the basin model inherits:
 | 10 | Input tables rebuilt without the MWS that were counted two to four times (§7, error 5); CGWB blocks matched within the state | 1,741 of 4,515 MWS had their rain surplus, runoff and pumping multiplied, and 1,697 sat in the wrong rainfall class | 4.05 / 3.63 / 6.25 | 3.08 |
 | 11 | Soil water taken out of the GRACE target, after the reservoirs (§9.1, issue 1); GRACE weight lowered to 10 | GRACE sees all water; the change in soil water between two April–Mays is as large as the groundwater change being matched | **4.03 / 3.62 / 6.19** | **3.08** |
 | 12 | Seepage from water bodies capped at 0.5 mm a day over the MWS | uncapped, 10% of the MWS carried 83% of this seepage and a few took over 3,000 mm a year (MWS that are largely reservoir or river); almost all of it spilled straight out again | **4.03 / 3.62 / 6.20** | **3.06** |
+| 13 | Specific yield of the weathered zone fitted per region as the GEC norm times a factor of 0.5–1.5; drainage prior held more tightly (spread 1.3) | the wells ask for about half the norm's specific yield; with GRACE and the drainage prior in the fit it can be freed without the storage running away | **3.95 / 3.60 / 5.86** | **3.12** |
 
-Step 12 is the current default (E16a3); step 11 (E14a3) was the default for a few hours on 27 December and the two
+Step 13 is the current default (E17c3, adopted 27 December; how it was chosen is under the first item of §6.4). The numbers and figures of §8 and §10 are still those of step 12 (E16a3) and are being redone. Step 12 was the default before it (E16a3); step 11 (E14a3) was the default for a few hours on 27 December and the two
 are equal at the wells by paired bootstrap (later years 0.02 m better, 90% range −0.04 to 0.00). What the cap changes
 is the balance: basin seepage from water bodies falls from 49 to 23 mm a year and quick spill from 77 to 51 mm,
 with drainage to streams unchanged (63 mm). A cap of 0.1 mm a day is too tight: the seepage rate goes to its upper
@@ -719,6 +720,12 @@ Each was a switch, tested in the same two tests.
   storage to its bound.
 - *The deep store's drained storage held by a narrow prior* at 0.03 or 0.05: the three starts then agree, and wells
   are unchanged. Not needed once the target is corrected, but it is the fallback if starts disagree again.
+- *Lateral flow in the deep store fitted* (three starts on the step-12 settings). Wells are the same as the default
+  (districts left out 3.99–4.00 m, borewells 6.04–6.08; later years 3.03–3.05), but all three starts put the deep
+  storage at its bound in every region and the misfit to the drainage prior rises to 1.18–1.29; the fitted deep
+  transmissivity differs between starts (median 3 to 11 m²/day, 0.8 to 270 by region). The wells do not identify
+  sideways flow in the deep rock. Not adopted; the reach of a draw to neighbouring MWS (§10.7) stays a range between
+  no deep lateral flow and flow at the prior transmissivity.
 - *Other-source recharge left out* (canals, tanks, structures from CGWB): storage 24–35% below GRACE and wells worse.
 - *Deep-store variants* (the deep head as a slowly drained level; part of the monsoon recharge sent straight to the
   deep store): wells worse.
@@ -739,8 +746,18 @@ Each was a switch, tested in the same two tests.
   486. On the numbers this passes the rule of §5.6. It is held back on the plausibility check: the factor sits at its
   lower bound of 0.4 in three regions holding a quarter of the MWS (basalt 750–1,000 mm, schist and sedimentary rock
   under 750 mm), which puts the specific yield there at 0.6–0.8%, below the GEC minimum for the weathered zone, and
-  drainage to streams is 42 mm a year against 63. It is being fitted once more with the factor kept inside the GEC
-  minimum and maximum (0.5–1.5); that fit, if it keeps the gain, is the candidate for the next default.
+  drainage to streams is 42 mm a year against 63. *Fitted once more with the factor kept inside the GEC
+  minimum and maximum (0.5–1.5)*, three starts. The start with the lowest cost passes every part of the rule and is
+  adopted as step 13 of §6.2: deep storage 0.020 with no region at its bound, storage gain 13.1 mm a year, misfit to
+  the drainage prior 1.07 (the default had 1.15); against the default by paired bootstrap, districts left out all
+  wells 0.08 m better (90% range 0.01–0.15) and borewells 0.34 m better (0.09–0.70), later years a tie (all wells
+  0.06 m worse, −0.02 to 0.14). What it costs and what stays open: the factor is at the floor of 0.5 in four regions
+  (the two drier basalt regions, schist and sedimentary rock under 750 mm), so the wells would take a lower value
+  still; drainage to streams is 45 mm a year against 63 and quick spill 67 against 51; MWS whose borewell level is
+  more than 2 m deeper in November than in May rise from 617 to 689; and against the fit with the floor at 0.4 it is
+  0.05 m worse on all wells, beyond noise. The MWS-level swing at open wells rises to 75% (monsoon) and 49% (dry
+  season) of the measured one, from 62% and 41%. The other two starts put the deep storage at or near its bound and
+  are the second fit for the borewell questions.
 - *Harmonic targets* (pilot stage): each well's record fitted as a level and half-swing per water year times one
   cycle shape, and the fitted May and November depths used as targets in place of the raw readings. With one annual
   cosine the fitted swing was half the raw one (2.13 against 3.98 m) and the fit learnt small swings (all wells
