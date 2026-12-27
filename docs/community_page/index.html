@@ -132,7 +132,7 @@ table{border-collapse:collapse;width:100%;font-size:15.5px}th,td{text-align:left
 <p class="note">Orange line: the village boundary. Blue areas: the micro-watersheds it lies in (darker blue: the parts that hold at least a tenth of the village). Select one, on the map or below, to see its own account.</p>
 <div class="pick" id="vm-units" role="group" aria-label="Whole village or one micro-watershed"></div>
 <h3 style="margin-top:14px">Where the water moves in an average year</h3>
-<svg id="vm-flow" viewBox="0 0 400 418" role="img" aria-label="Boxes for soil, groundwater, streams and pumped water, joined by arrows that carry the amounts of an average year in millimetres."></svg></div>
+<svg id="vm-flow" viewBox="0 0 400 434" role="img" aria-label="Boxes for soil, groundwater, streams and pumped water, joined by arrows that carry the amounts of an average year in millimetres."></svg></div>
 <div aria-live="polite"><h3 id="vm-title"></h3><p class="note" id="vm-sub" style="margin-top:0"></p>
 <h3>Where an average year&#x27;s rain goes</h3><svg id="vm-rain" viewBox="0 0 420 86" role="img"></svg>
 <h3>Water entering and leaving the ground, year by year</h3><svg id="vm-acct" viewBox="0 0 420 300" role="img"></svg>
@@ -400,7 +400,8 @@ box(4,150,76,60,'#e3eff6','Streams,','tanks,','canals');box(4,276,76,58,'#eeeaf6
 t(4,362,'Pumped: irrigation '+f1(go.irrigation_shallow+go.irrigation_deep)+', homes and animals '+f1(go.homes_animals)+', industry '+f1(go.industry)+'.','#51626b','start');
 t(4,378,'Out to streams: drains '+f1(go.drainage)+', spills when the ground is full '+f1(go.spill)+'.','#51626b','start');
 t(4,394,'In from tanks, ponds, canals '+f1(gi.canals_tanks_structures+gi.pond_seepage)+'; from the stream bed '+f1(gi.stream_seepage)+'.','#51626b','start');
-t(4,410,'Neighbours: through the shallow groundwater.','#51626b','start');
+t(4,410,'Neighbours: through the shallow groundwater. Pumped from shallow: open wells;','#51626b','start');
+t(4,426,'from deep: borewells and tubewells.','#51626b','start');
 g.setAttribute('aria-label','Average year, in millimetres. Rain '+f1(A.rain)+'. Held in soil and used by crops and plants '+f1(A.soil)+'. Runoff '+f1(A.runoff)+'. Soaks down to shallow groundwater '+f1(gi.rain_recharge)+'. From streams, tanks and canals into the ground '+f1(surf)+'. From the ground to streams '+f1(toStream)+'. Leaks from shallow to deep groundwater '+f1(st.leakage)+'. Pumped from shallow groundwater '+f1(go.irrigation_shallow)+', from deep groundwater with homes, animals and industry '+f1(go.irrigation_deep+use)+'. Irrigation water seeping back '+f1(gi.irrigation_return)+'. From neighbours through the ground '+f1(gi.from_neighbours)+', to neighbours '+f1(go.to_neighbours)+'. Shallow groundwater '+gl(st.shallow_change)+', deep groundwater '+gl(st.deep_change)+'.')}
 function draw(){const V=D.villages[vill];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
 V.outline.forEach(r=>r.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));{const px=(x1-x0)*0.7,py=(y1-y0)*0.7;x0-=px;x1+=px;y0-=py;y1+=py}
