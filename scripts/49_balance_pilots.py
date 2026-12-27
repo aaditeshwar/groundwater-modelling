@@ -133,6 +133,12 @@ if SEMI:
     PRIOR["hard_rock"]["sy2"] = 0.003
     PRIOR["hard_rock"]["f"] = 0.3
     USED["hard_rock"].append("f")
+# SEEP_CAP=<mm/day over the MWS> (2026-12-27; default 0 = no cap): seepage from water bodies is the rate s times the
+# water-spread share of the MWS. WHY a cap: in E14a3 10% of the MWS carry 83% of this seepage and a few reach over
+# 3,000 mm a year: MWS that are largely a reservoir or a river reach. A tank-bed rate applied to a deep reservoir
+# over a full aquifer is not seepage the ground can take, and CGWB's other-source recharge already counts tanks and
+# structures. The cap is per MWS and season, like CHANNEL_CAP for channels.
+SEEP_CAP = float(os.environ.get("SEEP_CAP", "0"))
 # SEEP_MAX (mm/day of water-spread area): upper bound of the seepage rate s (default 30)
 if "SEEP_MAX" in os.environ:
     for _c in BOUNDS:
@@ -1193,6 +1199,8 @@ def simulate(D, p, keep=False):
                     Dis = np.minimum(Dis, D.dis_cap * DAYS[s] * fr * (2.0 if RECESSION else 1.0))
                 L = np.where(hr, fr * p["c"] * (d2 - d1), 0.0)
                 seep = p["s"] * D.wshare[:, yi, s] * DAYS[s] * fr
+                if SEEP_CAP > 0:
+                    seep = np.minimum(seep, SEEP_CAP * DAYS[s] * fr)
                 tg = D.treegw[:, yi, s] * fr
                 def chan_of(qin_):
                     c_ = B_CHANNEL * np.maximum(qin_, 0.0)
