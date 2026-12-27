@@ -1048,8 +1048,8 @@ later years over step 5, drainage near 60 mm a year, the fit to the drainage pri
    mm, highest in August at 360–425 mm). Between one April–May and the next, the soil water of the whole column
    changes by −30 to +50 mm in GLDAS and −27 to +94 mm in ERA5: as much as the groundwater change being matched.
    GRACE's yearly change less the reservoirs and less GLDAS's soil water is, for the water years 2019 to 2024, 41.6,
-   50.2, 112.5, 11.1, −76.9 and −7.8 mm (mean 21.8; before the soil correction 33.0). With ERA5 the mean is about 10
-   mm. GLDAS is used for the target because subtracting GLDAS soil water from GRACE is the usual practice and its
+   50.2, 112.5, 11.1, −76.9 and −7.8 mm (mean 21.8; before the soil correction 33.0). With ERA5 the mean is about
+   10 mm. GLDAS is used for the target because subtracting GLDAS soil water from GRACE is the usual practice and its
    column (2 m) is nearer the soil the model's bucket represents; the difference between the two products (about
    12 mm a year in the mean) is the uncertainty of the target. *What this changed.* The fits on the corrected
    tables had been giving 13–18 mm a year of storage gain from the wells and the weakly weighted GRACE term, below
