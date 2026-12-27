@@ -123,7 +123,9 @@ if SY_NORMS:
 SY_FIT = os.environ.get("SY_FIT", "0") == "1"
 if SY_FIT and SY_NORMS:
     USED["hard_rock"].append("sy1")
-    BOUNDS["hard_rock"]["sy1"] = (0.4, 1.6)
+    # SY_FIT_LO / SY_FIT_HI (2026-12-27): bounds of the factor; 0.5-1.5 keeps the yield inside the GEC minimum and
+    # maximum of the weathered zone (basalt 1-3% around 2%), since at 0.4 three regions sat at the bound, below it
+    BOUNDS["hard_rock"]["sy1"] = (float(os.environ.get("SY_FIT_LO", "0.4")), float(os.environ.get("SY_FIT_HI", "1.6")))
     PRIOR["hard_rock"]["sy1"] = 1.0
 # RECESSION=1 (2026-12-21): drainage rises faster than linearly with the height of the water table above d0,
 #   Dis = k x Sy1 x 1000 x (d0 - d1)^b, b fitted per region (1-3, prior 1.5), and the dry-season cap (telemetric

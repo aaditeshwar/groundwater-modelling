@@ -720,8 +720,17 @@ Each was a switch, tested in the same two tests.
   the measured one in the monsoon and from 41% to 53% in the dry season, but the well factor falls from 0.61 to
   0.53, so the swing predicted at wells is unchanged. It fails the rule on drainage: water leaving to streams falls
   from 63 to 37 mm a year and the misfit to the drainage prior rises from 1.15 to 1.27–1.32; two of the three starts
-  also put the deep storage at its bound in every region. Not adopted as it stands. Because the gain at borewells
-  and the storage are real, it is being repeated with the drainage prior held more tightly.
+  also put the deep storage at its bound in every region. Not adopted as it stands. *Repeated with the drainage prior held more tightly* (spread 1.3
+  instead of 1.9; three starts): the starts now agree (deep storage 0.031–0.035, none at its bound; storage gain
+  17–18 mm a year), the misfit to the drainage prior is 1.13–1.15, and the wells keep their gain. For the start with
+  the lowest prior misfit, by paired bootstrap against the default: districts left out, all wells 0.13 m better (90%
+  range 0.06–0.19) and borewells 0.40 m better (0.19–0.72); later years a tie for all wells and 0.19 m better for
+  borewells (0.01–0.40); MWS whose borewell level is more than 2 m deeper in November than in May fall from 617 to
+  486. On the numbers this passes the rule of §5.6. It is held back on the plausibility check: the factor sits at its
+  lower bound of 0.4 in three regions holding a quarter of the MWS (basalt 750–1,000 mm, schist and sedimentary rock
+  under 750 mm), which puts the specific yield there at 0.6–0.8%, below the GEC minimum for the weathered zone, and
+  drainage to streams is 42 mm a year against 63. It is being fitted once more with the factor kept inside the GEC
+  minimum and maximum (0.5–1.5); that fit, if it keeps the gain, is the candidate for the next default.
 - *Harmonic targets* (pilot stage): each well's record fitted as a level and half-swing per water year times one
   cycle shape, and the fitted May and November depths used as targets in place of the raw readings. With one annual
   cosine the fitted swing was half the raw one (2.13 against 3.98 m) and the fit learnt small swings (all wells
