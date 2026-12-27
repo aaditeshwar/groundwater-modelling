@@ -119,6 +119,33 @@ def main(p_over=None):
         x[i] = e
         return (None, x) if hr else (x, None)
 
+    def near(b, s, last, label, chain, depth=3):
+        """every MWS the change can reach by either path (2026-12-27): the rings of neighbours through the ground
+        (ring 1 shares a boundary with the MWS, ring 2 with ring 1, ring 3 with ring 2) and the chain below it on
+        the stream. One row per MWS: change of the May level in both stores, mean over the last cycle. WHY: a draw
+        spreads sideways through the ground to all neighbours and down the stream to those below only; a map of who
+        is affected needs both sets, and the size of the change in each."""
+        nb = {}
+        for a_, b_ in zip(D.ia, D.ib):
+            nb.setdefault(a_, set()).add(b_)
+            nb.setdefault(b_, set()).add(a_)
+        ring, front = {i: 0}, {i}
+        for r in range(1, depth + 1):
+            front = set().union(*[nb.get(j, set()) for j in front]) - set(ring) if front else set()
+            ring.update({j: r for j in front})
+        kd = {j: k for k, j in enumerate(chain, 1)}
+        ids = sorted(set(ring) | set(kd))
+        us = [D.uids[j] for j in ids]
+        z = lambda t_: (t_[(t_.season == "Z") & t_.step.isin(last) & t_.uid.isin(us)]  # noqa: E731
+                        .groupby("uid")[["dtw1", "dtw2"]].mean())
+        dz = (z(s) - z(b)).reindex(us)
+        out = pd.DataFrame(dict(case=label, uid=us, ring=[ring.get(j) for j in ids], k_down=[kd.get(j) for j in ids],
+                                area_ha=[D.area[j] for j in ids], dtw1_may=dz.dtw1.values, dtw2_may=dz.dtw2.values))
+        out.to_csv(P_OUT / f"query_{OUT}_near.csv", index=False)
+        g = out.groupby("ring")[["dtw1_may", "dtw2_may"]].agg(["mean", "max"]).round(4)
+        print("neighbours through the ground, by ring (0 = this MWS): change of the May level, m, mean and largest:")
+        print(g.to_string())
+
     def downstream(b, s, seq, label, nmax=12):
         """the MWS below on the graph: change of the May water level (mean over the last cycle) and of the stream
         flow coming in from upstream (m3 a year, mean over the last cycle)"""
@@ -146,6 +173,7 @@ def main(p_over=None):
         if DRAW:
             return t
         t.to_csv(P_OUT / f"query_{OUT}_downstream.csv", index=False)
+        near(b, s, last, label, chain)
         print("downstream on the graph (mean over the last cycle): change of the stream flow coming in (m3/yr), of the "
               "seepage from it, and of the May water level (m, + = deeper):")
         print(t[["k", "uid", "inflow_change_m3_yr", "inflow_K_m3", "inflow_R_m3", "inflow_Z_m3",

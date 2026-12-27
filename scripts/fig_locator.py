@@ -145,6 +145,37 @@ def main():
         save(fig, f"locator_{MWS}_down.png")
         ea_ = g.to_crs("EPSG:6933")
         print("downstream chain: " + ", ".join(f"{int(k)}:{u_} {a_ / 1e6:.1f} km2" for k, u_, a_ in zip(g.k, g.uid, ea_.area)))
+    # 6. everyone a change at the MWS can reach (near=<query_..._near.csv>: uid, ring, k_down): the neighbours through
+    # the ground in rings 1 to 3 (greens, darker = nearer) and the MWS below on the stream (blue, numbered)
+    if "near" in ARGS:
+        nr = pd.read_csv(ARGS["near"], dtype={"uid": str})
+        g = pyogrio.read_dataframe(base / "Microwatershed_v2_with_details.fgb", where=gisutil.where_in(list(nr.uid)),
+                                   columns=["uid"]).to_crs(4326).merge(nr[["uid", "ring", "k_down"]], on="uid")
+        fig, ax = plt.subplots(figsize=(4.6, 3.8))
+        for r, col in [(3, "#e3f1dc"), (2, "#b5dba5"), (1, "#6fb26a")]:
+            q = g[(g.ring == r) & g.k_down.isna()]
+            if len(q):
+                q.plot(ax=ax, color=col, edgecolor="white", linewidth=0.5)
+        dn = g[g.k_down.notna()].sort_values("k_down")
+        if len(dn):
+            dn.plot(ax=ax, color="#5b9ecf", edgecolor="white", linewidth=0.5)
+            r1d = dn[dn.ring.isin([1, 2, 3])]
+            if len(r1d):
+                r1d.boundary.plot(ax=ax, color="#2f7d32", linewidth=1.1)  # below on the stream and a near neighbour
+        g[g.ring == 0].plot(ax=ax, color=FOCUS, edgecolor=FOCUS, linewidth=1.0)
+        pts = [c] + [q.representative_point() for q in dn.geometry]
+        ax.plot([q.x for q in pts], [q.y for q in pts], "-", color="#16242b", lw=0.8)
+        for q, k in zip(pts[1:], dn.k_down):
+            ax.text(q.x, q.y, str(int(k)), ha="center", va="center", fontsize=6.5, color="#16242b",
+                    bbox=dict(boxstyle="circle,pad=0.15", fc="white", ec="none", alpha=0.85))
+        frame(ax, g, 0.06)
+        x0, y0, x1, y1 = g.total_bounds
+        kmd = 1 / (111.32 * abs(__import__("math").cos(__import__("math").radians(c.y))))
+        ax.plot([x0, x0 + 10 * kmd], [y0 - (y1 - y0) * 0.04] * 2, color="#16242b", lw=2)
+        ax.text(x0 + 5 * kmd, y0 - (y1 - y0) * 0.06, "10 km", ha="center", va="top", fontsize=8, color="#16242b")
+        save(fig, f"locator_{MWS}_near.png")
+        print("near: " + ", ".join(f"ring {int(r)}: {n} MWS" for r, n in g[g.ring > 0].groupby("ring").size().items())
+              + f"; downstream {len(dn)}")
     ea = "EPSG:6933"
     meta = dict(mws=MWS, lon=round(c.x, 4), lat=round(c.y, 4),
                 mws_km2=round(float(m.to_crs(ea).area.iloc[0]) / 1e6, 1),
