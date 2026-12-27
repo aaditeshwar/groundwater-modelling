@@ -176,7 +176,7 @@ In alluvium $S_1$ and $S_2$ are one unconfined store ($d_2 = d_1$).
 
 | Symbol | Flow | Class | Source |
 |---|---|---|---|
-| $P$ | rain | known | CoRE (IMD-based), fortnightly |
+| $P$ | rain | known | CoRE, fortnightly (JAXA's satellite rain); IMD's rain-gauge grid under test in its place (§7) |
 | $Q$ | surface runoff | known | CoRE hydrology |
 | $ET_c, ET_o, ET_t, ET_x$ | evapotranspiration of crops, orchards, trees, shrubs and other land | known | MOD16 at 30 m by land-use class (CoRE), calibrated (§4.1) |
 | $E_w$ | open-water evaporation | bounded | $(1.05\,PET - ET_{\mathrm{other}})\,\omega$ (§4.3) |
@@ -848,11 +848,15 @@ basins.
 Three more are known and not yet corrected. CoRE's ET rasters hold no data for July–August 2024 in some MWS while
 its fortnightly series has values (the series is used). The fortnightly series starts on 1 July 2017, so the first
 water year lacks June (found 27 December 2026 while drawing the rain of each year); the fit starts from the May 2017
-levels and so sees a first monsoon that is short of a month's rain. And CoRE's rain in the Western Ghats looks far
-too low: the wettest MWS of the basin averages 1,335 mm a year and those around Mahabaleshwar about 1,000–1,100 mm,
-where gauges record several thousand; only 158 of the 4,515 MWS exceed 1,000 mm. It is to be checked against IMD's
-gridded rain; if confirmed, runoff, the timing of recharge and the rainfall classes of the wettest regions are
-affected, and with them the water routed down the main rivers.
+levels and so sees a first monsoon that is short of a month's rain. And CoRE's rain is too low in the Western Ghats and differently spread over the year. CoRE's rain is JAXA's
+satellite product. Against IMD's daily 0.25° grid, which is built from rain gauges, put on the same MWS and dates
+(`79_imd_rain.py`; water years 2018–2024): the wettest MWS of the basin has 1,335 mm a year in CoRE and 5,038 mm in
+IMD; 158 MWS exceed 1,000 mm in CoRE and 1,146 in IMD (359 exceed 2,000 mm); the median MWS differs little (703
+against 757 mm). Over the basin IMD has more rain in the monsoon in every year (2023: 499 against 292 mm) and less in
+March–May (2021: 168 against 337 mm). With IMD's rain the rainfall classes change for a fifth of the MWS (basalt
+over 1,000 mm: 911 MWS, not 80; 13 regions, not 11), and so do the timing of recharge and the rain surplus of the
+soil store. CoRE's runoff was computed from the satellite rain and is kept. A fit with IMD's rain (`RAIN=imd`) is
+being made; whether it becomes the default is decided on its result.
 
 ## 8. How well the model predicts wells
 
@@ -1720,7 +1724,7 @@ Every dataset used by the model, with its source, coverage and use. Paths are re
 
 | Dataset | Source | Coverage, resolution | Used for | Where |
 |---|---|---|---|---|
-| Fortnightly precipitation, runoff, ET | CoRE Stack (get mws data; IMD rain, SCS runoff, FLDAS ET) | per MWS, 2017–2026 | rain and runoff terms | raw/core_stack/… |
+| Fortnightly precipitation, runoff, ET | CoRE Stack (get mws data; JAXA satellite rain, SCS runoff computed on it, FLDAS ET) | per MWS, 2017–2026 | rain and runoff terms | raw/core_stack/… |
 | ET by land cover | MOD16 via CoRE, 30 m by class | per MWS, monthly | evapotranspiration (§4.1) | data/interim/… |
 | Land use | CoRE LULC (30 m, yearly) | pan-India | covers, rural mask (§2) | API / mount base_layers/lulc |
 | Soil water capacity | CoRE soil layer | per MWS | soil bucket (§4.2) | API soil_type |

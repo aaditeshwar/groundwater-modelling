@@ -58,11 +58,13 @@ for j, (key, lab) in enumerate(CH):
             ax.set_title(lab, loc="left")
         if j == 0:
             ax.set_ylabel(f"{nm}\nmetres deeper in May")
-        if i == 0 and j == len(CH) - 1:
-            ax.legend(loc="upper left", fontsize=8)
         print(f"{lab} | {nm}: droughts alone {[round(v, 2) for v in a]}; added by the change {[round(v, 2) for v in b]}")
 fig.suptitle(ARGS.get("title", "Droughts and a change together: how much deeper is the water?"), x=0.01, ha="left",
              fontsize=11.5)
+from matplotlib.patches import Patch  # noqa: E402
 fig.tight_layout()
+fig.legend(handles=[Patch(color="#b8c2c7", label="the droughts alone"), Patch(color="#2171b5", label="added by the change (open wells)"),
+                    Patch(color="#b2182b", label="added by the change (borewells)")], loc="upper center",
+           bbox_to_anchor=(0.5, 0.0), ncols=1 if len(CH) == 1 else 3, fontsize=9)
 fig.savefig(OUT, dpi=220, bbox_inches="tight")
 print(OUT)
