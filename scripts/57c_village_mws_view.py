@@ -59,7 +59,11 @@ def account(y):
     return dict(rain=round(float(m.P), 1), runoff=round(float(m.Q), 1), recharge=round(float(m.recharge), 1),
                 soil=round(float(m.P - m.Q - m.recharge), 1), gw_in=r(inn), gw_out=r(out),
                 change=round(float(m.change), 1), left_over=round(float(left), 1),
-                change_by_year={int(k): round(float(v), 1) for k, v in y.change.items()})
+                change_by_year={int(k): round(float(v), 1) for k, v in y.change.items()},
+                # the same terms year by year, for the stacked bars (in: up; out: down)
+                by_year={c: [round(float(v), 1) for v in y[c].values] for c in
+                         ["P", "Q", "recharge", "other_in", "irrigation", "homes_animals", "trees", "industry",
+                          "drainage", "lat_out", "change"]}, years=[int(k) for k in y.index])
 
 
 def main():
