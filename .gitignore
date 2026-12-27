@@ -15,3 +15,4 @@ handoff/
 .venv*/
 config/local/
 gw-*/
+docs/.*.numbered.md
