@@ -538,6 +538,50 @@ def sf_resid(D):
     return SF_W * (np.log(np.maximum(sf_model(D), 0) + SF_EPS) - np.log(D.sf_obs.obs_mm.values + SF_EPS))
 
 
+# LEVEL_W=<w> (2026-12-27): the absolute depth to water of the shallow store, per region, season end and year. The
+# wells enter the fit as seasonal changes, so a store that stands a constant 3 m too shallow costs nothing: in E20f2
+# the model's November level at the open-well MWS had a median of 0 m (at the surface in 52% of well MWS-years)
+# against 3.3 m measured, with rain recharge at twice the CGWB figure in every hard-rock region. Term: for each
+# region, water year and season end (November = end of K, May = end of Z) with at least LEVEL_MIN well MWS, the
+# median modelled depth over those MWS minus the median measured depth (per MWS the median of its open wells),
+# divided by LEVEL_SIGMA (default 1 m; single wells differ from the MWS mean by more, the regional median by less),
+# times sqrt(LEVEL_W). Off (0) by default.
+LEVEL_W = float(_os.environ.get("LEVEL_W", "0") or 0)
+LEVEL_SIGMA = float(_os.environ.get("LEVEL_SIGMA", "1") or 1)
+LEVEL_MIN = int(_os.environ.get("LEVEL_MIN", "5") or 5)
+
+
+def level_targets(D, exclude=None, quiet=False):
+    o = D.lev_obs
+    yi = {y: k for k, y in enumerate(b49.YEARS)}
+    o = o[o.after.isin(["K", "Z"]) & (~o.deep.astype(bool)) & o.uid.isin(D.ix) & o.year_end.isin(b49.YEARS)]
+    ex = set([exclude] if isinstance(exclude, str) else (exclude or []))
+    o = o[~o.uid.map(lambda u: D.tehsil[D.ix[u]]).isin(ex)].dropna(subset=["dtw_m"])
+    D.level_t = []
+    if not len(o):
+        return
+    m = o.groupby(["uid", "year_end", "after"]).dtw_m.median().reset_index()
+    m["r"] = m.uid.map(lambda u: D.region[D.ix[u]])
+    w = np.sqrt(LEVEL_W) / LEVEL_SIGMA
+    for (r, y, af), g in m.groupby(["r", "year_end", "after"]):
+        if len(g) >= LEVEL_MIN:
+            D.level_t.append((r, yi[y], 0 if af == "K" else 2, float(g.dtw_m.median()), w,
+                              np.array([D.ix[u] for u in g.uid])))
+    if not quiet:
+        print(f"LEVEL: {len(D.level_t)} region-season levels (at least {LEVEL_MIN} well MWS each), sigma "
+              f"{LEVEL_SIGMA} m, weight {LEVEL_W}; measured median {np.median([t[3] for t in D.level_t]):.2f} m",
+              flush=True)
+
+
+def level_resid(D, dd1):
+    if LEVEL_W <= 0 or not len(getattr(D, "level_t", [])):
+        return np.array([])
+    n = dd1.shape[0]
+    lev = D.d1_0[:, None] + np.cumsum(dd1.reshape(n, -1), axis=1)
+    lev = lev.reshape(dd1.shape)
+    return np.array([(np.median(lev[ix, y, s_]) - obs) * w for _, y, s_, obs, w, ix in D.level_t])
+
+
 def resid(z, D, ob, A):
     zp, zl, zk = split(D, z)
     j52.apply_withdrawal(D, zl)
@@ -557,7 +601,7 @@ def resid(z, D, ob, A):
         yr1 = dd1.sum(axis=2).mean(axis=1)
         pen4 = list(pen4) + [(np.median(yr1[ix]) - obs) * w for _, obs, w, ix in getattr(D, "shallow_t", [])]
     return np.concatenate([r, np.array(pen), np.array(pen2), np.array(pen3), np.array(pen4), sf_resid(D),
-                           s1_resid(D), grace_resid(D, p, dd1, dd2)])
+                           s1_resid(D), grace_resid(D, p, dd1, dd2), level_resid(D, dd1)])
 
 
 # START_SEED=<n> (2026-12-26, plan A12): the first fit starts from the usual start plus normal noise (sd START_SD,
@@ -748,6 +792,8 @@ def main():
         deep_targets(D)
     if SHALLOW_TREND:
         shallow_targets(D)
+    if LEVEL_W > 0:
+        level_targets(D)
     print(f"switches: CLOSED {b49.CLOSED}, PUMP_YEAR {b49.PUMP_YEAR}, HOMES {b49.HOMES}, DEEP_TREND {DEEP_TREND}")
     W = well_covariates(D)
     print(f"amplification: region intercepts {AMP_REGION}, extra covariates {AMP_EXTRA}; k covariate {K_COV}")
@@ -830,6 +876,8 @@ def main():
             deep_targets(D, exclude=grp, quiet=True)
         if SHALLOW_TREND:
             shallow_targets(D, exclude=grp, quiet=True)
+        if LEVEL_W > 0:
+            level_targets(D, exclude=grp, quiet=True)
         if b49.DEEP_SHRINK > 0:
             b49.set_deep_shrink(D, exclude=grp, quiet=True)
         zt = fit_phys(D, trn, Atr, kre_reset(D, z, grp))
@@ -847,6 +895,8 @@ def main():
         deep_targets(D, quiet=True)
     if SHALLOW_TREND:
         shallow_targets(D, quiet=True)
+    if LEVEL_W > 0:
+        level_targets(D, quiet=True)
     if b49.DEEP_SHRINK > 0:
         b49.set_deep_shrink(D, quiet=True)
     pd.DataFrame([dict(fold=f, kind=k, group=c, name=nm, z=v) for f, zz in fold_z
