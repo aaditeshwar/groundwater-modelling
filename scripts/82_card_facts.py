@@ -39,7 +39,7 @@ MAP RULES (a basin map as a whole):
 MWS whose numbers are withheld are to be drawn hatched on the map.
 
 Usage: python scripts/82_card_facts.py <run processed dir> mws=<uid> query=<name> [dir=data/processed]
-         [later_rmse=<m>] [out=<json>]
+         [later_rmse=<m>] [alt=<processed dir of the second fit>] [out=<json>]
   needs in dir: query_<name>_*.csv/json (96), query_<name>_nr_*.csv, query_<name>_dq_*.csv, sanity_<RUN>.csv and
   sanity_<RUN>_<uid>.json (81); in the run dir: map_*.csv
 """
@@ -323,8 +323,15 @@ def basin(F):
         if S is not None:
             thin = S.rules.fillna("").apply(lambda x: ("E1_no_well_near" in x) or ("E2_region_without_wells" in x))
             r["M5_thin_evidence_share"] = round(float(thin.mean()), 3)
-        r["M6_class_change_with_second_fit"] = "not computed (needs the map of the second fit)"
-        down = int(r["M1_impossible_share"] > MAP_T["impossible"]) + int(r["M2_withheld_share"] >= MAP_T["withheld"]) + int(r["M3_largest_class_share"] > MAP_T["one_class"])
+        r["M6_class_change_with_second_fit"] = "not computed (needs the map of the second fit: alt=<its processed dir>)"
+        m6 = 0
+        fa = Path(ARGS["alt"]) / f"map_{m}.csv" if ARGS.get("alt") else None
+        if fa is not None and fa.exists():
+            d2 = pd.read_csv(fa, dtype={"uid": str}).drop_duplicates("uid").set_index("uid")[cls]
+            diff = float((d.set_index("uid")[cls].astype(str) != d2.reindex(d.uid).astype(str).values).mean())
+            r["M6_class_change_with_second_fit"] = round(diff, 3)
+            m6 = int(diff > MAP_T["unstable"])
+        down = int(r["M1_impossible_share"] > MAP_T["impossible"]) + int(r["M2_withheld_share"] >= MAP_T["withheld"]) + int(r["M3_largest_class_share"] > MAP_T["one_class"]) + m6
         l1, l2, _, _ = CARDS[card if card != "U6.1" else "U6.1map"]
         lvl = min(int(l1) + int(l2) + down, 2)
         r["label"] = "Not shown" if r["M1_impossible_share"] > MAP_T["impossible_stop"] else LEVELS[lvl]
