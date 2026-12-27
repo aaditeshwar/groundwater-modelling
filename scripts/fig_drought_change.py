@@ -37,34 +37,37 @@ for n in (1, 2, 3):
     d, r = t[t.case.str.startswith("droughts")].iloc[0], t[t.case.str.startswith("normal")].iloc[0]
     alone[n] = dict(dtw1=d.dtw1 - r.dtw1, dtw2=d.dtw2 - r.dtw2)
 ROWS = [("dtw1", "Open wells", "#2171b5"), ("dtw2", "Borewells", "#b2182b")]
-fig, axs = plt.subplots(2, len(CH), figsize=(2.75 * len(CH) + 0.6, 5.6), sharey="row", squeeze=False)
+# one row per change, open wells and borewells side by side (2026-12-27: wider than tall, type the size of the other
+# figures of the cards)
+fig, axs = plt.subplots(len(CH), 2, figsize=(8.6, 3.2 * len(CH) + 0.5), sharey="row", squeeze=False)
 XL = ["no\ndrought", "1 drought\nyear", "2 in\na row", "3 in\na row"]
 for j, (key, lab) in enumerate(CH):
     add = {n: pd.read_csv(DIR / f"query_{RUN}_dq_{key}_{n}.csv").set_index("step").loc[STEP] for n in range(4)}
     for i, (col, nm, c) in enumerate(ROWS):
-        ax = axs[i, j]
+        ax = axs[j, i]
         a = [alone[n][col] for n in range(4)]
         b = [add[n][col] for n in range(4)]
-        ax.bar(range(4), a, 0.66, color="#b8c2c7", label="the droughts alone")
-        ax.bar(range(4), b, 0.66, bottom=a, color=c, label="added by the change")
+        ax.bar(range(4), a, 0.66, color="#b8c2c7")
+        ax.bar(range(4), b, 0.66, bottom=a, color=c)
         for n in range(4):
             tot = a[n] + b[n]
             ax.text(n, max(tot, a[n]) + 0.02, f"{tot:.1f} m" if abs(tot) >= 0.095 else f"{tot * 100:.0f} cm", ha="center",
-                    fontsize=8.5)
+                    fontsize=9)
         ax.axhline(0, color="#6B6B6B", lw=0.8)
-        ax.set_xticks(range(4), XL if i == 1 else [""] * 4)
+        ax.set_xticks(range(4), XL)
         ax.margins(y=0.16)
+        ax.set_title(f"{lab}: {nm.lower()}", loc="left")
         if i == 0:
-            ax.set_title(lab, loc="left")
-        if j == 0:
-            ax.set_ylabel(f"{nm}\nmetres deeper in May")
-        print(f"{lab} | {nm}: droughts alone {[round(v, 2) for v in a]}; added by the change {[round(v, 2) for v in b]}")
+            ax.set_ylabel("Metres deeper in May")
+        else:
+            ax.tick_params(labelleft=True)
+        print(f"{lab} | {nm}: droughts alone {[round(float(v), 2) for v in a]}; added by the change {[round(float(v), 2) for v in b]}")
 fig.suptitle(ARGS.get("title", "Droughts and a change together: how much deeper is the water?"), x=0.01, ha="left",
              fontsize=11.5)
 from matplotlib.patches import Patch  # noqa: E402
 fig.tight_layout()
 fig.legend(handles=[Patch(color="#b8c2c7", label="the droughts alone"), Patch(color="#2171b5", label="added by the change (open wells)"),
                     Patch(color="#b2182b", label="added by the change (borewells)")], loc="upper center",
-           bbox_to_anchor=(0.5, 0.0), ncols=1 if len(CH) == 1 else 3, fontsize=9)
+           bbox_to_anchor=(0.5, 0.0), ncols=3, fontsize=9)
 fig.savefig(OUT, dpi=220, bbox_inches="tight")
 print(OUT)
