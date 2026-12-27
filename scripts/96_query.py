@@ -289,9 +289,11 @@ def main(p_over=None):
         dry0 = {k: s95.dry_share(wells, k, bmay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
         tries = [int(ARGS["bores"])] if ARGS.get("bores", "find") != "find" else [5, 10, 20, 40, 80, 160, 320, 640]
         rows = []
+        sims = {}  # the replay of each bore count, kept for the downstream table of the answer
         for nb in tries:
             e1, e2 = store([0.0, mm(nb * m3d * dR), mm(nb * m3d * dZ)])
             s = s95.simulate_seq(D, p, cyc, e1, e2, base=base)
+            sims[nb] = s
             smay = s[(s.uid == u) & (s.season == "Z")].set_index("step")
             z = smay[col] - bmay[col]
             dry = {k: s95.dry_share(wells, k, smay.loc[last, "dtw1" if k == "dug" else col].max()) for k in ("dug", "tube")}
@@ -318,6 +320,11 @@ def main(p_over=None):
             (0 if bad.any() else int(t.bores.max()))
         print(f"(A) no lasting decline (<= {lim} m/yr) and May level at most {dlim:g} m deeper: up to {a_n} bores "
               f"of those tried")
+        # what the answer's bores do below this MWS (2026-12-27): the same downstream table as U4 and U6 write, for the
+        # largest bore count within the limits (the smallest tried if none is). WHY: a community is shown what its own
+        # new bores do to the stream and the wells of the MWS below it, not only to its own wells.
+        n_dn = a_n if a_n in sims else min(sims)
+        downstream(base, sims[n_dn], cyc, f"{n_dn} new borewells")
         if "unmet_share" in t:
             # with WELL_LIMIT, B is the share of pumping that goes unmet (anchored depths, MI Census well depths)
             b_ok = t[t.unmet_share <= dl]
