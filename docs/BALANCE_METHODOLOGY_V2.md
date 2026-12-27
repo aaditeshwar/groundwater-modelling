@@ -1643,6 +1643,51 @@ includes water still on its way out.
 
 
 
+### 10.13 Sanity rules for one MWS
+
+*Why.* The status of a use-case (§10, table) is set from the model as a whole: its skill at wells left out, the
+spread of equally good settings, the checks of §5.6. That cannot see that one MWS is a reservoir, has no well within
+30 km, stands at the surface every November, or returns an answer of the wrong sign. The checks that found the data
+errors of §7 and decided which fits to adopt (§5.6) are therefore written as rules that run on the outputs for any
+MWS (`81_sanity_rules.py`). When results are served for any MWS or village on request, the rules run on what is
+returned, before it is shown.
+
+*How.* Each rule that fires takes points off 100 (a note 5, a warning 15, an impossible answer 40) for the use-cases
+it bears on, and adds a note in plain words. A use-case keeps its basin status at 85 or more; from 60 to 84 it is
+read one step more cautiously; under 60, or with an impossible answer, its numbers are not shown for that MWS. The
+thresholds are first settings, to be revised as with the decision tree (§9.3).
+
+| Rule | Fires when | Kind | Bears on |
+|---|---|---|---|
+| S1 surface in November | shallow store within 0.05 m of the surface at the end of the monsoon in at least half the years | warning | U1, U1.2, U2, U6.1 |
+| S2 November deeper than May | by over 2 m, in two or more years | warning | U1, U2 |
+| S3 spill share | quick spill over half of all water reaching the shallow store | warning | U2, U6, U6.1 |
+| S4 water-body unit | seepage from water bodies at 90% of its cap (0.5 mm a day) | warning | all |
+| S5 neighbours | net lateral flow larger than rain recharge | warning | U1.1, U4, U5, U6 |
+| S6 storage drift | stores gain or lose over 50 mm a year, or the May borewell level trends by over 0.5 m a year | warning | U1, U3, U4, U5 |
+| S7 level range | open wells over 25 m, borewells over 80 m, or the deep head over 2 m above the shallow level in half the Mays | warning | U1, U1.2, U3 |
+| S8 near a switch | level at the start of a season within 0.3 m of the drainage threshold in two or more seasons | note | U4, U5, U6 |
+| S9 pumping | over 300 mm a year, or over twice the inflow | warning | U1.1, U2, U5 |
+| S10 leakage upward | mean leakage from the deep to the shallow store | note | U1.1, U4, U5 |
+| E1 wells | no fitted well in the MWS (note); none within 15 km (warning) | | all |
+| E2 region | under 50 well changes in the region, or none | warning | all |
+| E3 at a bound | the region's deep storage coefficient or recharge factor at its bound | note | U1, U3, U4, U5, U6.1 |
+| E4 misfit here | error at this MWS's wells, with their district left out, over twice the basin's | warning | U1, U1.2, U2, U3 |
+| Q1 wrong sign | wells shallower under a draw, or deeper under recharge works, by over 0.05 m in any year; a smaller fall for more borewells | impossible | U4, U5, U6 |
+| Q2 wide range | 10th–90th percentile wider than twice the middle answer | warning | U3–U6 |
+| Q3 shares | shares of added recharge do not sum to 1 (impossible); over 80% cannot enter (note) | | U6, U6.1 |
+| Q4 drought shallower | wells shallower after drought years than after normal years | impossible | U3 |
+| Q5 headroom at the edge | borewell headroom at the lowest or highest number tested | note | U5 |
+
+*On the final fit* (E20f2, 4,515 MWS). S1 fires in 2,416 MWS (54%), the defect of §9.1; S6 in 2,069; S8 in 1,136;
+S3 in 527; Q4 in 311 (7%); S4 in 93; E1 (no well within 15 km) in 135; E2 in 117; Q3 (shares) in 9. E3 fires
+almost everywhere, since the recharge factor is at its limit in every hard-rock region. By use-case, numbers would
+be withheld in 562 MWS for U6.1, 348 for U3, 220 for U1, 108 for U5, 94 for U4 (maps only; the query rules need the
+query of that MWS) and none for U1.1. At the example MWS: U1.1, U1.2, U2 and U3 keep their status; U1 and U6.1 go
+one step more cautious (S1); U4 fails on Q1, with open wells shallower under the textile unit in 3 of 24 years and
+under the data centre in 2, the on/off channel-seepage rule of §9.1.
+
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}
