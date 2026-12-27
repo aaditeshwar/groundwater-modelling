@@ -841,6 +841,17 @@ metre for one village (§13.1).
   undo the shrinking of the swing (§12.10). The open-well factor rose from 0.6 to 1.5, but wells were predicted
   0.2–0.3 m worse in both tests, outside noise, and drainage to streams halved: the yearly values of the model are
   too noisy to be scaled up.
+- *Dug-well pumping kept in the shallow store.* The irrigation census puts 21 of 47 mm a year of pumping on dug
+  wells, but the fitted share of it that is drawn from the deep store (the semi-confined link, §5) comes out at
+  0.98–0.99 in every region, at its bound, so the default pumps the shallow store 0.3 mm a year and the deep store
+  58 mm. Two tests on the current default's settings, three starts each. With the link switched off (23 mm from
+  the shallow store) borewells are predicted 0.35 m worse with districts left out (90% range 0.14–0.51). With the
+  share held near 0.3 (16 mm from the shallow store) open wells are 0.04 m worse (0.01–0.07), the cost rises by 240,
+  and two of three starts go to the deep-storage bound. In neither does the open-well swing grow (dry-season rise at
+  MWS level 0.92–1.12 m against 1.03 m in the default and 2.54 m measured). So the wells do not behave as if dug-well
+  pumping came out of the weathered zone's storage, and too little pumping from the shallow store is not the cause
+  of the swing shortfall. What it means for use: the model's split of pumping between the stores is a fitted
+  quantity and must not be read as dug wells against borewells; the census split is the one to quote.
 - *A higher GRACE weight.* From 10 to 100 the misfit to the yearly GRACE changes stays at 39–40 mm; most of it is
   one year (2021: target 112 mm, model 24–35 mm). The weight does not buy a better match, it only pushes the deep
   storage to its bound.
