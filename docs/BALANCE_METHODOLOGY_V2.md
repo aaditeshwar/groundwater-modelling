@@ -25,11 +25,14 @@ micro-watershed (MWS, typically 1,000–3,000 ha) and per village. The questions
 | U1.2 | This year | this November's and next May's level, before the wells are measured |
 | U2 | Rabi water | groundwater gained over the monsoon, as a guide to the rabi area it can carry |
 | U3 | Drought | how the stores respond to one, two or three poor monsoons |
-| U4 | A new industry | what a new draw does to the water table of the MWS and its neighbours, and how fast |
-| U5 | More borewells | how many more an MWS can carry without a lasting decline |
-| U6 | Works and crops | what recharge works or a change of crops would do |
+| U3.1 | Drought map | which MWS of the basin lose most water level in a run of droughts |
+| U4 | A new industry | what a new draw does to the water table of the MWS, its neighbours and the MWS downstream, and how fast |
+| U5 | More borewells | how many more an MWS can carry without a lasting decline, and what they do downstream |
+| U5.1 | Borewell map | the same number for every MWS of the basin, each tested alone |
+| U6 | Works and crops | what recharge works or a change of crops would do, in the MWS and downstream |
+| U6.1 | Recharge map | for every MWS, each tested alone, how much of added recharge stays in the ground |
 
-U3–U6 are what-if questions: once the model is fitted they are new simulations with changed inputs. That is the
+U3–U6 are what-if questions (U3.1, U5.1 and U6.1 are their maps for the whole basin): once the model is fitted they are new simulations with changed inputs. That is the
 reason for the kind of model chosen. A regression on the same inputs predicts well levels in an unmonitored
 district better than this model does (§8), but it cannot be asked what a textile unit or twenty farm ponds would
 change; a balance can, provided it is right for the right reasons.
@@ -123,9 +126,30 @@ Figure @fig:stores shows the stores and flows in words, Figure @fig:xsec as a cr
 over the MWS area per season (1 mm over 1 ha = 10 m³). Index $i$ = MWS, $y$ = water year, $s$ = season;
 $\Delta t_s$ = days in season $s$.
 
-![The stores of water that are tracked (boxes) and the flows between them (arrows). The same drawing is used on the page made for communities.](figures/fig_stores_flows.png){#fig:stores width=92%}
+![The stores of water that are tracked (boxes) and the flows between them (arrows), in hard rock. The same drawing is used on the page made for communities.](figures/fig_stores_flows.png){#fig:stores width=92%}
 
-![Stores (soil, surface water, shallow and deep aquifer) and flows of a rural MWS, as a cross-section.](figures/fig_cross_section.png){#fig:xsec width=85%}
+![Stores (soil, surface water, shallow and deep aquifer) and flows of a rural MWS in hard rock, as a cross-section. In alluvium the two aquifer layers are one unconfined store: there is no leakage $L$, open wells and tube wells draw on the same water table, and the layer drawn as weathered and fractured rock is sand, silt and gravel throughout.](figures/fig_cross_section.png){#fig:xsec width=85%}
+
+**Hard rock and alluvium.** Figures @fig:stores and @fig:xsec are drawn for hard rock (basalt, granite-gneiss, schist,
+consolidated sedimentary rock), which is all but 3 of the upper Krishna's 4,515 MWS. In alluvium (Figure
+@fig:storesall) the set-up differs in five ways:
+
+1. *One store.* The shallow and the deep aquifer are one unconfined store with one water table ($d_2 = d_1$). The
+   leakage $L$ and the deep store's two storage coefficients drop out, and so does the semi-confined link.
+2. *All wells draw on it.* Dug wells and tube wells pump the same store; the irrigation census's well types only
+   say how deep the wells are, not which water they take.
+3. *Specific yield is fitted,* per region within 4–20% (prior 10%), because the norms cannot tell older from younger
+   alluvium (§4.5); in hard rock it is the norm of the weathered zone (1.5–3%).
+4. *Transmissivity is one to two orders higher* (prior 500 m²/day against 15–50), so lateral flow between MWS matters
+   more and the water table is flatter.
+5. *No bottom to the store.* The weathered zone of hard rock ends at some depth (a switch for the use-cases, §6.4);
+   alluvium has no such bottom in the model.
+
+Everything above the water table (soil, crops, runoff, open water) and the terms $D$, $F$, $R_s$, $R_{ch}$ are the
+same. The alluvial set-up was exercised in the pilot stage (Appendix C), where ten or more alluvial tehsils were
+fitted; it has not yet been tested at basin scale, which needs a sub-basin with a large alluvial share.
+
+![Stores and flows in alluvium: one groundwater store, reached by all wells.](figures/fig_stores_flows_alluvium.png){#fig:storesall width=80%}
 
 ### 3.1 Stores
 
@@ -396,7 +420,7 @@ models per region lose the pooling that keeps thin regions near physical values;
 thickness) were worse. What does help is evidence of another kind that constrains regional coefficients directly,
 which is what the gauges and gravimetry are for, and a deviation of the drainage rate within a region ($u_g$).
 
-![The computation: inputs, the soil and surface step, the joint fit of the process model and well factor, validation and outputs.](figures/fig_flowchart.png){width=85%}
+![The computation for one sub-basin: inputs (blue), the recurrence, the three kinds of evidence (yellow), the fit, its tests and the choice of a fit (green), and what is read from it (red).](figures/fig_flowchart_basin.png){#fig:flow width=92%}
 
 ### 5.3 The drainage prior from gauges
 
@@ -688,6 +712,16 @@ Each was a switch, tested in the same two tests.
 - *Other-source recharge left out* (canals, tanks, structures from CGWB): storage 24–35% below GRACE and wells worse.
 - *Deep-store variants* (the deep head as a slowly drained level; part of the monsoon recharge sent straight to the
   deep store): wells worse.
+- *Specific yield of the weathered zone fitted* (the norm times a factor of 0.4–1.6 per region; three starts). The
+  fit takes the factor to about 0.5 (0.41, its bound, in three regions): the wells ask for about half the norm's
+  specific yield. Wells with districts left out improve a little (all 3.92–3.95 m against 4.03; borewells 5.83–5.90
+  against 6.20), later years do not (3.08–3.11 against 3.06), the storage gain moves to 21–22 mm a year, at the
+  middle of GRACE's range, and the cost falls by 4%. The MWS-level swing at open wells grows from 62% to 77% of
+  the measured one in the monsoon and from 41% to 53% in the dry season, but the well factor falls from 0.61 to
+  0.53, so the swing predicted at wells is unchanged. It fails the rule on drainage: water leaving to streams falls
+  from 63 to 37 mm a year and the misfit to the drainage prior rises from 1.15 to 1.27–1.32; two of the three starts
+  also put the deep storage at its bound in every region. Not adopted as it stands. Because the gain at borewells
+  and the storage are real, it is being repeated with the drainage prior held more tightly.
 - *Harmonic targets* (pilot stage): each well's record fitted as a level and half-swing per water year times one
   cycle shape, and the fitted May and November depths used as targets in place of the raw readings. With one annual
   cosine the fitted swing was half the raw one (2.13 against 3.98 m) and the fit learnt small swings (all wells
@@ -1009,7 +1043,8 @@ In the order they would be run. The first group needs no new data.
 *Uses of the fitted model.*
 
 9. *A correction on top for U1* (boosted trees on the balance's outputs and inputs, districts left out), and the
-   nowcast started from measured levels (§6.5, items 1 and 2).
+   nowcast started from measured levels (§6.5, items 1 and 2); at a monitored well, the balance asked only for the
+   departure from that well's own average seasonal change (§6.5, item 4).
 10. *Scoring the use-cases against what happened:* U2 against the rabi area sown; U3 against the wells in the
     droughts of 2018 and 2023; borewell headroom against the Minor Irrigation Census's count of failed wells.
 
@@ -1019,6 +1054,53 @@ In the order they would be run. The first group needs no new data.
     Krishna's parameters carried over without a refit, then refitted, then both basins in one fit. This is the test
     of whether the method, and not only this fit, transfers.
 12. *Other-source recharge by command and non-command area* where CGWB gives it (§6.5, item 6).
+
+All six ideas of §6.5 are in this list: items 9 (ideas 1, 2 and 4), 5 (idea 3), 2 (idea 5) and 12 (idea 6).
+
+### 9.3 A decision tree for a new sub-basin (first draft)
+
+*Why.* The upper Krishna took some fifty refits to reach its default. A second sub-basin should not repeat them, nor
+should it take the upper Krishna's fit on trust. The tree below starts from the best model found so far and branches
+only where a named check fails; each branch is a variation that mattered in the upper Krishna. It is a draft from
+one basin: it is to be revised after the upper Bhima and one or two more, and then fixed.
+
+**Stage 0: data, before any fit.** These are the errors of §7; each was found late and cost more than any change of
+structure.
+
+| Check | If it fails |
+|---|---|
+| one row per MWS and date in every series; rain per tehsil sums to the tehsil's rain | rebuild the tables without repeats (§7, error 5) |
+| CGWB blocks matched by state and name | re-join (error 4) |
+| every month has ET; recharge-timing table has one row per MWS and season | fill and de-duplicate (error 2) |
+| gauge records screened for closed-station zeros; count of usable dry-season gauge-seasons | screen (error 1); the count decides branch D below |
+| the yearly terms of each store sum to its change of level | find the unbooked term (error 3) |
+| inlets: does water enter from another sub-basin? | model the upstream sub-basin first, or take the boundary gauge as inflow |
+
+**Stage 1: carry the model over without a refit.** Run the upper Krishna's parameters by region (class values where
+a region is new) and score all wells against no change and the seasonal mean. *Why:* this is the only test of
+whether the fitted values, and not only the structure, transfer; in the upper Krishna the pilot parameters carried
+over gave 4.83 m and a refit 4.16 m.
+
+**Stage 2: refit the default structure, three starts,** and apply the rule of §5.6 with that basin's own GRACE
+target (reservoirs and soil water taken out, §5.4).
+
+| | Check on the refit | If it fails, try, in this order |
+|---|---|---|
+| A | wells no worse than the carried-over model, and better than no change, in both tests | few borewells in a region: hold its deep store nearer the class (`DEEP_SHRINK`); then the swing tests of §9.2 that passed in the upper Krishna |
+| B | the three starts agree on the deep store's drained storage, and it is not at its bound in most regions | choose by plausibility (§5.6); if still split, hold it by a narrow prior at 0.03 and run the borewell use-cases on two fits |
+| C | yearly storage gain within the range of the basin's GRACE target | first the target (large reservoirs, canal imports, soil-water product); then the recharge cap (1.5, 3) with the plausibility check on rain recharge as a share of rainfall; then other-source recharge |
+| D | misfit to the drainage prior no worse than 1.15 in log units | 30 or more usable dry-season gauge-seasons inside the basin: use them as a direct target; outside the Krishna: retrain stage 1 of the prior on that river's gauges |
+| E | quick spill and water-body seepage not concentrated in a few MWS (largest seepage under about 200 mm a year) | seepage cap per MWS (0.5 mm a day), channel-seepage cap |
+| F | recharge factor not at its cap in most regions | double counting of tank and structure recharge (§9.1, issue 2); command and non-command split where canals are large |
+| G | alluvium under about a tenth of the MWS | above that: the alluvial set-up (§3) becomes a test of its own: fitted specific yield, lateral flow uncapped against capped, and a check that transmissivity does not sit at its lower bound |
+| H | balance closes; fitted values physically plausible | refuse the fit, whatever its scores |
+
+**Stage 3: read the fit against the yardsticks** (seasonal mean, boosted trees on the same inputs, §8) and record,
+for the basin, which branches were taken. **Stage 4: the use-cases,** with the flags of §10.12.
+
+*What the tree does not yet know.* Branch G has never been taken at basin scale; branch D's threshold of 30
+gauge-seasons is a guess; and branch A waits on the swing tests now running. The record of branches taken in each
+new basin is what will turn the draft into a rule.
 
 ## 10. Use-cases: methods and sample results
 
@@ -1262,9 +1344,40 @@ setting whose deep storage is high (E16a2: 0.075, §6.2). The middle answers are
 is used, and the range to quote is the wider one.
 
 *How far to trust it.* The local answer (how much, how fast, from where) is sound in kind: a small draw is met
-largely by less drainage to the stream, a large one by mining storage. The effect on neighbouring MWS is
-under-stated, because the model moves little water sideways in the deep store. The same under a drought sequence
-is in §10.5. *To do:* the cluster as its own figure.
+largely by less drainage to the stream, a large one by mining storage. The same under a drought sequence is in §10.5. *To do:* the cluster as its own figure.
+
+*How far the effect reaches, and in which direction.* A draw can reach other MWS by two paths, and the model keeps
+them apart. *Through the ground,* to all neighbours, up- and downstream alike: lateral flow between the shallow
+stores (and, with a switch, between the deep stores). At the example MWS this path carries almost nothing: of the
+textile unit's 360,000 m³ a year, 0.005% is met by flow from the neighbours, and after 24 years the May level in the
+ring of adjacent MWS is 0.7 cm deeper in open wells and 0.4 cm in borewells, against 58 cm and 2.0 m in the MWS
+itself. *Through the stream,* to the MWS downstream only: 69% of the draw is met by less drainage to the stream (29%
+by the deep store, 2% by the shallow store), so the next MWS receives 286,000 m³ a year less stream water, and the
+twelfth below it still 165,000 m³ less (Figure @fig:down). Water levels there change by under 1 cm, because in this
+reach the stream gains water from the ground; in a reach where the stream loses water to the ground, less flow means
+less recharge, and the effect on wells downstream would be larger.
+
+*What this is and is not.* In the model the effect on water levels stays inside the MWS, and the effect on stream
+water travels downstream. The first statement is weaker than the second. The model holds one water level per MWS
+(about 4 km across), so it cannot show the cone around the wells of the unit itself; and the deep store has no
+lateral flow in the default, so a deep draw cannot reach the neighbours' borewells however long it runs. A textbook
+estimate of the radius of the cone, $r \approx 1.5\sqrt{T t / S}$, with the priors for this rock ($T$ about 20
+m²/day, $S$ 0.01–0.02), gives roughly 0.8 km after one dry season and 3 km after 8 years: inside the MWS at first,
+at its edge within a decade. The model's own upper bound on the sideways reach is a run with lateral flow in the deep store switched on (a
+sensitivity test: the default was fitted without it, so the deep transmissivity is at its prior of 20 m²/day).
+With it the textile unit lowers the borewell level in the MWS by 1.3 m after 24 years instead of 2.0 m, and in the
+ring of adjacent MWS by 6 to 12 cm in borewells and 5 to 7 cm in open wells; two rings out the change is about 1 cm.
+The stream still meets 61% of the draw. So even at the upper bound the effect on wells is an order of magnitude
+smaller next door than at the site, and gone two MWS away; what travels is the loss of stream water, downstream.
+
+*For the borewells and works of U5 and U6* the same holds in smaller measure (Figure @fig:down): 40 new borewells
+take 74,000 m³ a year from the stream water reaching the next MWS; 20 ha moved to sugarcane 216,000 m³; farm ponds
+and check dams 17,000 m³, by holding back monsoon runoff (30,000 m³ less in the monsoon, 14,000 m³ more in winter and
+summer). Figure @fig:downmap shows the twelve MWS concerned.
+
+![What a change at the example MWS does downstream: (a) the change of the stream water arriving, a year, at each of the twelve MWS below; (b) the change of the May level in open wells there, with the MWS itself at 0 (not drawn for the borewells). Textile unit, 40 new borewells, 20 ha moved from jowar to sugarcane, and 20 farm ponds with 2 check dams. Best fit, means over the last eight replay years. E16a3.](figures/fig_uc_downstream_e16a3.png){#fig:down width=95%}
+
+![The example MWS (orange) and the twelve MWS below it on the drainage graph, numbered in the order the stream passes them.](figures/locator_18_44157_down.png){#fig:downmap width=60%}
 
 ![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Lines: middle of 40 parameter sets; bands: 8 in 10 of them. Dotted lines: where the rain of 2017–24 starts again. E16a3.](figures/fig_uc_u4_e16a3.png){#fig:u4 width=90%}
 

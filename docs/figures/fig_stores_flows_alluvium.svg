@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" role="img" aria-labelledby="sfT sfD" font-family="DejaVu Sans" font-size="14">
+<title>Stores and flows in alluvium</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#16242b"/></marker>
+<marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17618f"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9b2f3c"/></marker></defs>
+<g fill="none" stroke="#16242b" stroke-width="2">
+<line x1="400" y1="18" x2="400" y2="78" stroke="#17618f" stroke-width="5" marker-end="url(#ahb)"/>
+<line x1="300" y1="118" x2="170" y2="118" marker-end="url(#ah)"/>
+<line x1="500" y1="104" x2="640" y2="60" marker-end="url(#ah)"/>
+<line x1="400" y1="160" x2="400" y2="236" stroke="#17618f" stroke-width="4" marker-end="url(#ahb)"/>
+<line x1="300" y1="270" x2="172" y2="270" marker-end="url(#ah)"/>
+<line x1="172" y1="300" x2="300" y2="300" stroke="#17618f" marker-end="url(#ahb)"/>
+<path d="M500 262 C600 262 640 240 690 216" stroke="#9b2f3c" stroke-width="3" marker-end="url(#ahr)"/>
+<path d="M700 232 C660 300 580 306 502 300" stroke="#17618f" stroke-dasharray="6 5" marker-end="url(#ahb)"/>
+<line x1="300" y1="446" x2="172" y2="446" stroke-dasharray="3 5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+</g>
+<g stroke="#16242b" stroke-width="1.5">
+<rect x="300" y="80" width="200" height="80" rx="10" fill="#efe3c8"/>
+<rect x="300" y="238" width="200" height="256" rx="10" fill="#b6d7ec"/>
+<rect x="20" y="86" width="150" height="64" rx="10" fill="#e3eff6"/>
+<rect x="20" y="246" width="150" height="76" rx="10" fill="#e3eff6"/>
+<rect x="20" y="420" width="150" height="56" rx="10" fill="#f3f5f4"/>
+<rect x="642" y="26" width="250" height="62" rx="10" fill="#dff1e7"/>
+<rect x="692" y="150" width="200" height="82" rx="10" fill="#f7dfe2"/>
+</g>
+<g fill="#16242b">
+<text x="412" y="40" font-weight="700" fill="#17618f">Rain</text>
+<text x="400" y="112" text-anchor="middle" font-weight="700">Soil</text><text x="400" y="132" text-anchor="middle">holds rain for plants</text>
+<text x="400" y="346" text-anchor="middle" font-weight="700">Groundwater: one store</text><text x="400" y="366" text-anchor="middle">sand, silt and gravel</text><text x="400" y="386" text-anchor="middle">open wells and tube wells</text><text x="400" y="406" text-anchor="middle">reach the same water</text>
+<text x="95" y="113" text-anchor="middle" font-weight="700">Runoff</text><text x="95" y="133" text-anchor="middle">to streams, ponds</text>
+<text x="95" y="274" text-anchor="middle" font-weight="700">Streams, ponds,</text><text x="95" y="294" text-anchor="middle" font-weight="700">tanks, canals</text>
+<text x="95" y="444" text-anchor="middle" font-weight="700">Neighbouring</text><text x="95" y="462" text-anchor="middle">micro-watersheds</text>
+<text x="767" y="52" text-anchor="middle" font-weight="700">Crops, trees and grass on rain</text><text x="767" y="72" text-anchor="middle">water goes back to the air</text>
+<text x="792" y="178" text-anchor="middle" font-weight="700">Pumped water</text><text x="792" y="198" text-anchor="middle">irrigation, homes,</text><text x="792" y="218" text-anchor="middle">animals, industry</text>
+<text x="412" y="204" fill="#17618f">recharge</text>
+<text x="236" y="262" text-anchor="middle" font-size="13">drains out</text>
+<text x="236" y="320" text-anchor="middle" font-size="13" fill="#17618f">seeps in</text>
+<text x="590" y="238" font-size="13" fill="#9b2f3c">all wells</text>
+<text x="560" y="330" font-size="13" fill="#17618f">part seeps back</text>
+<text x="236" y="438" text-anchor="middle" font-size="13">sideways flow</text>
+</g>
+<g font-size="13" fill="#51626b"><rect x="20" y="520" width="14" height="14" fill="#cfe5f3" stroke="#16242b"/><text x="40" y="532">a store: water held from one season to the next</text>
+<line x1="380" y1="527" x2="420" y2="527" stroke="#17618f" stroke-width="3"/><text x="428" y="532">water going into the ground</text>
+<line x1="640" y1="527" x2="680" y2="527" stroke="#9b2f3c" stroke-width="3"/><text x="688" y="532">water pumped out</text></g>
+</svg>
