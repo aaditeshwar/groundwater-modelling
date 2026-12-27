@@ -15,15 +15,20 @@ The page holds only templates: text with {keys}. It fills them from this JSON.
 LABEL RULES (basin label of a card). Start at "Ready to discuss" and go one step down for each yes:
   L1  the card states an absolute level, volume or count (not a share, a ranking or a difference from a control run)
   L2  the answer rests on a coefficient the data do not pin down (the drained storage of the deep store)
-  L3  the sanity rules withhold the card's numbers in 10% or more of the MWS of the basin
-Steps: Ready to discuss -> Use with care -> Not ready (as a number). A card whose answer is a comparison of
-scenarios and lands on "Use with care" is worded "For comparison only".
+  L3  the sanity rules lower the card in half or more of the MWS of the basin, or find an impossible answer in
+      10% or more of them
+Steps: Ready to discuss -> Use with care -> Read the pattern, not the numbers. A card whose answer is a comparison
+of scenarios and is below "Ready to discuss" is worded "For comparison only".
 For one MWS the label goes one further step down if the sanity verdict is "one step more cautious", and to
-"Not shown for this place" if it is "do not show numbers".
+"Not shown for this place" only if a rule found an answer that cannot be right.
+(2026-12-27, relaxed at the user's request: the lowest step was "Not ready", and it was reached by many cards.
+A picture whose numbers are uncertain can still carry the right intuition: which year, place or option is better
+or worse. So the lowest step now says how to read the card; only impossible answers are withheld.)
 
 MAP RULES (a basin map as a whole):
-  M1  impossible values (wrong sign, shares that do not add up) in over 2% of the MWS         -> not ready
-  M2  the card's numbers withheld by the sanity rules in 10% or more of the MWS               -> one step down
+  M1  impossible values (wrong sign, shares that do not add up) in over 2% of the MWS         -> one step down,
+      those MWS hatched; in over 10% of the MWS -> the map is not shown
+  M2  the card lowered by the sanity rules in half or more of the MWS                          -> one step down
   M3  over 60% of the MWS in one class of the map, or at the lowest or highest value tested    -> one step down
       (the map does not tell places apart)
   M4  over 80% of the variation between MWS is between regions (rock and rainfall class)       -> note: the map
@@ -52,14 +57,15 @@ DIR = Path(ARGS.get("dir", ROOT / "data" / "processed"))
 MWS, Q = ARGS["mws"], ARGS["query"]
 RUNNAME = RUN.parents[1].name if RUN.name == "processed" else RUN.name
 
-LEVELS = ["Ready to discuss", "Use with care", "Not ready"]
+LEVELS = ["Ready to discuss", "Use with care", "Read the pattern, not the numbers"]
 # card: (L1 absolute quantity, L2 rests on the deep storage coefficient, compares scenarios, sanity column)
 CARDS = {"U1": (True, False, False, "U1"), "U1.1": (True, False, False, "U1.1"), "U2": (True, False, False, "U2"),
          "U1.2": (True, False, False, "U1.2"), "U3": (False, True, False, "U3"), "U3.1": (False, True, False, "U3"),
          "U4": (False, True, True, "U4"), "U5": (True, True, False, "U5"), "U5.1": (True, True, False, "U5"),
          "U6": (False, True, True, "U6"), "U6.1": (False, False, False, "U6.1"), "U6.1map": (False, False, False, "U6.1")}
 WITHHELD_SHARE = 0.10
-MAP_T = dict(impossible=0.02, withheld=0.10, one_class=0.60, between=0.80, thin=0.10, unstable=0.30)
+LOWERED_SHARE = 0.50
+MAP_T = dict(impossible=0.02, impossible_stop=0.10, withheld=0.50, one_class=0.60, between=0.80, thin=0.10, unstable=0.30)
 
 
 # ---- PHRASES: words for numbers, by fixed thresholds -------------------------------------------------------------
@@ -267,31 +273,30 @@ def basin(F):
     one = DIR / f"sanity_{RUNNAME}_{MWS}.json"
     V = json.loads(one.read_text())["per_use_case"] if one.exists() else {}
     notes = json.loads(one.read_text())["notes"] if one.exists() else []
-    withheld = {}
+    withheld, lowered = {}, {}
     if S is not None:
         fails = {"U3": ["Q4_drought_shallower"], "U5": ["Q1_not_monotone"], "U6.1": ["Q3_shares"]}
         for u in ["U1", "U1.1", "U1.2", "U2", "U3", "U4", "U5", "U6", "U6.1"]:
             stop = S.rules.fillna("").apply(lambda r: any(k in r.split("|") for k in fails.get(u, [])))
-            withheld[u] = float(((S[f"score_{u}"] < 60) | stop).mean())
+            withheld[u] = float(stop.mean())
+            lowered[u] = float(((S[f"score_{u}"] < 85) | stop).mean())
     labels = {}
     for card, (l1, l2, cmp_, su) in CARDS.items():
-        l3 = withheld.get(su, 0.0) >= WITHHELD_SHARE
+        l3 = (withheld.get(su, 0.0) >= WITHHELD_SHARE) or (lowered.get(su, 0.0) >= LOWERED_SHARE)
         step = int(l1) + int(l2) + int(l3)
         lvl = min(step, 2)
         name = LEVELS[lvl]
-        if lvl == 1 and cmp_:
+        if lvl >= 1 and cmp_:
             name = "For comparison only"
-        if lvl == 2 and l1:
-            name = "Not ready as a number"
         here, hv = name, V.get(su, {}).get("verdict", "keep the basin label")
         if card in ("U3.1", "U5.1", "U6.1map"):
             hv = "keep the basin label"  # a basin map: its own checks below
         if hv == "do not show numbers":
             here = "Not shown for this place"
         elif hv == "one step more cautious":
-            here = LEVELS[min(lvl + 1, 2)] if not (lvl == 0 and cmp_) else "Use with care"
+            here = "For comparison only" if cmp_ else LEVELS[min(lvl + 1, 2)]
         labels[card] = dict(basin=name, here=here, why=dict(absolute_quantity=l1, rests_on_deep_storage=l2,
-                            withheld_share=round(withheld.get(su, 0.0), 3), withheld_10pct=l3),
+                            withheld_share=round(withheld.get(su, 0.0), 3), lowered_share=round(lowered.get(su, 0.0), 3), l3=l3),
                             sanity=V.get(su, {}), notes=[n["note"] for n in notes if su in n["use_cases"]])
     out["labels"] = labels
     # maps
@@ -307,7 +312,7 @@ def basin(F):
         d = pd.read_csv(f, dtype={"uid": str}).drop_duplicates("uid")
         r = {}
         r["M1_impossible_share"] = round(float(bad(d).mean()), 3)
-        r["M2_withheld_share"] = round(withheld.get(su, np.nan), 3)
+        r["M2_withheld_share"] = round(lowered.get(su, np.nan), 3)
         vc = d[cls].value_counts(normalize=True)
         r["M3_largest_class"], r["M3_largest_class_share"] = str(vc.index[0]), round(float(vc.iloc[0]), 3)
         v = pd.to_numeric(d[val], errors="coerce")
@@ -319,10 +324,10 @@ def basin(F):
             thin = S.rules.fillna("").apply(lambda x: ("E1_no_well_near" in x) or ("E2_region_without_wells" in x))
             r["M5_thin_evidence_share"] = round(float(thin.mean()), 3)
         r["M6_class_change_with_second_fit"] = "not computed (needs the map of the second fit)"
-        down = int(r["M2_withheld_share"] >= MAP_T["withheld"]) + int(r["M3_largest_class_share"] > MAP_T["one_class"])
+        down = int(r["M1_impossible_share"] > MAP_T["impossible"]) + int(r["M2_withheld_share"] >= MAP_T["withheld"]) + int(r["M3_largest_class_share"] > MAP_T["one_class"])
         l1, l2, _, _ = CARDS[card if card != "U6.1" else "U6.1map"]
-        lvl = 2 if r["M1_impossible_share"] > MAP_T["impossible"] else min(int(l1) + int(l2) + down, 2)
-        r["label"] = LEVELS[lvl] if not (lvl == 2 and l1) else "Not ready as a number"
+        lvl = min(int(l1) + int(l2) + down, 2)
+        r["label"] = "Not shown" if r["M1_impossible_share"] > MAP_T["impossible_stop"] else LEVELS[lvl]
         r["notes"] = []
         if r["M1_impossible_share"] > 0:
             r["notes"].append(f"{100 * r['M1_impossible_share']:.1f}% of the micro-watersheds have an impossible value and are to be hatched.")
@@ -350,7 +355,7 @@ def main():
     parts = []
     if grp.get("keep"):
         parts.append("the cards on " + ", ".join(grp["keep"]) + " keep their labels")
-    for key in ("Use with care", "Not ready", "Not ready as a number"):
+    for key in ("Use with care", "For comparison only", "Read the pattern, not the numbers"):
         if grp.get(key):
             parts.append("the cards on " + ", ".join(grp[key]) + f" go down to '{key}'")
     if grp.get("Not shown for this place"):
@@ -364,7 +369,7 @@ def main():
         print(f"  {k:24s} {v}")
     print("labels (basin -> here):")
     for k, v in B["labels"].items():
-        print(f"  {k:8s} {v['basin']:24s} -> {v['here']:26s} withheld {100 * v['why']['withheld_share']:.1f}%")
+        print(f"  {k:8s} {v['basin']:24s} -> {v['here']:34s} lowered {100 * v['why']['lowered_share']:.0f}% impossible {100 * v['why']['withheld_share']:.1f}%")
     print("maps:")
     for k, v in B["maps"].items():
         print(f"  {k:5s} {v['label']:22s} impossible {v['M1_impossible_share']:.3f} withheld {v['M2_withheld_share']:.3f} largest class {v['M3_largest_class']} {v['M3_largest_class_share']:.2f} between-region {v['M4_between_region_share']} | {' '.join(v['notes'])}")

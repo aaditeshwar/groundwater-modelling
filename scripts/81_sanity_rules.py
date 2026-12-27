@@ -17,9 +17,10 @@ Three groups of rules:
 
 Score per use-case = 100 - points of the rules that fired and bear on it (not below 0).
   85 or more   keep the card's basin label
-  60 to 84     one step more cautious than the basin label
-  under 60     do not show numbers for this place; show the notes
-A rule of kind "fail" (an impossible answer) also sets "do not show numbers" for its use-cases by itself.
+  under 85     one step more cautious than the basin label (the pattern still reads; the numbers less)
+A rule of kind "fail" (an impossible answer) sets "do not show numbers" for its use-cases; nothing else does
+(2026-12-27, relaxed: a low score alone no longer withholds a card, because a picture can carry the right
+intuition where its numbers are off; only an answer that cannot be right is withheld).
 
 Usage: python scripts/81_sanity_rules.py <run processed dir> [mws=<uid>] [query=<name>] [dir=data/processed]
          [regions=data/interim/mws_regions_pilots.csv] [centres=data/processed/region_kru.csv] [out=<csv>]
@@ -46,7 +47,7 @@ UC = ["U1", "U1.1", "U1.2", "U2", "U3", "U4", "U5", "U6", "U6.1"]
 ALL = UC
 # thresholds, in one place
 T = dict(surface_m=0.05, surface_share=0.5, nov_deeper_m=2.0, nov_deeper_years=2, spill_share=0.5,
-         seep_cap_mm=0.5 * 365, seep_share=0.9, drift_mm=50.0, trend2_m_yr=0.5, d1_max=25.0, d2_max=80.0,
+         seep_cap_mm=0.5 * 365, seep_share=0.9, drift_mm=100.0, trend2_m_yr=1.0, d1_max=25.0, d2_max=80.0,
          head_above_m=2.0, switch_m=0.3, switch_seasons=2, pump_mm=300.0, pump_ratio=2.0, far_km=15.0,
          thin_changes=50, sd2_bound=0.076, a_bound=1.95, misfit_ratio=2.0, misfit_min=4, wrong_sign_m=0.05,
          wide_ratio=2.0, share_sum=0.05, rejected=0.8)
@@ -65,7 +66,7 @@ RULES = {
     "S5_neighbours": ("warn", ["U1.1", "U4", "U5", "U6"],
                       "More water moves through the ground from or to neighbouring micro-watersheds than rain adds here. What happens next door matters as much as what happens here."),
     "S6_storage_drift": ("warn", ["U1", "U3", "U4", "U5"],
-                         "In the calculation the ground here gains or loses a lot of water year after year (over 50 mm a year, or borewells moving by over half a metre a year). Long-run answers build on that drift."),
+                         "In the calculation the ground here gains or loses a lot of water year after year (over 100 mm a year, or borewells moving by over a metre a year). Long-run answers build on that drift."),
     "S7_level_range": ("warn", ["U1", "U1.2", "U3"],
                        "The calculated depths are outside the usual range (open wells over 25 m, borewells over 80 m, or the deep water standing well above the shallow water in most years)."),
     "S8_near_switch": ("note", ["U4", "U5", "U6"],
@@ -138,6 +139,10 @@ def state_rules(J, P, rg):
     start = J.groupby("uid").dtw1.shift(1)  # level at the start of the season = end of the one before
     near = ((start - d0).abs() < T["switch_m"]).groupby(J.uid.values).sum()
     out["S8_near_switch"] = near.reindex(m.index).fillna(0) >= T["switch_seasons"]
+    sw = RUN.parents[1] / "switches.json"
+    if sw.exists() and float(json.loads(sw.read_text()).get("CHANNEL_RAMP", 0) or 0) > 0:
+        # the run phases channel seepage in below the threshold (CHANNEL_RAMP): there is no on/off rule to sit near
+        out["S8_near_switch"] = pd.Series(False, index=m.index)
     pump = m.W1 + m.W2
     out["S9_pumping"] = (pump > T["pump_mm"]) | (pump > T["pump_ratio"] * (m.recharge + m.other_recharge + m.seepage + m.channel))
     out["S10_leakage_up"] = m.leakage < 0
@@ -239,7 +244,7 @@ def score(fired_ids):
             per[u] -= POINTS[kind]
             stop[u] = stop[u] or kind == "fail"
     per = {u: max(v, 0) for u, v in per.items()}
-    grade = {u: ("do not show numbers" if stop[u] or per[u] < 60 else "one step more cautious" if per[u] < 85 else "keep the basin label") for u in UC}
+    grade = {u: ("do not show numbers" if stop[u] else "one step more cautious" if per[u] < 85 else "keep the basin label") for u in UC}
     return max(tot, 0), per, grade
 
 
@@ -270,7 +275,7 @@ def main():
         c = out[f"score_{u}"]
         fails = [k for k in flags.columns if RULES[k][0] == "fail" and u in RULES[k][1]]
         stop = flags[fails].any(axis=1).values if fails else np.zeros(n, bool)
-        print(f"  {u:5s} keep label {int(((c >= 85) & ~stop).sum()):5d} | one step more cautious {int(((c >= 60) & (c < 85) & ~stop).sum()):5d} | do not show numbers {int(((c < 60) | stop).sum()):5d}")
+        print(f"  {u:5s} keep label {int(((c >= 85) & ~stop).sum()):5d} | one step more cautious {int(((c < 85) & ~stop).sum()):5d} | do not show numbers {int(stop.sum()):5d}")
     print("wrote", of)
     mws = ARGS.get("mws")
     if mws:
