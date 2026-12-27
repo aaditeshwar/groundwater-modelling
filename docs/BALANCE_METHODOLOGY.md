@@ -1215,7 +1215,7 @@ the uncertainty. Maps colour every MWS of the basin by one indicator, in a few c
 | | Question | Method | For a community (one MWS) | For the basin | Status on E14a3 (27 Dec 2026) |
 |---|---|---|---|---|---|
 | U1 | How deep is the water, in open wells and in borewells, where there is no observation well? | the fitted balance, read at each MWS | November and May depth by year, with a band (Fig. @fig:u1) | map of May depth (Fig. @fig:u1map) | built; error with districts left out 3.6 m (open wells), 6.2 m (borewells) |
-| U1.1 | Where does our village's water come from, and where does it go? | MWS terms carried to villages by area; homes and animals from the census | the village sheet; stocks-and-flows picture: to draw | – | sheet built on the 40 pilot tehsils; KRU sheet built for Ramdurg tehsil, picture to draw |
+| U1.1 | Where does our village's water come from, and where does it go? | MWS terms carried to villages by area; homes and animals from the census | the village sheet; stocks-and-flows picture: to draw | – | sheet and picture built for Ramdurg tehsil (Fig. @fig:u11); stocks-and-flows drawing to do |
 | U1.2 | What does this year look like? | the fitted model stepped through the current water year with this year's rain | this November's and next May's depth beside the last three years (Fig. @fig:u12) | – | built; pumping carried from last year |
 | U2 | How much rabi crop can this monsoon's gain carry? | water gained by the stores over the monsoon, as hectares of a crop | gain per year and the wheat or gram area it carries (Fig. @fig:u2) | – | built; to be scored against the rabi area actually sown (plan A4) |
 | U3 | As things stand, what do one, two or three drought years in a row do? | control run: past years replayed with the driest kharif repeated, against normal years | how much lower the level is in May, and how slowly it recovers (Fig. @fig:u3) | – | built |
@@ -1264,18 +1264,23 @@ recharged, held in the soil), the uses (crops, trees and grass on rain; irrigati
 sources (soil, shallow and deep groundwater, surface water, piped supply) and the groundwater account, which closes
 by construction.
 
-*Sample (Figure @fig:u11; Konheri, Mohol tehsil, 2017–24, from the fit on the 40 pilot tehsils, §10).* Of about 15
-million m³ of rain a year, 12.3 million are held in the soil and used where they fall, 9.0 million of them by crops;
-1.5 million run off and 1.2 million recharge the aquifer. Irrigation pumping takes 1.1–3.0 million m³ a year;
-groundwater storage fell in four of the seven years. Homes and animals take 0.14 million m³ a year.
+*Sample (Figure @fig:u11; Dodamangadi, Ramdurg tehsil, 2017–24, on the current default; 94% of the village lies in
+the example MWS).* Of 677 mm of rain in an average year, 566 mm (84%) stay in the soil and are used where they
+fall by crops, trees and other plants; 66 mm (10%) soak down to the groundwater and 45 mm (7%) run off. The ground
+also receives 47 mm a year from streams, tanks, canals and irrigation returns (CGWB's other-source recharge and the
+model's seepage). Of what enters the ground, most leaves again by draining to streams (75 mm a year; 17 to 131 mm
+by year); irrigation pumping takes 2–24 mm and homes, animals and industry 5 mm. The ground gained water in five of
+the eight years and lost it in 2018, 2022 and 2023. One millimetre over the village's 907 ha is 9,070 m³.
 
 *How far to trust it.* Most of the sheet is measured (rain, ET, population) and does not depend on fitted
 parameters; the fitted part (the split of pumping between the stores, drainage to streams) carries U1's
-uncertainty. The same sheet is built for the villages of Ramdurg tehsil on the current default (`village_balance_Ramdurg.csv`). *To do:* a stocks-and-flows picture for a
-community: the stores drawn as boxes sized by what they hold, arrows sized by the yearly flows between rain, soil,
-the two aquifer stores, the stream, crops and homes.
+uncertainty. Here that part is the large one: drainage to streams is the biggest outflow and is fitted, with only a
+weak check from gauges, and irrigation pumping is small in this village because the irrigation census counts few
+wells for it. A village with canal or lift irrigation, or with wells the census missed, will be under-stated.
+*To do:* a stocks-and-flows picture for a community: the stores drawn as boxes sized by what they hold, arrows sized
+by the yearly flows between rain, soil, the two aquifer stores, the stream, crops and homes.
 
-![U1.1 sample: Konheri (Mohol), water balance from the closed model. (a) Where the rain goes, million m³ a year (2017–24 average). (b) The groundwater account per water year: in (up), out (down), change in storage (diamond).](figures/konheri_closed_balance.png){#fig:u11 width=80%}
+![U1.1 sample: Dodamangadi (Ramdurg), water account on E14a3, in mm over the village area. (a) Where an average year's rain goes (2017–24). (b) The groundwater account by year: in (up), out (down), and the gain or loss in the ground (black line).](figures/fig_uc_u11_e14a3.png){#fig:u11 width=95%}
 
 ### 13.3 U1.2: this year's water level (nowcast)
 
