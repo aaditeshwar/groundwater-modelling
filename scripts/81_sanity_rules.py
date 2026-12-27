@@ -48,7 +48,7 @@ ALL = UC
 # thresholds, in one place
 T = dict(surface_m=0.05, surface_share=0.5, nov_deeper_m=2.0, nov_deeper_years=2, spill_share=0.5,
          seep_cap_mm=0.5 * 365, seep_share=0.9, drift_mm=100.0, trend2_m_yr=1.0, d1_max=25.0, d2_max=80.0,
-         head_above_m=2.0, switch_m=0.3, switch_seasons=2, pump_mm=300.0, pump_ratio=2.0, far_km=15.0,
+         head_above_m=2.0, switch_m=0.3, switch_seasons=2, rech_one_year=0.5, rech_dry=0.05, rech_dry_years=3, pump_mm=300.0, pump_ratio=2.0, far_km=15.0,
          thin_changes=50, sd2_bound=0.076, a_bound=1.95, misfit_ratio=2.0, misfit_min=4, wrong_sign_m=0.05,
          wide_ratio=2.0, share_sum=0.05, rejected=0.8)
 POINTS = dict(fail=40, warn=15, note=5)
@@ -75,6 +75,8 @@ RULES = {
                    "Pumping assigned to this micro-watershed is very large (over 300 mm a year, or over twice what enters the ground). Pumping is shared out from block totals and may be wrong for this place."),
     "S10_leakage_up": ("note", ["U1.1", "U4", "U5"],
                        "On average the deep rock feeds the shallow zone here, the reverse of most places."),
+    "S11_recharge_all_or_nothing": ("note", ["U1", "U1.2", "U2"],
+                                    "In the calculation, rain recharge here comes in one or two years and is close to nothing in three or more of the eight. Year-to-year levels then follow the calculation's timing more than the rain."),
     "E1_no_well_here": ("note", ALL, "No observation well in this micro-watershed was used. The result rests on wells elsewhere in the same rock and rainfall class."),
     "E1_no_well_near": ("warn", ALL, "The nearest observation well used is over 15 km away."),
     "E2_thin_region": ("warn", ALL, "Few well readings (under 50) exist for this rock and rainfall class in the basin."),
@@ -146,6 +148,9 @@ def state_rules(J, P, rg):
     pump = m.W1 + m.W2
     out["S9_pumping"] = (pump > T["pump_mm"]) | (pump > T["pump_ratio"] * (m.recharge + m.other_recharge + m.seepage + m.channel))
     out["S10_leakage_up"] = m.leakage < 0
+    ry = yr.recharge.unstack()
+    out["S11_recharge_all_or_nothing"] = (ry.max(axis=1) > T["rech_one_year"] * ry.sum(axis=1).clip(lower=1e-9)) | \
+        (ry.lt(T["rech_dry"] * ry.mean(axis=1), axis=0).sum(axis=1) >= T["rech_dry_years"])
     return out, m.index
 
 

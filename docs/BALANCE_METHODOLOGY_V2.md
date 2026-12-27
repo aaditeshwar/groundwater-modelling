@@ -693,6 +693,25 @@ Each was a switch, tested in the same two tests.
   years 3.15–3.21). (c) A share of recharge straight to the deep store (`DEEP_RECH=1`): no gain at the wells; two of
   three starts with the deep storage at its bound and the prior misfit at 1.19–1.20. None adopted.
 
+- *A top zone of higher yield* (27–28 December; on the step-15 settings; `SY_TOP`, `SY_TOP_MULT`). The top metres of
+  the hard-rock shallow store (soil and saprolite) hold several times the specific yield of the weathered rock below;
+  only the conversion between storage and depth changes. Top 3 m at four times the yield: November median at the open
+  wells 1.8–2.1 m (0.0 without; measured 3.3), MWS at the surface in four or more Novembers 973–1,081 (2,275 without),
+  quick spill 37–43 mm a year (70 without); but open wells in districts left out 0.09 m worse beyond noise (+0.04 to
+  +0.14), storage gain 34–36 mm and the deep storage coefficient at its bound in all 11 regions. With the level term
+  added: November 2.4–2.6 m, later years 0.13 m worse beyond noise, prior misfit 1.17–1.22. Top 5 m (one start in):
+  November 2.9 m, wells 3.89 / 3.48 / 6.01, later years 3.16, gain 35.9, deep storage at its bound. The top zone is the
+  first change that moves the November level most of the way; none of these fits passes the adoption checks, so it is
+  not adopted. Open: the bound of the deep storage coefficient, which every variant that stores more water runs to.
+- *The timing of recharge between years* (28 December; `RECH_MIX`). The yearly amount of rain recharge comes from
+  CGWB; its timing comes from the spill of a soil store of 2.5 times the root-zone capacity, which is close to all or
+  nothing: the basin median is 43, 18, 122, 224, 78, 144, 6 and 62 mm for 2017–2024; one year holds a median 32% of
+  eight years' recharge (an even split is 12.5%); 18% of the MWS get under 5% of their mean in 2024, a monsoon above
+  the drought line. The peak year, 2020, is also the November in which the model is furthest from the wells (93% of
+  modelled open-well depths under 1 m against 15% measured). The switch pulls the yearly totals towards rain less
+  runoff (CGWB's own estimate is proportional to rain), keeping the split over seasons; at full strength the largest
+  single-year share falls to 18%. Fits are running; not yet a result.
+
 - *IMD rain: what was tried before it was adopted* (six sets of three starts, 27 December). (a) IMD rain with the
   regions re-sorted by IMD rainfall (13 regions; 2,138 MWS change region): open wells 0.18 m better, borewells 0.63 m
   worse beyond noise (90% range +0.22 to +1.16), storage gain 38–43 mm a year (above the allowed 35), deep storage at
@@ -1681,6 +1700,7 @@ thresholds are first settings, to be revised as with the decision tree (§9.3).
 | S8 near a switch | level at the start of a season within 0.3 m of the drainage threshold in two or more seasons (only in runs with the on/off channel-seepage rule) | note | U4, U5, U6 |
 | S9 pumping | over 300 mm a year, or over twice the inflow | warning | U1.1, U2, U5 |
 | S10 leakage upward | mean leakage from the deep to the shallow store | note | U1.1, U4, U5 |
+| S11 recharge all or nothing | one year holds over half of eight years' rain recharge, or three or more years have under 5% of the mean | note | U1, U1.2, U2 |
 | E1 wells | no fitted well in the MWS (note); none within 15 km (warning) | | all |
 | E2 region | under 50 well changes in the region, or none | warning | all |
 | E3 at a bound | the region's deep storage coefficient or recharge factor at its bound | note | U1, U3, U4, U5, U6.1 |
