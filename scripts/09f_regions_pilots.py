@@ -43,6 +43,9 @@ def main():
 
     f = pd.read_csv(ROOT / "data/interim/mws_fortnight_pilots.csv.gz", dtype={"uid": str},
                     usecols=["state", "uid", "date", "precip_mm"])
+    f = f.drop_duplicates(["uid", "date"])
+    import rainsrc
+    f = rainsrc.swap(f, ROOT / "data/interim")  # RAIN=imd: rainfall bands from IMD's rain (rainsrc.py)
     f["date"] = pd.to_datetime(f.date)
     f["wy"] = f.date.dt.year - (f.date.dt.month < 6)
     p = f.groupby(["uid", "wy"]).precip_mm.sum()
@@ -60,7 +63,7 @@ def main():
     out["band"] = pd.cut(out.precip_mm, [-np.inf, 750, 1000, np.inf], labels=["P<750", "P750-1000", "P>1000"]).astype(str)
     out["region"] = out.subtype + "|" + out.band
     out = out.drop(columns="state")
-    out.to_csv(ROOT / "data/interim/mws_regions_pilots.csv", index=False)
+    out.to_csv(ROOT / f"data/interim/mws_regions_pilots{rainsrc.TAG}.csv", index=False)
     print(f"{len(out)} MWS; aquifer defaulted for {(out.aquifer_source == 'state_default').sum()}")
     print(out.region.value_counts().to_string())
 

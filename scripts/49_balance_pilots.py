@@ -256,7 +256,8 @@ if DEEP_RECH:
     PRIOR["hard_rock"]["r2"] = 0.25
 # REGIONS=finer (2026-12-22, methodology §13): read regions from mws_regions_pilots_finer.csv (regions split by
 #   regolith thickness, 72_finer_regions.py) instead of mws_regions_pilots.csv.
-REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else "mws_regions_pilots.csv"
+import rainsrc  # noqa: E402
+REGION_FILE = "mws_regions_pilots_finer.csv" if os.environ.get("REGIONS", "") == "finer" else f"mws_regions_pilots{rainsrc.TAG}.csv"
 DEEP_WEIGHT = 1.0 if os.environ.get("SEMI", "0") == "1" else 0.5  # deep-store observations count half, unless SEMI=1
 DEEP_SHRINK = float(os.environ.get("DEEP_SHRINK", "0"))  # see setup: deep-store prior width by deep wells per region
 SIG_CLASS, SIG_REGION = 1.5, 0.7   # prior widths in logit units: class around prior, region around class
@@ -497,6 +498,7 @@ def load():
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
     n0 = len(f)
     f = f.drop_duplicates(["uid", "date"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
+    f = rainsrc.swap(f, I)  # RAIN=imd: IMD's rain in place of CoRE's satellite rain (rainsrc.py)
     if len(f) < n0:
         print(f"fortnight table: {n0 - len(f)} repeated rows dropped", flush=True)
     if DROP_TEHSILS:
