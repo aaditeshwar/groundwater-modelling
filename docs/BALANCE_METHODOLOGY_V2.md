@@ -116,6 +116,16 @@ for sample tehsils: MWS identifiers, areas, basin codes and groundwater assessme
 Series that CoRE serves tehsil by tehsil must be reduced to one row per MWS and date before use (§7, error 5). The
 datasets are listed in Appendix B.
 
+**The region.** Figure @fig:regionmaps shows the rock types and the usual rain of the upper Krishna, Figure
+@fig:regionrain the rain of each year at the example MWS. A *drought year* in this document and on the community
+page is a meteorological drought in the India Meteorological Department's sense: monsoon (June–October) rain more
+than 25% below the average. At the example MWS the monsoons of 2018 and 2023 qualify (261 and 245 mm against an
+average of 437 mm over 2018–2024); for the basin as a whole only 2023 does (293 mm against 512 mm).
+
+![Rock types and mean yearly rain (2018–24) of the upper Krishna, one point per MWS; the example MWS is ringed. The rain is CoRE's series as the model uses it; see §7 on the Western Ghats.](figures/fig_region_maps_kru.png){#fig:regionmaps width=95%}
+
+![Rain of each water year at the example MWS, monsoon and rest of the year; drought monsoons marked. The series starts in July 2017, so 2017–18 (hatched) lacks June.](figures/fig_region_rain_kru.png){#fig:regionrain width=80%}
+
 **Targets in the upper Krishna.** 3,307 seasonal changes of level at 449 wells in 60 tehsils of 13 districts,
 2017–23 (2,894 at open wells and shallow tube wells, 413 at borewells), from CGWB, India-WRIS and the Atal Bhujal
 Yojana wells. Gauges and satellite gravimetry enter as weak constraints (§5.3, §5.4).
@@ -818,8 +828,14 @@ basins.
    approximation.
 
 
-One more is known and not yet corrected: CoRE's ET rasters hold no data for July–August 2024 in some MWS while its
-fortnightly series has values (the series is used).
+Three more are known and not yet corrected. CoRE's ET rasters hold no data for July–August 2024 in some MWS while
+its fortnightly series has values (the series is used). The fortnightly series starts on 1 July 2017, so the first
+water year lacks June (found 27 December 2026 while drawing the rain of each year); the fit starts from the May 2017
+levels and so sees a first monsoon that is short of a month's rain. And CoRE's rain in the Western Ghats looks far
+too low: the wettest MWS of the basin averages 1,335 mm a year and those around Mahabaleshwar about 1,000–1,100 mm,
+where gauges record several thousand; only 158 of the 4,515 MWS exceed 1,000 mm. It is to be checked against IMD's
+gridded rain; if confirmed, runoff, the timing of recharge and the rainfall classes of the wettest regions are
+affected, and with them the water routed down the main rivers.
 
 ## 8. How well the model predicts wells
 
@@ -1310,6 +1326,18 @@ the third drought year; that was an artefact of the fit on the faulty input tabl
 ones.
 
 ![U3 as the control for the interventions: the change a textile unit (top) and 20 ha of sugarcane (bottom) make to the May water level, under normal years (left) and when three drought years come first (right, shaded). Lines: middle of 40 parameter sets; bands: 8 in 10 of them. E16a3.](figures/fig_uc_drought_e16a3.png){#fig:u3int width=85%}
+
+*Droughts and a change together.* The figures of U4 to U6 replay the years as they were. To show what a run of
+droughts adds, without a second set of time series, one eight-year slice is replayed four times: 2017–2020 as they
+were, then three years that are the normal year 2024 or the driest monsoon 2023 (none, the last one, the last two, or
+all three), then 2024. The change starts in the first year, and the level is read in May of the seventh year, so
+every case has had the change for the same time (Figure @fig:droughtchange). Three droughts alone lower open wells by
+0.62 m and borewells by 0.54 m. What a draw adds on top is nearly the same in drought years as in normal ones for
+borewells (textile unit 0.82 m in both) and somewhat larger for open wells (0.48 m in normal years, 0.60 m after
+three droughts). Twenty farm ponds and two check dams raise the level by 1–2 cm in every case: works of this size do
+not offset a drought. Best fit only.
+
+![Droughts and a change together at the example MWS: how much deeper the water is in May of the seventh year after no, one, two or three drought years; grey, the droughts alone; colour, what the change adds under the same years. Top, open wells; bottom, borewells. E16a3.](figures/fig_uc_drought_change_e16a3.png){#fig:droughtchange width=98%}
 
 ### 10.6 U3.1: which MWS suffer most in a run of droughts (map)
 
