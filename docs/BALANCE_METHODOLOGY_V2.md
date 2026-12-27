@@ -1102,6 +1102,29 @@ for the basin, which branches were taken. **Stage 4: the use-cases,** with the f
 gauge-seasons is a guess; and branch A waits on the swing tests now running. The record of branches taken in each
 new basin is what will turn the draft into a rule.
 
+### 9.4 Which sub-basins to test next (proposal)
+
+*Why these.* The set should cover what the upper Krishna does not: a sub-basin of one rock type, mixes with schist
+and sedimentary rock (its weakest classes), alluvium, and a sub-basin whose own gauges can be a target. To keep the
+first tests clean, each has no inlet (the area draining in from outside is under a tenth of its own). Shares are of
+MWS by principal aquifer, from the national aquifer layer; gauges are CAMELS-IND stations, of which those flagged as
+having sufficient flow are given in brackets (`subbasin_candidates.csv`, all 93 sub-basins of CoRE's table).
+
+| Order | Sub-basin | MWS | Basalt / granite-gneiss / schist / sedimentary / alluvium (%) | Gauges | What it tests |
+|---|---|---|---|---|---|
+| 1 | Upper Bhima (Krishna) | 3,697 | 100 / 0 / 0 / 0 / 0 | 10 (7); none of the 9 CWC gauges is under 31% dammed | one rock type; carry-over of the upper Krishna's basalt values; holds five pilot tehsils |
+| 2 | Upper Tungabhadra (Krishna) | 2,295 | 8 / 49 / 38 / 6 / 0 | 11 (7); 3 CWC gauges under 31% dammed | its own gauges as a target (branch D); schist; high rainfall |
+| 3 | Upper Tapi | 2,182 | 67 / 1 / 0 / 1 / 32 | 8 (5) | alluvium beside basalt (branch G), with the basalt values to carry over |
+| 4 | Upper Cauvery | 894 | 1 / 96 / 2 / 1 / 0 | 6 (5) | one rock type, granite-gneiss; small, so quick |
+| 5 | Upper Mahanadi | 2,433 | 1 / 28 / 5 / 67 / 0 | 5 (4) | sedimentary rock |
+| later | Wainganga (Godavari) | 4,291 | 22 / 55 / 12 / 8 / 4 | 26 (10) | a mix of everything, many gauges: the test of the finished tree |
+
+*What the table does not yet say.* The gauge counts are not screened for dams or for closed-station zeros (§7,
+error 1), so "sufficient flow" is an upper count; the number of observation wells per sub-basin is not in the table;
+and a sub-basin that is mostly alluvium with public discharge data does not exist in it (the Ganga, Indus and
+Brahmaputra plains have no published discharge), so alluvium can be tested against gauges only where it is a part,
+as in the upper Tapi or the upper Sabarmati (53% alluvium, but half its area again drains in from outside).
+
 ## 10. Use-cases: methods and sample results
 
 *Why this section.* The model exists to answer questions that a Gram Sabha, a facilitator or a block planner asks
@@ -1370,14 +1393,18 @@ ring of adjacent MWS by 6 to 12 cm in borewells and 5 to 7 cm in open wells; two
 The stream still meets 61% of the draw. So even at the upper bound the effect on wells is an order of magnitude
 smaller next door than at the site, and gone two MWS away; what travels is the loss of stream water, downstream.
 
-*For the borewells and works of U5 and U6* the same holds in smaller measure (Figure @fig:down): 40 new borewells
+*For the borewells and works of U5 and U6* the same holds in smaller measure (Figures @fig:down5 and @fig:down6): 40 new borewells
 take 74,000 m³ a year from the stream water reaching the next MWS; 20 ha moved to sugarcane 216,000 m³; farm ponds
 and check dams 17,000 m³, by holding back monsoon runoff (30,000 m³ less in the monsoon, 14,000 m³ more in winter and
-summer). Figure @fig:downmap shows the twelve MWS concerned.
+summer). Figure @fig:downmap shows both sets of MWS. *Which neighbours are counted:* three rings by adjacency, because at the upper bound the change is under 1 cm in the second ring and under 0.1 cm in the third; the stream path is followed for twelve MWS, where over half of the change in flow is still present.
 
-![What a change at the example MWS does downstream: (a) the change of the stream water arriving, a year, at each of the twelve MWS below; (b) the change of the May level in open wells there, with the MWS itself at 0 (not drawn for the borewells). Textile unit, 40 new borewells, 20 ha moved from jowar to sugarcane, and 20 farm ponds with 2 check dams. Best fit, means over the last eight replay years. E16a3.](figures/fig_uc_downstream_e16a3.png){#fig:down width=95%}
+![Who else a textile unit at the example MWS reaches. Left: change of the May level, mean over the last eight replay years, here and in the three rings of MWS around it (6, 13 and 19 MWS); where two values are given, the first is the default and the second a replay with lateral flow in the deep store switched on. Right: change of the stream water arriving at each of the twelve MWS below (line: default; band: to the other replay). Best fit. E16a3.](figures/fig_uc_u4_reach_e16a3.png){#fig:down width=95%}
 
-![The example MWS (orange) and the twelve MWS below it on the drainage graph, numbered in the order the stream passes them.](figures/locator_18_44157_down.png){#fig:downmap width=60%}
+![The same for 40 new borewells (U5).](figures/fig_uc_u5_reach_e16a3.png){#fig:down5 width=95%}
+
+![The same for 20 ha moved from jowar to sugarcane and for 20 farm ponds with 2 check dams (U6).](figures/fig_uc_u6_reach_e16a3.png){#fig:down6 width=95%}
+
+![Everyone a change at the example MWS (orange) can reach: the neighbours through the ground, in three rings (green, darker when nearer), and the twelve MWS below on the stream (blue, numbered in the order the stream passes them; outlined in green where they are also near neighbours).](figures/locator_18_44157_near.png){#fig:downmap width=62%}
 
 ![U4 for a community: change of the water level in May, year by year, with one industry of each kind drawing at the example MWS; one panel per industry, the same scale in all. Lines: middle of 40 parameter sets; bands: 8 in 10 of them. Dotted lines: where the rain of 2017–24 starts again. E16a3.](figures/fig_uc_u4_e16a3.png){#fig:u4 width=90%}
 
