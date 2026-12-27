@@ -115,6 +115,16 @@ if SY_NORMS:
     USED["alluvium"].append("sy1")
     BOUNDS["alluvium"]["sy1"] = (0.04, 0.20)
     PRIOR["alluvium"]["sy1"] = 0.10
+# SY_FIT=1 (2026-12-27, swing shortfall, methodology v2 §9.2 test 1): in hard rock the shallow specific yield is the
+# GEC norm times a factor fitted per region (0.4-1.6, prior 1), instead of the norm itself. WHY: the norm was fixed in
+# the pilots because nothing held the storage and seepage absorbed any Sy error; with GRACE and the drainage prior in
+# the fit a lower Sy (larger swing for the same water) can be tested. Needs SY_NORMS=1. Here "sy1" of a hard-rock
+# region is the factor, not the yield.
+SY_FIT = os.environ.get("SY_FIT", "0") == "1"
+if SY_FIT and SY_NORMS:
+    USED["hard_rock"].append("sy1")
+    BOUNDS["hard_rock"]["sy1"] = (0.4, 1.6)
+    PRIOR["hard_rock"]["sy1"] = 1.0
 # RECESSION=1 (2026-12-21): drainage rises faster than linearly with the height of the water table above d0,
 #   Dis = k x Sy1 x 1000 x (d0 - d1)^b, b fitted per region (1-3, prior 1.5), and the dry-season cap (telemetric
 #   median recession) is doubled, since recession after wet monsoons exceeds the median (69 residual analysis).
@@ -1073,7 +1083,7 @@ def params_per_mws(D, z):
                 val[m] = PRIOR[c][nm]
         out[nm] = val
     if SY_NORMS:
-        out["sy1"] = np.where(D.cls == "hard_rock", D.sy_norm, out["sy1"])
+        out["sy1"] = np.where(D.cls == "hard_rock", D.sy_norm * (out["sy1"] if SY_FIT else 1.0), out["sy1"])
     else:
         out["sy1"] = np.array([SY1[t] for t in D.subtype])
     return out
