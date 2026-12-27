@@ -186,7 +186,7 @@ def harmony(short, version, out, dates, window, tag):
     vs = ARGS.get("vars", "all")
     if ARGS.get("probe"):
         dates = dates[-1:]
-    ok = bad = 0
+    ok = bad = run_bad = 0
     for t in dates:
         f = out / f"{tag}_{t:%Y%m%d}.nc4"
         if f.exists():
@@ -219,13 +219,21 @@ def harmony(short, version, out, dates, window, tag):
         if data:
             f.write_bytes(data)
             ok += 1
+            run_bad = 0
         else:
             bad += 1
-            if bad <= 3:
+            run_bad += 1
+            if bad <= 3 or run_bad in (1, 10):
                 print(f"  {t.date()}: status {st}; {body[:300] if body else b''}", flush=True)
             if st in (401, 403) or (bad >= 6 and ok == 0):
                 print("  stopping: not authorised or nothing works")
                 break
+            # a network outage fails every date after it in seconds (27 Dec: 540 dates lost to one proxy error), so
+            # failures in a row are waited out, and the run stops instead of burning through its list
+            if run_bad >= 30:
+                print(f"  stopping at {t.date()}: 30 dates failed in a row; run again later (files on disk are kept)")
+                break
+            time.sleep(60 if run_bad < 5 else 300)
         if ARGS.get("probe") and data:
             import netCDF4
             d = netCDF4.Dataset(str(f))
