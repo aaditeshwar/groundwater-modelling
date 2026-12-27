@@ -515,7 +515,19 @@ def grace_resid(D, p, dd1, dd2):
         return np.array([])
     hr = D.cls == "hard_rock"
     sy2 = p["sd2"] if b49.DUAL_S2 else p["sy2"]
-    dS = -(dd1.sum(axis=2) * p["sy1"][:, None] + np.where(hr[:, None], dd2.sum(axis=2) * sy2[:, None], 0.0)) * 1000
+    dS1 = -dd1.sum(axis=2) * p["sy1"][:, None] * 1000
+    if b49.SY_TOP > 0:
+        # SY_TOP: the top metres of the hard-rock shallow store hold SY_TOP_MULT times the yield, so the storage
+        # change of a year follows from the levels at its two ends, not from the change in level alone
+        n = dd1.shape[0]
+        end = (D.d1_0[:, None] + np.cumsum(dd1.reshape(n, -1), axis=1)).reshape(dd1.shape)[:, :, -1]
+        start = np.concatenate([D.d1_0[:, None], end[:, :-1]], axis=1)
+        mt = np.where(hr, b49.SY_TOP_MULT, 1.0)[:, None]
+
+        def missing(z):  # water missing below the surface down to depth z, mm
+            return p["sy1"][:, None] * 1000 * (mt * np.minimum(z, b49.SY_TOP) + np.maximum(z - b49.SY_TOP, 0.0))
+        dS1 = -(missing(end) - missing(start))
+    dS = dS1 - np.where(hr[:, None], dd2.sum(axis=2) * sy2[:, None], 0.0) * 1000
     w = D.area / D.area.sum()
     mod = (dS * w[:, None]).sum(axis=0)  # mm per water year over the sub-basin
     return (mod[D.grace["yi"]] - D.grace["obs"]) / GRACE_SIGMA * np.sqrt(GRACE_W)
