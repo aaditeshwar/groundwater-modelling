@@ -1688,6 +1688,60 @@ one step more cautious (S1); U4 fails on Q1, with open wells shallower under the
 under the data centre in 2, the on/off channel-seepage rule of §9.1.
 
 
+### 10.14 Rules for the status of a use-case, for a basin map, and for the wording of a card
+
+*Why.* Until 27 December the status of each use-case, and every sentence on a community card that depends on a
+number, were written by hand after each run. Served on request for any MWS, nothing can be written by hand. The
+status, the map checks and the wording are therefore produced by rules from the result files (`82_card_facts.py`,
+one JSON per MWS: facts, phrases, labels, maps); the page holds templates with keys and fills them.
+
+*Status of a use-case (basin).* Start at "Ready to discuss"; one step down for each yes:
+
+| | Question | Yes for |
+|---|---|---|
+| L1 | Does the card state an absolute level, volume or count, and not a share, a ranking or a difference from a control run? | U1, U1.1, U1.2, U2, U5, U5.1 |
+| L2 | Does the answer rest on a coefficient the data do not pin down (today the drained storage of the deep store, §9.1)? | U3, U3.1, U4, U5, U5.1, U6 |
+| L3 | Do the sanity rules of §10.13 withhold its numbers in 10% or more of the MWS? | from the run |
+
+The steps are Ready to discuss, Use with care, Not ready (as a number). A use-case that compares scenarios and
+lands on "Use with care" is worded "For comparison only". For one MWS the status goes one further step down when
+its sanity verdict is "one step more cautious", and its numbers are not shown when the verdict says so. These rules
+reproduce the hand-set status of nine of the eleven cards. They differ for U6 ("For comparison only"; it was
+"Comparison is reliable", which L2 does not allow) and for U6.1 ("Use with care"; it was "Ready to discuss": on
+E20f2 its numbers are withheld in 12.4% of the MWS, because of the November level, §9.1).
+
+*A basin map.* Checked as a whole:
+
+| | Check | Effect |
+|---|---|---|
+| M1 | impossible values (wrong sign, shares not summing to 1) in over 2% of the MWS | Not ready; those MWS hatched |
+| M2 | numbers withheld by §10.13 in 10% or more of the MWS | one step down |
+| M3 | over 60% of the MWS in one class, or at the lowest or highest value tested | one step down |
+| M4 | over 80% of the variance between MWS lies between regions | note: the map shows the regional coefficients |
+| M5 | no well within 15 km, or a region without wells, in over 10% of the MWS | note |
+| M6 | class differs between the default and the second fit in over 30% of the MWS | one step down (not yet computed) |
+
+On E20f2: U3.1 fails M1 (wells shallower after droughts in 6.9% of the MWS) and is "Not ready"; U5.1 stays "Not
+ready as a number" (L1, L2); U6.1 is "Use with care" (M2 12.4%; its largest class holds 60% of the MWS, at the
+M3 threshold); the U1 depth map is "Use with care". The share of variance between regions is 5% (U3.1), 16%
+(U5.1), 41% (U6.1) and 8% (U1), so none of the maps is mainly a map of the regional coefficients.
+
+*Wording.* A number is turned into words by fixed thresholds, so that the same result always reads the same:
+
+| Quantity | Thresholds | Words |
+|---|---|---|
+| change of level | under 0.5 cm; 1; 3; 8; 15; 75 cm; then to the half metre | not measurably; under one centimetre; a centimetre or two; a few centimetres; about a hand's width; about N0 centimetres; about a metre, a metre and a half, ... |
+| share | 0.15; 0.30; 0.40; 0.60; 0.72 | little; about a quarter; a third; half; two-thirds; most |
+| works against a draw (rise over fall) | 0.25; 0.75 | do not make up for; make up for part of; about make up for |
+| a change under droughts (what it adds after 0 to 3 drought years) | spread under 15% of the largest; a change of sign | the same; more or less; unsteady |
+| borewell headroom | best fit and 10th percentile | "about 40", or "about 40, possibly 20" when they differ |
+| ratio of two falls | 1.6; 2.5 | somewhat more than; about twice; several times |
+
+Text that does not depend on a number (what a picture shows, what it can help decide, the general cautions) stays
+fixed. Twelve sentences of the page are templates today; the status chip and the note under it on each card come
+from the labels above.
+
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}
