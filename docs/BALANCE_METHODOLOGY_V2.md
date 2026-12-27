@@ -720,6 +720,15 @@ Each was a switch, tested in the same two tests.
   storage to its bound.
 - *The deep store's drained storage held by a narrow prior* at 0.03 or 0.05: the three starts then agree, and wells
   are unchanged. Not needed once the target is corrected, but it is the fallback if starts disagree again.
+- *Wells assigned to a store by another rule* (on the step-13 settings, three starts each). By well type with a 30 m
+  depth limit: the starts differ (districts left out 3.93 to 4.07 m, borewells 5.79 to 6.23), the lowest-cost start
+  is 0.12 m worse than the default on all wells (90% range 0.02–0.26) and the best start is a tie. By a 20 m depth
+  limit: open wells 3.46 m but borewells 6.5–6.9 m and all wells 4.13–4.22 m, worse; the two groups are not the same
+  wells as in the default, so only "all wells" compares. The assignment by aquifer thickness stays.
+- *The GRACE target with ERA5 soil water in place of GLDAS* (mean about 10 mm a year instead of 21.8; three starts).
+  The lowest-cost start is the same as the default with districts left out and 0.06 m better in later years (90%
+  range 0.02–0.10), with a storage gain of 15.6 mm a year; the other two starts put the deep storage at its bound.
+  The wells do not choose between the two soil-water products; held for the final choice with the rain source.
 - *Lateral flow in the deep store fitted* (three starts on the step-12 settings). Wells are the same as the default
   (districts left out 3.99–4.00 m, borewells 6.04–6.08; later years 3.03–3.05), but all three starts put the deep
   storage at its bound in every region and the misfit to the drainage prior rises to 1.18–1.29; the fitted deep
