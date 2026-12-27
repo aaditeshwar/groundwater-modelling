@@ -240,6 +240,15 @@ LAT_CAP = os.environ.get("LAT_CAP", "0") == "1"
 #   of rise, in a U4 query)
 CHANNEL_RAMP = float(os.environ.get("CHANNEL_RAMP", "0") or 0)
 SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
+# SY_TOP=<m> with SY_TOP_MULT=<x> (2026-12-27): in hard rock the top <m> metres below the ground hold x times the
+#   specific yield of the weathered rock below (soil and saprolite drain more water per metre than the rock under
+#   them). Why: with one low yield (0.008-0.017) for the whole column, a good monsoon filled the shallow store to the
+#   surface in half of the MWS (E20f2: modelled November median 0 m at the open wells, measured 3.3 m; quick spill
+#   72 mm a year), because the fit is on seasonal changes and nothing held the level itself. Only the conversion
+#   between storage and depth changes (and the spill at the surface with it); the rate laws keep sy1. Off (0) by
+#   default; not to be combined with SHALLOW_BOTTOM or SY_LAYERS.
+SY_TOP = float(os.environ.get("SY_TOP", "0") or 0)
+SY_TOP_MULT = float(os.environ.get("SY_TOP_MULT", "4") or 4)
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
     USED["hard_rock"].append("logT2")
@@ -1264,6 +1273,13 @@ def simulate(D, p, keep=False):
                     Ln = np.where(hr, fr * p["c"] * (d2 - d1 - A2 * u2 + A1 * u1) / (1.0 + fr * p["c"] * (u1 + u2)), 0.0)
                     dS1, dS2, L = A1 - Ln, A2 + Ln, Ln
                 a1 = -dS1 / (p["sy1"] * 1000)
+                sy_surf = p["sy1"] * 1000  # yield at the surface, for the spill terms below
+                if SY_TOP > 0:
+                    syv, mt_ = p["sy1"] * 1000, np.where(hr, SY_TOP_MULT, 1.0)
+                    sy_surf = syv * mt_
+                    # water missing below the surface down to depth z (mm): top zone at syv x mt_, below at syv
+                    def1 = syv * mt_ * np.minimum(d1, SY_TOP) + syv * np.maximum(d1 - SY_TOP, 0.0) - dS1
+                    a1 = np.where(def1 <= syv * mt_ * SY_TOP, def1 / (syv * mt_), SY_TOP + (def1 - syv * mt_ * SY_TOP) / syv) - d1
                 room1 = bucket1 = None
                 if SHALLOW_BOTTOM or SY_LAYERS:
                     # layered storage in the hard-rock shallow store, in model depth (anchored depth = model + off1)
@@ -1298,14 +1314,14 @@ def simulate(D, p, keep=False):
                 if SPILL:
                     # water that would raise the water table above the surface leaves as rejected recharge, to the stream:
                     # it is drainage, not storage (without this it vanished when the depth was clipped at 0)
-                    sp = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000
+                    sp = np.maximum(-(d1 + a1), 0.0) * sy_surf
                     Dis, dS1 = Dis + sp, dS1 - sp
-                    a1 = -dS1 / (p["sy1"] * 1000)
+                    a1 = (a1 + sp / sy_surf) if SY_TOP > 0 else -dS1 / (p["sy1"] * 1000)
                 spq = np.zeros(n)
                 if SPILL_QUICK:
-                    spq = np.maximum(-(d1 + a1), 0.0) * p["sy1"] * 1000  # mm above the surface: quick runoff
+                    spq = np.maximum(-(d1 + a1), 0.0) * sy_surf  # mm above the surface: quick runoff
                     dS1 = dS1 - spq
-                    a1 = a1 + spq / (p["sy1"] * 1000)
+                    a1 = a1 + spq / sy_surf
                 a2 = np.where(hr, -dS2 / (p["sy2"] * 1000), a1)
                 nd1 = np.clip(d1 + a1, 0.0, 200.0)
                 nd2 = np.where(hr, np.clip(d2 + a2, 0.0, 300.0), nd1)
