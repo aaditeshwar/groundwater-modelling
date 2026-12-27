@@ -48,22 +48,27 @@ def geo(g):
     return [[[round(x, 5), round(y, 5)] for x, y in p.exterior.coords] for p in polys if not p.is_empty]
 
 
+COLS = ["P", "Q", "recharge", "in_sources", "in_stream", "in_ponds", "in_return", "in_lat", "irr1", "irr2",
+        "homes_animals", "trees", "industry", "drainage", "lat_out", "spill", "leakage", "dS1", "dS2", "change"]
+
+
 def account(y):
-    """y: yearly sums in mm (index = water year) -> the account, means over the years"""
+    """y: yearly sums in mm (index = water year) -> the account: means over the years, and every term year by year.
+    Every flow of the model's groundwater balance is named (2026-12-27: sideways flow, the two stores and the leakage
+    between them, the parts of 'other inflow', spill and tree uptake were missing or lumped)."""
     m = y.mean()
-    inn = dict(rain_recharge=m.recharge, other_inflow=m.other_in)
-    out = dict(irrigation=m.irrigation, homes_animals=m.homes_animals, trees=m.trees, industry=m.industry,
-               drainage=m.drainage, sideways_out=m.lat_out)
+    inn = dict(rain_recharge=m.recharge, canals_tanks_structures=m.in_sources, stream_seepage=m.in_stream,
+               pond_seepage=m.in_ponds, irrigation_return=m.in_return, from_neighbours=m.in_lat)
+    out = dict(drainage=m.drainage, irrigation_shallow=m.irr1, irrigation_deep=m.irr2, homes_animals=m.homes_animals,
+               industry=m.industry, trees=m.trees, to_neighbours=m.lat_out, spill=m.spill)
     left = sum(inn.values()) - sum(out.values()) - m.change
     r = lambda d: {k: round(float(v), 1) for k, v in d.items()}  # noqa: E731
     return dict(rain=round(float(m.P), 1), runoff=round(float(m.Q), 1), recharge=round(float(m.recharge), 1),
                 soil=round(float(m.P - m.Q - m.recharge), 1), gw_in=r(inn), gw_out=r(out),
+                stores=r(dict(shallow_change=m.dS1, deep_change=m.dS2, leakage=m.leakage)),
                 change=round(float(m.change), 1), left_over=round(float(left), 1),
-                change_by_year={int(k): round(float(v), 1) for k, v in y.change.items()},
-                # the same terms year by year, for the stacked bars (in: up; out: down)
-                by_year={c: [round(float(v), 1) for v in y[c].values] for c in
-                         ["P", "Q", "recharge", "other_in", "irrigation", "homes_animals", "trees", "industry",
-                          "drainage", "lat_out", "change"]}, years=[int(k) for k in y.index])
+                by_year={c: [round(float(v), 1) for v in y[c].values] for c in COLS},
+                years=[int(k) for k in y.index])
 
 
 def main():
@@ -81,11 +86,14 @@ def main():
     for f in json.loads((vdir / "villages.json").read_text())["data"]["features"]:
         feats.setdefault(int(f["properties"]["vill_ID"]), shape(f["geometry"]))  # ids repeat: the first is kept
     T = v57.mws_terms(RUN)
-    T["other_in"] = T.other_recharge + T.channel + T["return"] + T.seepage + T.lateral.clip(lower=0)
-    T["lat_out"] = (-T.lateral).clip(lower=0)
-    T["irrigation"], T["trees"], T["drainage"], T["change"] = T.W1 + T.W2, T.tree_gw, T.discharge, T.dS1 + T.dS2
-    cols = ["P", "Q", "recharge", "other_in", "irrigation", "homes_animals", "trees", "industry", "drainage",
-            "lat_out", "change"]
+    lat = T.lateral + (T.lateral2 if "lateral2" in T else 0.0)
+    T["in_sources"], T["in_stream"], T["in_ponds"], T["in_return"] = T.other_recharge, T.channel, T.seepage, T["return"]
+    T["in_lat"], T["lat_out"] = lat.clip(lower=0), (-lat).clip(lower=0)
+    T["irr1"], T["irr2"], T["trees"], T["drainage"] = T.W1, T.W2, T.tree_gw, T.discharge
+    T["spill"] = T.spill if "spill" in T else 0.0
+    T["leakage"] = T.leakage if "leakage" in T else 0.0
+    T["change"] = T.dS1 + T.dS2
+    cols = COLS
     sheet = pd.read_csv(ROOT / "data" / "processed" / f"village_balance_{TEHSIL}.csv")
     uids = sorted(set(ov[ov.vill_id.isin(vills)].uid))
     mp = pyogrio.read_dataframe(Path(settings.ACT4D_ROOT) / "base_layers" / "Microwatershed_v2_with_details.fgb",
@@ -103,10 +111,11 @@ def main():
         if s.empty or v not in feats:
             continue
         a10 = s.area_intersect_ha.iloc[0] * 10.0
-        y = pd.DataFrame(dict(P=s.rain, Q=s.runoff, recharge=s.recharge_rain, other_in=s.gw_in_other,
-                              irrigation=s.gw_out_irrigation, homes_animals=s.gw_out_homes_animals,
-                              trees=s.gw_out_trees, industry=s.gw_out_industry, drainage=s.gw_out_drainage,
-                              lat_out=s.gw_out_lateral, change=s.gw_change, year=s.year)).groupby("year").sum() / a10
+        pc = ov[(ov.vill_id == v) & ov.uid.isin(mws)]
+        y = sum(T[T.uid == r_.uid].groupby("year")[cols].sum() * r_.area_intersect_ha for r_ in pc.itertuples()) \
+            / pc.area_intersect_ha.sum()
+        sv = s.groupby("year")[["gw_out_homes_animals", "gw_change"]].sum() / a10  # the village's own people and animals
+        y["homes_animals"], y["change"] = sv.gw_out_homes_animals.reindex(y.index).values, sv.gw_change.reindex(y.index).values
         o = ov[ov.vill_id == v]
         out["villages"][str(v)] = dict(
             name=str(vl.vill_name.get(v, v)), area_ha=round(float(vl.area_ha.get(v, a10 / 10)), 1),
