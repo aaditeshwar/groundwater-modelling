@@ -23,6 +23,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import rainsrc  # noqa: E402  (takes RAIN=imd off the arguments before ROOT is read)
+
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 GROUPS = {
     "alluvium": ["alluvium"],
@@ -44,7 +46,6 @@ def main():
     f = pd.read_csv(ROOT / "data/interim/mws_fortnight_pilots.csv.gz", dtype={"uid": str},
                     usecols=["state", "uid", "date", "precip_mm"])
     f = f.drop_duplicates(["uid", "date"])
-    import rainsrc
     f = rainsrc.swap(f, ROOT / "data/interim")  # RAIN=imd: rainfall bands from IMD's rain (rainsrc.py)
     f["date"] = pd.to_datetime(f.date)
     f["wy"] = f.date.dt.year - (f.date.dt.month < 6)
