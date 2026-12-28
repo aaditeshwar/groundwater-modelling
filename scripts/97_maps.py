@@ -4,8 +4,8 @@
 Usage: python scripts/97_maps.py <run folder> layer=drought|room|headroom|retain|depth (one per call: room switches SHALLOW_BOTTOM on) [out=<tag>] [mws=<uid>] [SWITCH=value ...]
 
 Layers
-  drought  U3.1 drought sensitivity. Two replays for every MWS at once: the years 2017-20, then the basin's driest
-           kharif twice in a row (drought) or the year closest to a normal kharif twice (reference). The score is
+  drought  U3.1 drought sensitivity. Two replays for every MWS at once: the years 2017-20, then each MWS's own driest
+           kharif twice in a row (drought) or its own most normal kharif twice (reference); local=0: one pair for the basin. The score is
            how much deeper the water table is in May after the second drought year than after the second normal
            year (m), for the shallow store (dug wells) and the deep store (borewells; hard rock only). WHY: the
            question a Gram Panchayat asks is "how badly do our wells suffer in a two-year drought", and the answer
@@ -147,7 +147,7 @@ def layer_drought(D, p, xy):
     # recharge 0.78-0.86 of 2024 at the median against 0.63 elsewhere; in 28-42% of them 2023 had more recharge than
     # 2024), and for 62% of all MWS the year of lowest recharge is 2018. Each MWS's own two years are copied into
     # the basin's two year slots before the replays, and put back after.
-    LOCAL = ARGS.get("local", "0") == "1"
+    LOCAL = ARGS.get("local", "1") == "1"  # default since 2026-12-28 (local=0: one pair of years for the basin)
     saved_all, dry_i, mid_i = {}, None, None
     if LOCAL:
         kra = np.where(np.isfinite(D.kratio), D.kratio, np.nan)
