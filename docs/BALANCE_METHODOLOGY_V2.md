@@ -1766,6 +1766,44 @@ U6.1 is "Ready to discuss"; U1, U1.1, U1.2, U2, U3 and U3.1 are "Use with care" 
 24% and U2 in 21% of the MWS, against 57% and 51% in step 15); U5 and U5.1 are "Read the pattern, not the numbers"
 (L1 and L2: an absolute number that rests on the deep storage); U4 and U6 are "For comparison only".
 
+*A family of fits, and agreement per output* (28 December). More than one fit passes the adoption rule, and they differ in
+ways the wells cannot judge. They are kept as a family instead of choosing one. A fit joins if it passes the rule of
+§5.6 for its side; the fits need not agree with each other. *Open-well side* (wells no worse than step 15 beyond
+noise, storage gain 9–35 mm, prior misfit at most 1.15, November median 2–5 m): the main fit E21m2 (top zone 4 m at
+three times the yield), E21k2 (5 m at three times), E21e2 (recharge fixed at the CGWB figure) and E21f1 (GRACE weight
+100). *Borewell side* (deep storage inside its bounds, lowest borewell error; both carry the November defect and
+answer borewell questions only): E20h2 and E20k3 (part of the rain recharge reaches the deep store directly). Fits
+with a known defect for a quantity do not count for that quantity. Earlier variants that fail the rule are listed in
+§6.4. Separate fits for different places were considered and set aside: neighbours exchange groundwater and
+streamflow, so the balance would not close at the seams, and wells in MWS with a reservoir or river are not predicted
+worse than elsewhere (open wells 3.08 and 2.83 m against 3.32 m); such places get their own terms inside one fit.
+
+*Rule L4.* For each output, if the members of its side agree within 10% (range over mean), one number is quoted;
+otherwise the range is quoted and the card is read one step more cautiously. What the family shows on 28 December:
+
+| Output | Open-well side (4 fits) | Borewell side (2 fits) |
+|---|---|---|
+| Share of MWS agreeing within 10% (within 25%): rain recharge | 0% (100%) | 97% (100%) |
+| drainage to streams | 37% (67%) | 62% (84%) |
+| storage gain | 1% (23%) | 75% (93%) |
+| open-well level, November / May | 7% / 13% (31% / 59%) | 88% / 86% (96% / 95%) |
+| borewell level, November / May | 70% / 98% (92% / 100%) | 95% / 98% (99% / 100%) |
+| Share of MWS with the same map class in every member: drought, open wells / borewells | 61% / 89% | 87% / 93% |
+| borewell headroom | 94% | 97% |
+| share of recharge that stays | 59% | 90% |
+| May depth, open wells / borewells | 70% / 99% | 93% / 99% |
+| Example MWS: May level of open wells, 2017–24 | 6.0–7.1 to 7.5–8.5 m | (not used) |
+| textile unit, borewells after 24 years | 2.05–2.13 m | 2.30–2.37 m |
+| sugarcane, borewells after 24 years | 1.48–1.56 m | 1.60–1.63 m |
+| three droughts, borewells in May | 0.36–0.38 m | 0.32–0.33 m |
+| borewell headroom | 40 in all four | 40 in both |
+
+So the *effect of a change* (a factory, borewells, a crop, droughts) agrees within about 10% inside each side and
+within 15% across all six fits, while *absolute levels and the storage gain* on the open-well side differ by more:
+the members put the open-well level about a metre apart (the depth of the top zone and the recharge factor move it).
+Cards that answer "how much does this change it" can quote one number; cards that give a depth or a yearly gain quote
+the family's range. This matches rule L1 (absolute quantities one step down) and gives it a measured basis.
+
 *A basin map.* Checked as a whole:
 
 | | Check | Effect |
