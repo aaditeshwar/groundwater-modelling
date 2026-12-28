@@ -270,12 +270,17 @@ def main(p_over=None):
             print(t.round(0).to_string(index=False))
     elif UC == "U3":
         kr = np.nanmedian(D.kratio, axis=0)
-        dry = int(np.argmin(kr))
+        # local=1 (default, 2026-12-29): the drought and the normal year are this MWS's own driest and most normal
+        # kharif, as on the drought map (97); local=0 gives the basin's (2023 and 2024 in the upper Krishna)
+        kru = np.asarray(D.kratio[i], dtype=float)
+        if ARGS.get("local", "1") != "0" and np.isfinite(kru).sum() >= 3:
+            kr = np.where(np.isfinite(kru), kru, np.nan)
+        dry = int(np.nanargmin(kr))
         before = years(ARGS.get("before", "2017,2018,2019,2020"))
         after = years(ARGS.get("after", "2021,2022,2023,2024"))
         rows = []
         dyears = [years(ARGS["drought_years"])] if "drought_years" in ARGS else [[dry] * n for n in (1, 2, 3)]
-        mid = int(np.argmin(np.abs(kr - 1.0)))
+        mid = int(np.nanargmin(np.abs(kr - 1.0)))
         for dseq in dyears:
             seq, ref = before + dseq + after, before + [mid] * len(dseq) + after
             for tt, case in [(s95.simulate_seq(D, p, seq), f"droughts {','.join(str(YEARS0[j]) for j in dseq)}"),

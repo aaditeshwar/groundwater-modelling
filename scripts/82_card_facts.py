@@ -178,7 +178,10 @@ def facts():
         g = t[t.gap.notna() & (t.gap != 0)].groupby("case").gap_p50.max()
         F["u3"] = {k: round(v, 2) for k, v in g.items()}
         js = json.loads((DIR / f"query_{Q}_u3.json").read_text())
-        F["u3_drought_year"] = 2023
+        k3 = [k for k in F["u3"] if k.startswith("droughts") and k.count(",") == 2]
+        F["u3_drought_year"] = int(k3[0].split()[1].split(",")[0]) if k3 else 2023
+        if k3:
+            F["u3"]["three_droughts"] = F["u3"][k3[0]]
     # U4
     inds = ["dairy", "sugar_mill", "textile_unit", "tannery", "data_centre", "bottling_kaladera"]
     u4 = {}
@@ -420,7 +423,7 @@ def main():
         outs = {"U1": ("May open-well level", lambda x: mid("may_open_min", "may_open_max")(x["u1"]), "m"),
                 "U1.2": ("November open-well level", lambda x: mid("nov_open_min", "nov_open_max")(x["u1"]), "m"),
                 "U2": ("best monsoon gain", lambda x: x["u2"]["best_gain_m3"] / 1e6, "million cubic metres"),
-                "U3": ("fall after three droughts", lambda x: x["u3"]["droughts 2023,2023,2023"], "m"),
+                "U3": ("fall after three droughts", lambda x: x["u3"].get("three_droughts", x["u3"].get("droughts 2023,2023,2023")), "m"),
                 "U4": ("textile unit, borewells", lambda x: x["u4"]["textile_unit"]["bore_m"], "m"),
                 "U5": ("borewell headroom", lambda x: x["u5"]["headroom"], "borewells"),
                 "U6": ("sugarcane, borewells", lambda x: x["u6"]["cane_bore_fall_m"], "m")}
