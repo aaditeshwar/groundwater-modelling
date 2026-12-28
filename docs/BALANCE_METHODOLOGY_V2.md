@@ -858,9 +858,8 @@ Each was a switch, tested in the same two tests.
   (1.159) is worse beyond noise on all wells (+0.04, +0.01 to +0.07) and borewells (+0.18, +0.05 to +0.34), and the
   spread between starts is as large as the gain at full weight was. The January changes themselves are fitted little
   better (error 2.15 m against 2.20; 2.44 for no change), and mid-rainfall basalt does not move (48% of November
-  readings under 1 m). Not adopted. *What it shows:* the mid-season point asks for a faster early fall of the
-  shallow store, which lowers the count of MWS at the surface but takes drainage further from the gauge prior; the
-  two cannot both be had with the present drainage law.
+  readings under 1 m). Not adopted. *What it shows:* fitting the mid-season point lowers the count of MWS at the surface
+  but raises the misfit to the gauge prior and the storage gain; on step 18 the two pull against each other.
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
   0.144–0.148 in all 11 regions, storage gain rises to 38–40 mm and the prior misfit to 1.17–1.24. Not adopted: the
   bound is not what holds the coefficient; the data do not identify it once the shallow store has a top zone. Open: a
