@@ -23,7 +23,17 @@ changes reach neighbours (lateral groundwater flow) and the MWS downstream (stre
 
 ## 1a. Which run and switches for each use-case, and why
 
-**KRU default: `E20h2`** (27 December 2026, 22:05 IST): `E20f2` plus `CHANNEL_RAMP=1` (channel seepage phased in; fixes the open-well sign flip under a draw). `E20f2` (17:45 to 22:05) was: the `E17c3` switches plus `RAIN=imd ET_TAG=_imd REGIONS_FILE=mws_regions_pilots.csv GRACE_W=30` (IMD rain, CoRE runoff, regions on their CoRE-rain classes, heavier GRACE weight). `96_query.py` and `97` read the run's own `switches.json`; `57` and `57c` need `RAIN=imd ET_TAG=_imd`. Second run for borewell questions: `E20h1`. After each output set run `81_sanity_rules.py` and `82_card_facts.py` (labels, map checks and card wording by rule). Before it, on the same day: `E17c3` (13:45; CoRE rain), `E16a3` (the same without the fitted specific yield; the use-case figures are being redone from it), `E14a3` (E16a3 without the seepage cap), and `E8t`, fitted on input tables that counted 1,741 MWS
+**Two fits by question (28 December 2026, 11:20 IST).**
+
+| Question | Fit | Why |
+|---|---|---|
+| Open wells, November and May levels, monsoon gain, where recharge stays, all basin maps (U1, U1.1, U1.2, U2, U6.1, U3.1 open wells) | **`E21m2`** (main fit) | November level near the wells (3.6 m against 3.3 measured); open wells in districts left out 0.18 m better beyond noise |
+| Borewells: long-run fall under a draw, borewell headroom (U3 borewells, U4, U5, U5.1, U6 borewells) | quote **`E21m2`** with **`E20h2`** beside it and give the wider range | E21m2 has the deep storage coefficient at its bound; E20h2 has the lowest borewell error (6.07 against 6.29 m) and the coefficient inside its bounds |
+| Map check M6 (does a class change with a second fit?) | `E21m3` against `E21m2` | same switches, another start |
+
+`E21m2` = the `E20h2` switches plus `RECH_MIX=1 SY_TOP=4 SY_TOP_MULT=3 A_MAX=1.2 START_SEED=2` (recharge spread over the years; top 4 m of the shallow store at three times the yield; recharge factor up to 1.2). The page and the methodology figures are drawn from `E21m2`; the commands below name `gw-var/E20h2` and work the same with `gw-var/E21m2`. Methodology §6.2 step 16 and §6.4.
+
+**Before it, KRU default `E20h2`** (27 December 2026, 22:05 IST): `E20f2` plus `CHANNEL_RAMP=1` (channel seepage phased in; fixes the open-well sign flip under a draw). `E20f2` (17:45 to 22:05) was: the `E17c3` switches plus `RAIN=imd ET_TAG=_imd REGIONS_FILE=mws_regions_pilots.csv GRACE_W=30` (IMD rain, CoRE runoff, regions on their CoRE-rain classes, heavier GRACE weight). `96_query.py` and `97` read the run's own `switches.json`; `57` and `57c` need `RAIN=imd ET_TAG=_imd`. Second run for borewell questions: `E20h1`. After each output set run `81_sanity_rules.py` and `82_card_facts.py` (labels, map checks and card wording by rule). Before it, on the same day: `E17c3` (13:45; CoRE rain), `E16a3` (the same without the fitted specific yield; the use-case figures are being redone from it), `E14a3` (E16a3 without the seepage cap), and `E8t`, fitted on input tables that counted 1,741 MWS
 two to four times (cannot be used). Why this model, step by step, is in the methodology (version 2) §6.2 (steps 10 to
 13) and §6.4; how a fit is chosen in §5.6; what is still open in §9. Its switches:
 
