@@ -261,6 +261,13 @@ SY_TOP_MULT = float(os.environ.get("SY_TOP_MULT", "4") or 4)
 # volume is all given to seepage, an upper bound); monsoon seepage is not taken off the stream.
 POND_STORE = int(os.environ.get("POND_STORE", "0") or 0)
 RO_CAP = float(os.environ.get("RO_CAP", "0") or 0)  # see load(): cap on CGWB other-source recharge per MWS
+# RO_ROOM=<m> (2026-12-28; default 0 = off): CGWB's other-source recharge (canal and tank seepage, return flow) enters
+# in full where the shallow water table is deeper than <m> metres and tapers linearly to nothing as the table reaches
+# the ground. WHY: seepage from a canal or tank bed is driven by the head between it and the water table and stops
+# when the table stands at the bed; the block figure assumes it always enters. A fixed cap (RO_CAP) mended the MWS that
+# stand at the surface in November but also cut recharge where the ground has room, and with it the drainage the
+# gauges ask for. The part that does not enter stays surface water and is not counted in the groundwater balance.
+RO_ROOM = float(os.environ.get("RO_ROOM", "0") or 0)
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
     USED["hard_rock"].append("logT2")
@@ -1311,13 +1318,14 @@ def simulate(D, p, keep=False):
                             gap = np.maximum(d1 - p["d0"], 0.0)
                             c_ = np.minimum(c_ * np.minimum(gap / CHANNEL_RAMP, 1.0), gap * p["sy1"] * 1000)
                     return c_
+                ro_ = D.ro[:, s] * fr * (np.clip(d1 / RO_ROOM, 0.0, 1.0) if RO_ROOM > 0 else 1.0)
                 chan = chan_of(D.qin[:, yi, s] * fq)
                 if DIS_D0:
                     # DIS_D0=1 (2026-12-25): drainage in a season can take the table down to d0 but not below it. With one
                     # step a season, drainage from a table near the surface at the start (75 mm in a rabi from 52 mm
                     # stored above d0) overshot to well below d0, so a year that filled the aquifer ended its summer
                     # deeper than a drought year that did not (U3.1 map: 360 MWS shallower after the drought, E7t)
-                    rest = R + D.ro[:, s] * fr + chan + RET[s] * W - W1 - L + lat + seep - tg - (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
+                    rest = R + ro_ + chan + RET[s] * W - W1 - L + lat + seep - tg - (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
                     Dis = np.minimum(Dis, np.maximum(p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0.0) + rest, 0.0))
                 dqin = np.zeros(n)
                 rb = getattr(D, "route_base", None)
@@ -1330,7 +1338,7 @@ def simulate(D, p, keep=False):
                         x_ = (Dis - fr * rb["discharge"][:, yi, s]) - cap_ - (chan - fr * rb["channel"][:, yi, s])
                         dqin = D.route_M @ D.route_lu.solve(x_)
                         chan = chan_of(D.qin[:, yi, s] * fq + dqin)
-                dS1 = R + D.ro[:, s] * fr + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
+                dS1 = R + ro_ + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
                     (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
                 dS2 = L - W2 - (D.ind2[:, s] + D.pa2[:, yi, s]) * fr + lat2 + R2
                 if LEAK_MID:
@@ -1414,7 +1422,7 @@ def simulate(D, p, keep=False):
                 for k_, v_ in (("recharge", R), ("recharge2", R2), ("channel", chan), ("return", RET[s] * W), ("W1", W1),
                                ("W2", W2), ("discharge", Dis), ("leakage", L), ("lateral", lat), ("lateral2", lat2),
                                ("shortfall1", sf1), ("shortfall2", sf2), ("spill", spq), ("dS1", dS1), ("dS2", dS2),
-                               ("seepage", seep), ("tree_gw", tg), ("dqin", dqin)):
+                               ("seepage", seep), ("tree_gw", tg), ("dqin", dqin), ("other_recharge", ro_)):
                     acc[k_] = acc.get(k_, 0.0) + v_
                 d1, d2 = nd1, nd2
             dd1[:, yi, s], dd2[:, yi, s] = d1 - d1s, d2 - d2s
@@ -1423,7 +1431,7 @@ def simulate(D, p, keep=False):
             if keep:
                 terms.append(pd.DataFrame({"uid": D.uids, "year": YEARS[yi], "season": SEAS[s],
                                            **{k_: acc[k_] for k_ in ("recharge", "recharge2")},
-                                           "other_recharge": D.ro[:, s],
+                                           "other_recharge": acc["other_recharge"],
                                            **{k_: acc[k_] for k_ in ("channel", "return", "W1", "W2", "discharge",
                                                                       "leakage", "lateral", "lateral2", "shortfall1",
                                                                       "shortfall2", "spill", "dS1", "dS2")},
