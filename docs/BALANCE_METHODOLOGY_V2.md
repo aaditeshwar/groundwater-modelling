@@ -841,6 +841,26 @@ Each was a switch, tested in the same two tests.
   shallow store towards the surface. So the thin record was not what held the deep store back; the model lacks what
   drives a borewell's seasonal change at a point. The telemetric wells are kept as an independent test set for
   borewell outputs (795 left-out changes).
+- *November-to-January changes as targets, on step 18* (29 December; `JAN_TARGET` 1 and 0.5; three starts each).
+  The wells in the fit have 1,715 November-to-January changes (354 wells, 95% open wells) that the fit does not use;
+  they give the shallow store a point in the middle of its dry-season fall. Scores are on the same May–November and
+  November–May changes as step 18.
+
+  | | Wells all / open / bore (m) | Later (m) | Gain (mm) | Prior misfit | November median (m), under 1 m | MWS at the surface |
+  |---|---|---|---|---|---|---|
+  | step 18 | 3.66 / 3.21 / 5.95 | 2.90 | 28.4 | 1.163 | 3.29, 15.1% | 439 |
+  | weight 1, three starts | 3.63–3.67 / 3.19–3.22 / 5.87–5.95 | 2.91–2.93 | 31.9–32.5 | 1.180–1.194 | 3.46–3.50, 13.2–14.1% | 322–366 |
+  | weight 0.5, three starts | 3.68–3.70 / 3.21–3.23 / 5.92–6.13 | 2.91–2.93 | 29.8–32.2 | 1.159–1.195 | 3.35–3.40, 14.1–14.3% | 417–432 |
+
+  At full weight the lowest-cost start is better than step 18 with districts left out, by little (all wells −0.03 m,
+  90% range −0.05 to −0.01; borewells −0.08, −0.20 to −0.02), with a sixth fewer MWS at the surface, but its prior
+  misfit is 1.180 and the other two starts are higher. At half weight the gains go: the one start inside the limit
+  (1.159) is worse beyond noise on all wells (+0.04, +0.01 to +0.07) and borewells (+0.18, +0.05 to +0.34), and the
+  spread between starts is as large as the gain at full weight was. The January changes themselves are fitted little
+  better (error 2.15 m against 2.20; 2.44 for no change), and mid-rainfall basalt does not move (48% of November
+  readings under 1 m). Not adopted. *What it shows:* the mid-season point asks for a faster early fall of the
+  shallow store, which lowers the count of MWS at the surface but takes drainage further from the gauge prior; the
+  two cannot both be had with the present drainage law.
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
   0.144–0.148 in all 11 regions, storage gain rises to 38–40 mm and the prior misfit to 1.17–1.24. Not adopted: the
   bound is not what holds the coefficient; the data do not identify it once the shallow store has a top zone. Open: a
