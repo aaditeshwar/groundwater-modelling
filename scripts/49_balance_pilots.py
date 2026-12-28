@@ -250,6 +250,16 @@ SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 SY_TOP = float(os.environ.get("SY_TOP", "0") or 0)
 RECH_MIX = float(os.environ.get("RECH_MIX", "0") or 0)  # see load(): recharge timing between soil spill and rain
 SY_TOP_MULT = float(os.environ.get("SY_TOP_MULT", "4") or 4)
+# POND_STORE=1 (2026-12-28; default off): ponds and tanks get a volume. WHY: the surface store was only a water-spread
+# share; seepage from water bodies was drawn from it without a check that the water was there, and all runoff went to
+# streams although part of it fills ponds. With the switch, in MWS that hold no reservoir or river polygon: (a) the
+# monsoon rise of the pond volume is taken off the runoff passed to streams; (b) seepage from water bodies is limited
+# to the water the ponds can supply: in the monsoon the local runoff left after the rise, in winter and summer the fall
+# of the detected pond volume over the season. Volumes: data/interim/pond_store_<BASIN>_mws.csv.gz (script 83: 0.5 x
+# detected water area x typical depth). MWS with a reservoir or river polygon are left as before (their water does
+# not come from local runoff). NOT in this version: open-water evaporation is not taken from the pond (the fall of the
+# volume is all given to seepage, an upper bound); monsoon seepage is not taken off the stream.
+POND_STORE = int(os.environ.get("POND_STORE", "0") or 0)
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
     USED["hard_rock"].append("logT2")
@@ -545,6 +555,34 @@ def load():
                 a[D.ix[u], yi[y], s] = v
         return a
     D.sp, D.dg, D.q = cube("sp"), cube("dg"), cube("runoff_mm")
+    D.seep_lim = None
+    if POND_STORE:
+        tag = os.environ.get("POND_TAG", "KRU")
+        pv = pd.read_csv(I / f"pond_store_{tag}_mws.csv.gz", dtype={"uid": str})
+        pc = pd.read_csv(P / f"pond_store_{tag}_classes.csv", dtype={"uid": str}).set_index("uid")
+        vol = np.zeros((D.n, ny, ns))
+        smap = {"K": 0, "R": 1, "Z": 2}
+        for u, y, se, v in zip(pv.uid, pv.year, pv.season, pv.pond_volume_mm):
+            if u in D.ix and y in yi:
+                vol[D.ix[u], yi[y], smap[se]] = v
+        big = np.zeros(D.n, bool)  # reservoir or river in the MWS: not limited, nothing captured
+        for u in pc.index[(pc.reservoir.fillna(0) > 0) | (pc.river.fillna(0) > 0)]:
+            if u in D.ix:
+                big[D.ix[u]] = True
+        prevZ = np.concatenate([vol[:, :1, 2], vol[:, :-1, 2]], axis=1)  # end of the summer before each monsoon
+        rise = np.clip(vol[:, :, 0] - prevZ, 0, None)
+        rise = np.where(big[:, None], 0.0, np.minimum(rise, D.q[:, :, 0]))
+        lim = np.zeros((D.n, ny, ns))
+        lim[:, :, 0] = D.q[:, :, 0] - rise
+        lim[:, :, 1] = np.clip(vol[:, :, 0] - vol[:, :, 1], 0, None)
+        lim[:, :, 2] = np.clip(vol[:, :, 1] - vol[:, :, 2], 0, None)
+        lim[big] = np.inf
+        D.q[:, :, 0] -= rise
+        D.seep_lim, D.pond_rise = lim, rise
+        fin = ~big
+        print(f"POND_STORE: {int(fin.sum())} MWS limited by pond water ({int(big.sum())} hold a reservoir or river and are left "
+              f"as before); monsoon rise taken off runoff, mean {rise[fin].mean():.2f} mm a year; seepage limit, median "
+              f"mm by season K/R/Z {np.median(lim[fin, :, 0]):.1f} / {np.median(lim[fin, :, 1]):.2f} / {np.median(lim[fin, :, 2]):.2f}")
     if NSUB > 1 and SUB_SHAPE:
         # SUB_SHAPE=1 (2026-12-25, plan A7a part 2): how a season's inputs are spread over its substeps, from CoRE's
         # fortnights instead of evenly: recharge by the rain surplus (P - runoff - ET), channel inflow by runoff,
@@ -1248,6 +1286,8 @@ def simulate(D, p, keep=False):
                 seep = p["s"] * D.wshare[:, yi, s] * DAYS[s] * fr
                 if SEEP_CAP > 0:
                     seep = np.minimum(seep, SEEP_CAP * DAYS[s] * fr)
+                if getattr(D, "seep_lim", None) is not None:
+                    seep = np.minimum(seep, D.seep_lim[:, yi, s] * fr)
                 tg = D.treegw[:, yi, s] * fr
                 def chan_of(qin_):
                     c_ = B_CHANNEL * np.maximum(qin_, 0.0)

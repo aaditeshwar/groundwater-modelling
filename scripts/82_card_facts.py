@@ -39,7 +39,7 @@ MAP RULES (a basin map as a whole):
 MWS whose numbers are withheld are to be drawn hatched on the map.
 
 Usage: python scripts/82_card_facts.py <run processed dir> mws=<uid> query=<name> [dir=data/processed]
-         [later_rmse=<m>] [alt=<processed dir of the second fit>] [out=<json>]
+         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [out=<json>]
   needs in dir: query_<name>_*.csv/json (96), query_<name>_nr_*.csv, query_<name>_dq_*.csv, sanity_<RUN>.csv and
   sanity_<RUN>_<uid>.json (81); in the run dir: map_*.csv
 """
@@ -368,6 +368,30 @@ def main():
     if grp.get("Not shown for this place"):
         parts.append("the numbers on " + ", ".join(grp["Not shown for this place"]) + " should not be shown")
     P["example_verdict"] = "For the example micro-watershed today: " + "; ".join(parts) + "."
+    # Borewell questions are answered from two fits (bore=<card_facts json of the borewell fit>): both values are kept and
+    # the sentence quotes the pair. Rule: if the two agree in words, say so; else give both.
+    if ARGS.get("bore"):
+        O = json.loads(Path(ARGS["bore"]).read_text()); OF = O["facts"]
+        two = dict(run=O.get("run"))
+        def pair(a, b, word=length):
+            wa, wb = word(a), word(b)
+            return (wa, True) if wa == wb else (f"{wa} in one and {wb} in the other", False)
+        if "u4" in F and "u4" in OF:
+            a_, b_ = F["u4"]["textile_unit"]["bore_m"], OF["u4"]["textile_unit"]["bore_m"]
+            two["u4_textile_bore_m"] = [a_, b_]; w, same = pair(a_, b_)
+            P["two_u4"] = ("Two versions of the model were run for borewells. " +
+                           (f"Both say the textile unit lowers the borewell level {w} after 24 years." if same else f"After 24 years the textile unit lowers the borewell level {w}."))
+        if "u5" in F and "u5" in OF:
+            a_, b_ = F["u5"]["headroom"], OF["u5"]["headroom"]
+            two["u5_headroom"] = [a_, b_]
+            P["two_u5"] = ("Two versions of the model were run for borewells. " +
+                           (f"Both give about {a_}." if a_ == b_ else f"They give about {min(a_, b_)} and about {max(a_, b_)}; use the smaller."))
+        if "u6" in F and "u6" in OF:
+            a_, b_ = F["u6"]["cane_bore_fall_m"], OF["u6"]["cane_bore_fall_m"]
+            two["u6_cane_bore_m"] = [a_, b_]; w, same = pair(a_, b_)
+            P["two_u6"] = ("Two versions of the model were run for borewells. " +
+                           (f"Both say the sugarcane lowers the borewell level {w}." if same else f"The sugarcane lowers the borewell level {w}."))
+        F["borewell_fit"] = two
     rep = dict(mws=MWS, run=RUNNAME, facts=F, phrases=P, **B)
     of = Path(ARGS.get("out", DIR / f"card_facts_{RUNNAME}_{MWS}.json"))
     of.write_text(json.dumps(rep, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
