@@ -260,6 +260,7 @@ SY_TOP_MULT = float(os.environ.get("SY_TOP_MULT", "4") or 4)
 # not come from local runoff). NOT in this version: open-water evaporation is not taken from the pond (the fall of the
 # volume is all given to seepage, an upper bound); monsoon seepage is not taken off the stream.
 POND_STORE = int(os.environ.get("POND_STORE", "0") or 0)
+RO_CAP = float(os.environ.get("RO_CAP", "0") or 0)  # see load(): cap on CGWB other-source recharge per MWS
 WL_GRID = np.arange(0, 401.0)  # depth grid for the dry-share tables, m
 if DEEP_LAT:
     USED["hard_rock"].append("logT2")
@@ -624,6 +625,15 @@ def load():
         D.ro[:, 1] = o.on.values * DAYS[1] / (DAYS[1] + DAYS[2])
         D.ro[:, 2] = o.on.values * DAYS[2] / (DAYS[1] + DAYS[2])
         D.ro = np.nan_to_num(D.ro)
+        if RO_CAP > 0:
+            # RO_CAP=<mm a year> (2026-12-28; default 0 = off): CGWB's other-source recharge (canal seepage, tanks,
+            # return flow) is capped per MWS, its split over seasons kept. WHY: the MWS that stand at the surface in
+            # November get 103 mm a year of it against 23 elsewhere, while their measured November level is 2.8 m
+            # (3.4 m elsewhere): the block figure, spread to MWS, puts more water in than the ground there shows.
+            tot = D.ro.sum(axis=1)
+            D.ro *= np.where(tot > RO_CAP, RO_CAP / np.maximum(tot, 1e-9), 1.0)[:, None]
+            print(f"RO_CAP={RO_CAP:g}: other-source recharge capped in {int((tot > RO_CAP).sum())} of {D.n} MWS; "
+                  f"basin mean {tot.mean():.1f} -> {D.ro.sum(axis=1).mean():.1f} mm a year")
     D.rshape = D.sp / np.where(mean_sp > 0, mean_sp, np.nan)[:, None, None]
     D.rshape = np.nan_to_num(D.rshape)
     D.wshare, D.treegw = np.zeros((D.n, ny, ns)), np.zeros((D.n, ny, ns))
