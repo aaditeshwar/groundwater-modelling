@@ -738,6 +738,28 @@ Each was a switch, tested in the same two tests.
   channel seepage: they receive 103 mm a year of CGWB's other-source recharge (canals, tanks, return flow) against
   23 mm elsewhere, and 110 mm of rain recharge against 54; they are canal-command areas (half of basalt P750–1000,
   a third of sedimentary P750–1000). Whether wells there are in fact shallow is the next check.
+- *A cap on CGWB's other-source recharge* (28 December; `RO_CAP`; four caps, three starts each, on step 16). In the
+  MWS that rule S1 marks, measured November open-well depth is 2.80 m at the median (373 readings, 70 wells) against
+  0.00 m modelled; where other-source recharge is over 100 mm a year the wells stand at 3.13 m against 3.40 m
+  elsewhere, so canal commands are not markedly shallower. The cap limits this recharge per MWS and keeps its split
+  over seasons.
+
+  | Cap (mm a year) | MWS capped | MWS at the surface | November median (m), under 1 m | Wells all / open / bore (m) | Later (m) | Gain (mm) | Drainage (mm) | Prior misfit |
+  |---|---|---|---|---|---|---|---|---|
+  | none (step 16) | 0 | 746 | 3.62, 18% | 3.75 / 3.22 / 6.29 | 2.99 | 31.6 | 36 | 1.14 |
+  | 100 | 731 | 614–713 | 3.35–3.46, 15–17% | 3.66–3.76 / 3.16–3.19 / 6.12–6.53 | 2.93–2.97 | 33.3–37.5 | 31–33 | 1.17–1.20 |
+  | 75 (two starts) | 1,074 | 559–586 | 3.42–3.46, 15% | 3.71–3.73 / 3.16–3.19 / 6.32–6.35 | 2.94–2.95 | 33.1–35.5 | 30 | 1.17–1.19 |
+  | 50 | 1,461 | 445–513 | 3.43–3.49, 14% | 3.71–3.75 / 3.17–3.19 / 6.32–6.42 | 2.92–2.95 | 34.8–36.1 | 25 | 1.20–1.26 |
+  | 25 | 2,499 | 397–449 | 3.49–3.51, 12–14% | 3.72–3.76 / 3.19–3.20 / 6.29–6.49 | 2.89–2.90 | 32.0–32.9 | 20–22 | 1.26–1.31 |
+
+  The cap does what it was meant to: fewer MWS at the surface, a November level nearer the wells (3.29 m, 9.6% under
+  1 m), later years better beyond noise (cap 25: −0.09 m, −0.18 to −0.01), cost lower by 4 to 8%. It fails on the
+  drainage prior at every cap (limit 1.15), and on the storage gain in some starts. Why: modelled dry-season drainage
+  is already below the gauge prior in every region (mean log difference −0.64) and falls further with less recharge
+  (−0.91 at a cap of 25; summer carries 64% of the rise); basalt P750–1000 carries 44% of the rise (15% of the area,
+  41% of the prior's weight). The uncapped fit uses canal recharge to supply drainage that the gauges ask for. Not
+  adopted. Open: limit this recharge by the room in the ground instead of a fixed cap, or accept a prior misfit of
+  about 1.17 for a cap of 75–100.
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
   0.144–0.148 in all 11 regions, storage gain rises to 38–40 mm and the prior misfit to 1.17–1.24. Not adopted: the
   bound is not what holds the coefficient; the data do not identify it once the shallow store has a top zone. Open: a
