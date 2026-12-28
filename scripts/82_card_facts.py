@@ -39,7 +39,7 @@ MAP RULES (a basin map as a whole):
 MWS whose numbers are withheld are to be drawn hatched on the map.
 
 Usage: python scripts/82_card_facts.py <run processed dir> mws=<uid> query=<name> [dir=data/processed]
-         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [family=<card_facts json,...>] [family_tol=0.10] [out=<json>]
+         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [family=<card_facts json,...>] [family_tol=0.10] [family_maps=<processed dir,...>] [out=<json>]
   needs in dir: query_<name>_*.csv/json (96), query_<name>_nr_*.csv, query_<name>_dq_*.csv, sanity_<RUN>.csv and
   sanity_<RUN>_<uid>.json (81); in the run dir: map_*.csv
 """
@@ -58,6 +58,7 @@ MWS, Q = ARGS["mws"], ARGS["query"]
 RUNNAME = RUN.parents[1].name if RUN.name == "processed" else RUN.name
 
 LEVELS = ["Ready to discuss", "Use with care", "Read the pattern, not the numbers"]
+FAMILY_MAP_SAME = 0.75  # M7
 # card: (L1 absolute quantity, L2 rests on the deep storage coefficient, compares scenarios, sanity column)
 CARDS = {"U1": (True, False, False, "U1"), "U1.1": (True, False, False, "U1.1"), "U2": (True, False, False, "U2"),
          "U1.2": (True, False, False, "U1.2"), "U3": (False, True, False, "U3"), "U3.1": (False, True, False, "U3"),
@@ -331,7 +332,22 @@ def basin(F):
             diff = float((d.set_index("uid")[cls].astype(str) != d2.reindex(d.uid).astype(str).values).mean())
             r["M6_class_change_with_second_fit"] = round(diff, 3)
             m6 = int(diff > MAP_T["unstable"])
-        down = int(r["M1_impossible_share"] > MAP_T["impossible"]) + int(r["M2_withheld_share"] >= MAP_T["withheld"]) + int(r["M3_largest_class_share"] > MAP_T["one_class"]) + m6
+        # M7 (rule L4 for maps, 2026-12-28): the share of MWS that every member of the family puts in the same class
+        # (family_maps=<processed dirs of the other members>). Under FAMILY_MAP_SAME (0.75: a class map is of use if
+        # three quarters of the places keep their class whichever fit is taken) the map is read one step more
+        # cautiously.
+        m7 = 0
+        if ARGS.get("family_maps"):
+            cl = [d.set_index("uid")[cls].astype(str)]
+            for x in ARGS["family_maps"].split(","):
+                fx = Path(x) / f"map_{m}.csv"
+                if fx.exists():
+                    cl.append(pd.read_csv(fx, dtype={"uid": str}).drop_duplicates("uid").set_index("uid")[cls].astype(str).reindex(cl[0].index))
+            if len(cl) > 1:
+                same = float((pd.concat(cl, axis=1).nunique(axis=1) == 1).mean())
+                r["M7_same_class_in_family"], r["M7_members"] = round(same, 3), len(cl)
+                m7 = int(same < FAMILY_MAP_SAME)
+        down = m7 + int(r["M1_impossible_share"] > MAP_T["impossible"]) + int(r["M2_withheld_share"] >= MAP_T["withheld"]) + int(r["M3_largest_class_share"] > MAP_T["one_class"]) + m6
         l1, l2, _, _ = CARDS[card if card != "U6.1" else "U6.1map"]
         lvl = min(int(l1) + int(l2) + down, 2)
         r["label"] = "Not shown" if r["M1_impossible_share"] > MAP_T["impossible_stop"] else LEVELS[lvl]
@@ -340,11 +356,23 @@ def basin(F):
             r["notes"].append(f"{100 * r['M1_impossible_share']:.1f}% of the micro-watersheds have an impossible value and are to be hatched.")
         if r["M3_largest_class_share"] > MAP_T["one_class"]:
             r["notes"].append("Most of the basin falls in one class: the map does not tell places apart well.")
+        if m7:
+            r["notes"].append(f"In {100 * (1 - r['M7_same_class_in_family']):.0f}% of the micro-watersheds the {r['M7_members']} versions of the model put the place in different classes.")
         if r["M4_between_region_share"] is not None and r["M4_between_region_share"] > MAP_T["between"]:
             r["notes"].append("Most of the pattern follows the rock and rainfall classes, not the place itself.")
         if r.get("M5_thin_evidence_share", 0) > MAP_T["thin"]:
             r["notes"].append("In over a tenth of the basin there is no observation well within 15 km or in the same class.")
         maps[card] = r
+    # the card of a map follows its map when the map is read more cautiously (U6.1: where recharge stays)
+    for mc, cards in (("U6.1", ("U6.1", "U6.1map")),):
+        ml = maps.get(mc, {}).get("label")
+        if ml in LEVELS:
+            for c in cards:
+                for k in ("basin", "here"):
+                    if labels[c][k] in LEVELS and LEVELS.index(ml) > LEVELS.index(labels[c][k]):
+                        labels[c][k] = ml
+                        if k == "here":
+                            labels[c]["notes"] = labels[c].get("notes", []) + [n for n in maps[mc]["notes"] if "versions of the model" in n]
     out["maps"] = maps
     return out
 
