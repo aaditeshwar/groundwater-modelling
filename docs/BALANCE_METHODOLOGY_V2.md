@@ -726,6 +726,18 @@ Each was a switch, tested in the same two tests.
   left as quick spill (70 mm); once the ground has room for it, it stays. A heavier GRACE weight (100) alone leaves the
   factor near 2 and the gain at 44 mm. The limit of 1.2 is therefore what the satellite storage target allows; it also
   ends recharge at twice CGWB's figure.
+- *A volume for ponds and tanks* (28 December; `POND_STORE=1`; three starts on step 16). In the 3,133 MWS without a
+  reservoir or river polygon the monsoon rise of the pond volume (mean 2.5 mm a year) is taken off the runoff passed
+  to streams, and seepage from water bodies is limited to the water the ponds can supply (the local runoff left in
+  the monsoon; the fall of the detected pond volume in winter and summer). Result: nothing moves beyond the spread
+  between starts: wells 3.69–3.75 / 3.21–3.23 / 6.07–6.29, later years 2.97–2.98, storage gain 32.7–33.0 mm, prior
+  misfit 1.15–1.17, November median 3.56–3.65 m, 699–763 MWS at the surface (746 without), seepage from water bodies
+  2.5–5.0 mm a year (3.6 without). Why so little: since the seepage cap (step 12) and the top zone this seepage is
+  already under 4 mm a year, against 16 in step 15. Not adopted as the main fit; the switch stays, off by default, as
+  the more defensible accounting for the downstream use-cases. What keeps 757 MWS at the surface is not pond or
+  channel seepage: they receive 103 mm a year of CGWB's other-source recharge (canals, tanks, return flow) against
+  23 mm elsewhere, and 110 mm of rain recharge against 54; they are canal-command areas (half of basalt P750–1000,
+  a third of sedimentary P750–1000). Whether wells there are in fact shallow is the next check.
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
   0.144–0.148 in all 11 regions, storage gain rises to 38–40 mm and the prior misfit to 1.17–1.24. Not adopted: the
   bound is not what holds the coefficient; the data do not identify it once the shallow store has a top zone. Open: a
