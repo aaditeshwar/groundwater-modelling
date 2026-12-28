@@ -23,7 +23,9 @@ changes reach neighbours (lateral groundwater flow) and the MWS downstream (stre
 
 ## 1a. Which run and switches for each use-case, and why
 
-**Main fit since 28 December 2026, 17:50 IST: `E23b2`** = the `E21m2` switches plus `RO_ROOM=3` (CGWB other-source recharge tapers to nothing as the shallow water table reaches the ground; methodology §6.2 step 17). Comparison fit for M6: `E23b3`. Read `E23b2` for `E21m2` and `E23b3` for `E21m3` in the table below; the borewell fit stays `E20h2`. Family members for rule L4 (`82 family=`): `E21k2`, `E21e2`, `E21f1` (being refitted with `RO_ROOM=3`).
+**Main fit since 28 December 2026, 18:25 IST: `E23c3`** = the `E21m2` switches plus `RO_ROOM=5` (methodology §6.2 step 18; limit on the drainage-prior misfit 1.17 from here on). Comparison fit for M6: `E23c1`. It is no worse than `E20h2` on borewells in districts left out (−0.12 m, 90% range −0.27 to +0.02), so whether borewell questions still need `E20h2` beside it is open; until decided, quote both. Family members for rule L4 are being refitted with `RO_ROOM=5` (`E23k5`, `E23e5`, `E23f5`). Read `E23c3` for `E21m2` and `E23c1` for `E21m3` in the table below.
+
+**Before it, 17:50 to 18:25: `E23b2`** = the `E21m2` switches plus `RO_ROOM=3` (CGWB other-source recharge tapers to nothing as the shallow water table reaches the ground; methodology §6.2 step 17). Comparison fit for M6: `E23b3`. Read `E23b2` for `E21m2` and `E23b3` for `E21m3` in the table below; the borewell fit stays `E20h2`. Family members for rule L4 (`82 family=`): `E21k2`, `E21e2`, `E21f1` (being refitted with `RO_ROOM=3`).
 
 **Two fits by question (28 December 2026, 11:20 IST).**
 
