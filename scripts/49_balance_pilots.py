@@ -167,6 +167,7 @@ SY1 = {"alluvium": 0.12, "basalt": 0.02, "granite_gneiss": 0.015, "sedimentary":
 #   which sets the long-term trend. Within the year d2 = d2(June) - cumulative dS2 / (1000 sy2); at the end of the
 #   summer season it is set to d2(June) - net yearly dS2 / (1000 sd2). sd2 fitted per region (0.2-8%, prior 1.5%).
 DUAL_S2 = os.environ.get("DUAL_S2", "0") == "1"
+TELE_DEEP = os.environ.get("TELE_DEEP", "0") == "1"  # telemetric deep wells as borewell observations (load())
 # DUAL_ADD=1 (2026-12-25): with DUAL_S2, the deep head is a slow drained level (sd2) moved every season, plus an
 #   elastic swing (sy2) for the season's departure from the usual seasonal path (the running mean of past years' net
 #   change, spread by days), which is zero in May. Before, November and February used sy2 for the whole change since
@@ -810,6 +811,26 @@ def load():
     lv = lv.merge(mp[["source", "station_id", "uid"]], on=["source", "station_id"]).merge(
         st[["source", "station_id", "well_type", "well_depth_m"]].drop_duplicates(["source", "station_id"]),
         on=["source", "station_id"], how="left")
+    if TELE_DEEP:
+        # TELE_DEEP=1 (2026-12-29): India-WRIS telemetric bore wells and piezometers (09m: May and November monthly
+        # medians, mostly 2022 onwards) added as wells of their own. A station already in the manual record under
+        # the same id (or its ABY twin) and not a dug well is left to the manual record, so the existing wells do
+        # not change; one whose twin is a dug well keeps its own id, so the two are not averaged.
+        tl = pd.read_csv(I / "wells_tele_deep_pilots.csv.gz", dtype={"station_id": str, "uid": str})
+        tl = tl[tl.uid.isin(D.ix) & tl.season.isin(["season2", "season4"])].copy()
+        tkey = "indiawris:" + tl.station_id
+        tcw = tkey.map(canon).fillna(tkey)
+        man = lv[~lv.well_type.fillna("").str.lower().str.contains("dug")]
+        have = set(man.cwell) | set("indiawris:" + man.station_id.str.replace(r"^(W|KAGW)", "", regex=True))
+        twin = tcw.isin(have) | tkey.isin(have) | ("indiawris:" + tl.station_id.str.replace(r"^KAGW", "", regex=True)).isin(have)
+        nst = tl.station_id.nunique()
+        tl = tl[~twin.values]
+        tl["cwell"] = "tele:" + tl.station_id
+        tl["date"] = np.nan
+        lv = pd.concat([lv, tl[["station_id", "year", "season", "dtw_m", "source", "date", "cwell", "uid", "well_type",
+                                "well_depth_m"]]], ignore_index=True)
+        print(f"TELE_DEEP: {tl.station_id.nunique()} telemetric deep stations added ({nst - tl.station_id.nunique()} "
+              f"already in the manual record), {len(tl)} May/November levels", flush=True)
     n0 = len(lv)
     lv = lv[~(lv.well_depth_m.notna() & (lv.dtw_m > lv.well_depth_m + 2))]
     n_dry = n0 - len(lv)
