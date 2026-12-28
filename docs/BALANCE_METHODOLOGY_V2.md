@@ -999,21 +999,21 @@ the drainage prior (§5.3) and the ET-based irrigation estimate (§4.8) are stil
 answers are used, it should be clear where it predicts well, where it does not, and what kind of quantity it gets
 right. All of this is with each well's district left out of the fit, so it is the error to expect where
 there is no observation well. The table, the three figures and the benchmark under item 2 are for the current
-main fit (E23c3, §6.2 step 18) where marked so; the table by region below is still that of step 12 and is being replaced. The per-well correlations
+main fit (E23c3, §6.2 step 18) where marked so; the table by region below is that of step 18 (step 12 gave skills of −0.01 to 0.18 and a swing of open wells at a quarter to a half of the measured one). The per-well correlations
 the input tables were corrected; the scatter figure shows the current ones.
 
 | Region (rock, rain) | Store | Wells | Error, model / no change (m) | Skill | Swing, wells / model (m) |
 |---|---|---|---|---|---|
-| Basalt, 750–1000 mm | open wells | 49 | 4.6 / 5.1 | 0.08 | 5.9 / 1.8 |
-| Basalt, under 750 mm | open wells | 228 | 3.6 / 4.2 | 0.15 | 5.9 / 2.2 |
-| Granite-gneiss, 750–1000 mm | open wells | 24 | 3.1 / 3.5 | 0.10 | 4.5 / 1.9 |
-| Granite-gneiss, under 750 mm | open wells | 56 | 2.6 / 2.8 | 0.08 | 2.7 / 0.5 |
-| Schist-quartzite, 750–1000 mm | open wells | 7 | 3.4 / 3.4 | 0.01 | 3.1 / 0.3 |
-| Schist-quartzite, under 750 mm | open wells | 23 | 4.7 / 4.8 | 0.03 | 5.5 / 0.9 |
-| Sedimentary, under 750 mm | open wells | 8 | 3.8 / 3.8 | −0.01 | 3.5 / 0.6 |
-| Basalt, under 750 mm | borewells | 19 | 7.3 / 8.3 | 0.12 | 11.0 / 4.8 |
-| Granite-gneiss, under 750 mm | borewells | 17 | 3.7 / 4.0 | 0.07 | 3.7 / 1.5 |
-| Sedimentary, under 750 mm | borewells | 10 | 7.0 / 8.6 | 0.18 | 10.4 / 5.0 |
+| Basalt, 750–1000 mm | open wells | 49 | 4.6 / 5.1 | 0.09 | 5.9 / 4.4 |
+| Basalt, under 750 mm | open wells | 228 | 3.0 / 4.2 | 0.28 | 5.9 / 4.6 |
+| Granite-gneiss, 750–1000 mm | open wells | 24 | 2.7 / 3.5 | 0.24 | 4.5 / 4.2 |
+| Granite-gneiss, under 750 mm | open wells | 56 | 2.4 / 2.8 | 0.15 | 2.7 / 2.1 |
+| Schist-quartzite, 750–1000 mm | open wells | 7 | 3.1 / 3.4 | 0.11 | 3.1 / 1.8 |
+| Schist-quartzite, under 750 mm | open wells | 23 | 4.2 / 4.8 | 0.13 | 5.5 / 5.3 |
+| Sedimentary, under 750 mm | open wells | 8 | 3.8 / 3.8 | 0.00 | 3.5 / 2.1 |
+| Basalt, under 750 mm | borewells | 19 | 7.0 / 8.3 | 0.15 | 11.0 / 3.3 |
+| Granite-gneiss, under 750 mm | borewells | 17 | 3.8 / 4.0 | 0.05 | 3.7 / 1.6 |
+| Sedimentary, under 750 mm | borewells | 10 | 6.7 / 8.6 | 0.21 | 10.4 / 6.5 |
 
 *Error* is the root-mean-square error of the change in a well's level over a season (May to November, November to
 May), against the error of predicting no change at all. *Skill* is 1 minus their ratio: 0 is no better than "no
@@ -1028,13 +1028,18 @@ fewer than five wells are left out.
 
 What these show:
 
-1. *The model beats "no change" by a little, almost everywhere.* Skill is 0.08–0.19 in 7 of the 10 groups
-   with five wells or more (Figure @fig:perfreg a). It is best where there are most wells (basalt under 750 mm: 228
-   open wells, skill 0.15). In schist-quartzite open wells (30 wells) and the eight open wells in sedimentary rock
-   it is no better than predicting no change.
-2. *The seasonal swing of open wells is under-predicted in every group,* mostly at a quarter to a half of what the
-   wells show (basalt under 750 mm: 2.2 m against 5.9 m) and under 1 m in schist-quartzite (Figure
-   @fig:perfreg b). Per well, the mean monsoon change correlates at 0.51 with the measured one and the mean
+1. *The model beats "no change" everywhere but in one small group.* Skill is 0.09–0.28 for open wells in six of
+   seven groups with five wells or more (Figure @fig:perfreg a) and 0.05–0.21 for borewells. It is best where there
+   are most wells (basalt under 750 mm: 228 open wells, skill 0.28; it was 0.15 in step 12). The eight open wells in
+   sedimentary rock are no better than predicting no change, and basalt at 750–1,000 mm, the region whose November
+   level is too shallow (§9.1), has the lowest skill of the larger groups (0.09).
+2. *The seasonal swing of open wells is now three-fifths to nearly all of what the wells show* (basalt under 750
+   mm: 4.6 m against 5.9 m; granite-gneiss 750–1,000 mm 4.2 against 4.5; schist-quartzite under 750 mm 5.3 against
+   5.5; lowest in schist-quartzite at 750–1,000 mm, 1.8 against 3.1, and sedimentary, 2.1 against 3.5) (Figure
+   @fig:perfreg b). In step 12 it was a quarter to a half; the lower specific yield of the rock below the top zone,
+   the recharge factor and the timing of recharge closed most of the gap. Borewells are still under-predicted: a
+   third to three-fifths (basalt 3.3 m against 11.0 m). The sentences that follow in this item were written on
+   step 12 and are being replaced. Per well, the mean monsoon change correlates at 0.51 with the measured one and the mean
    dry-season change at 0.23 (Figure @fig:perfscatter, top). Borewells are mixed: close in two groups, three-fifths
    in one, near zero in two. The pilot tehsils showed the same (Appendix C.3). Three causes are
    possible and they are not yet separated: (i) for a district it has not seen, the model predicts the average of an
