@@ -123,6 +123,12 @@ def well_covariates(D):
     if len(jw):  # Jaldoot wells are open dug wells; depth and position in the MWS unknown (filled below)
         w = pd.concat([w, pd.DataFrame(dict(source="jaldoot", station_id=jw.station_id.values, uid=jw.uid.values,
                                             well_type="Dug Well", well=jw.well.values))], ignore_index=True)
+    if b49.TELE_DEEP:  # telemetric deep wells (09m): type and depth known; position and thickness filled below
+        tw = pd.read_csv(I / "wells_tele_deep_pilots.csv.gz", dtype={"station_id": str, "uid": str}) \
+            .drop_duplicates("station_id")
+        tw["well"] = tw.source + ":" + tw.station_id
+        tw["well_type"] = tw.well_type.fillna("Bore Well")
+        w = pd.concat([w, tw[["source", "station_id", "uid", "well_type", "well_depth_m", "well"]]], ignore_index=True)
     w = w[w.well.isin(D.ob.well)].drop_duplicates("well").set_index("well")
     w["dug"] = w.well_type.fillna("").str.lower().str.contains("dug").astype(float)
     w["log_depth"] = np.log(w.well_depth_m.clip(lower=2))
@@ -153,7 +159,7 @@ def well_covariates(D):
         w["non_plain"] = np.where(cl.isna() | (cl == 0), np.nan, (cl != 5).astype(float))
     for c in COV:
         w[c] = w[c].fillna(w.groupby("cls")[c].transform("median")).fillna(w[c].median())
-    ref = w[w.source != "jaldoot"]
+    ref = w[~w.source.isin(["jaldoot", "indiawris_tele"])]
     stats = {c: (ref[c].mean(), ref[c].std() or 1.0) for c in COV}
     for c in COV:
         w[c + "_z"] = (w[c] - stats[c][0]) / stats[c][1]
