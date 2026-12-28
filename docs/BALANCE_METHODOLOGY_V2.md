@@ -873,6 +873,14 @@ Each was a switch, tested in the same two tests.
   The lowest-cost start is the same as the default with districts left out and 0.06 m better in later years (90%
   range 0.02–0.10), with a storage gain of 15.6 mm a year; the other two starts put the deep storage at its bound.
   The wells do not choose between the two soil-water products; held for the final choice with the rain source.
+  *Repeated on step 18* (28 December; three starts; target 10.3 mm a year). Wells all / open / bore 3.67–3.72 /
+  3.21–3.23 / 5.97–6.21 m, later years 2.89–2.91, prior misfit 1.15–1.17, November median 3.30–3.33 m with 14.5–14.7%
+  of readings under 1 m, 441–463 MWS at the surface. The lowest-cost start against step 18, districts left out: all
+  wells +0.02 m (90% range 0.00 to +0.04), borewells +0.03 (−0.02 to +0.13), later years −0.01 (−0.03 to +0.01). The
+  storage gain stays at 28.7–29.3 mm a year (28.4 on step 18) although the target halved. So on step 18 the wells,
+  levels and drainage do not depend on which soil-water product corrects GRACE; and the storage gain is no longer
+  set by the GRACE target but by the recharge factor at its limit of 1.2 (see the recharge-factor item above), which
+  makes the gain a result of the recharge limit and not a measured quantity.
 - *Lateral flow in the deep store fitted* (three starts on the step-12 settings). Wells are the same as the default
   (districts left out 3.99–4.00 m, borewells 6.04–6.08; later years 3.03–3.05), but all three starts put the deep
   storage at its bound in every region and the misfit to the drainage prior rises to 1.18–1.29; the fitted deep
