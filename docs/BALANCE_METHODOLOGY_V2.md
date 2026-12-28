@@ -1824,7 +1824,7 @@ U6.1 is "Ready to discuss"; U1, U1.1, U1.2, U2, U3 and U3.1 are "Use with care" 
 *A family of fits, and agreement per output* (28 December). More than one fit passes the adoption rule, and they differ in
 ways the wells cannot judge. They are kept as a family instead of choosing one. A fit joins if it passes the rule of
 §5.6 for its side; the fits need not agree with each other. *Open-well side* (wells no worse than step 15 beyond
-noise, storage gain 9–35 mm, prior misfit at most 1.15, since step 18 at most 1.17, November median 2–5 m): the main fit E21m2 (top zone 4 m at
+noise, storage gain 9–35 mm, prior misfit at most 1.15, since step 18 at most 1.17, November median 2–5 m). The first family, of the morning of 28 December, on which the first table below was computed (the current members are given after it): the main fit E21m2 (top zone 4 m at
 three times the yield), E21k2 (5 m at three times), E21e2 (recharge fixed at the CGWB figure) and E21f1 (GRACE weight
 100). *Borewell side* (deep storage inside its bounds, lowest borewell error; both carry the November defect and
 answer borewell questions only): E20h2 and E20k3 (part of the rain recharge reaches the deep store directly). Fits
@@ -1865,10 +1865,34 @@ to 0.79 million m³), so U1, U1.2 and U2 go one step down to "Read the pattern, 
 the range. They agree on the fall after three droughts (0.36–0.38 m, 5%), the textile unit (2.05–2.13 m, 4%), the
 headroom (40 in all) and sugarcane (1.48–1.56 m, 5%), so U3 to U6 keep their labels and quote one number.
 
-*On step 18* the main fit has the taper and the other three open-well members do not yet, so the family is not like
-for like: spreads are 30% (May level, 5.9–8.0 m), 32% (November level) and 29% (best gain); the fall after three
-droughts (0.34–0.36 m, 6%), the textile unit (7%), headroom (0%) and sugarcane (7%) agree. The members are being
-refitted with the taper.
+*On step 18, with every open-well member refitted with the taper* (28 December, 20:30). Open-well side: E23c3 (main;
+top zone 4 m at three times), E23k51 (5 m at three times; wells 3.73 / 3.23 / 6.18, prior misfit 1.15, November
+median 3.98 m), E23f52 (GRACE weight 100; 3.78 / 3.26 / 6.34, 1.15, 4.37 m) and E23e52 (recharge fixed at the CGWB
+figure; 3.82 / 3.28 / 6.44, 1.17, 4.57 m); all are better than step 15 on open wells beyond noise (−0.13 to −0.18
+m). Borewell side unchanged (E20h2, E20k3). The members trade the two November measures: the main fit matches the
+median (3.29 m) with 15% of readings under 1 m; E23f52 and E23e52 match the share under 1 m (10% and 7%; measured
+9.6%) with a median about a metre too deep.
+
+| Output | Open-well side, 4 fits | Without the fixed-recharge member | Borewell side |
+|---|---|---|---|
+| Share of MWS agreeing within 10% (within 25%): rain recharge | 0% (100%) | 100% (100%) | 97% |
+| drainage to streams | 21% (58%) | 27% (68%) | 62% |
+| storage gain | 6% (35%) | 28% (60%) | 75% |
+| open-well level, November | 3% (29%) | 18% (43%) | 88% |
+| open-well level, May | 24% (73%) | 52% (77%) | 86% |
+| borewell level, November / May | 77% / 96% (93% / 100%) | 86% / 97% | 95% / 98% |
+| Same map class in every member: drought, open wells / borewells | 55% / 91% | 62% / 95% | 87% / 93% |
+| borewell headroom | 95% | 95% | 97% |
+| share of recharge that stays | 44% | 56% | 90% |
+| May depth, open wells / borewells | 74% / 99% | 80% / 99% | 93% / 99% |
+
+At the example MWS the four fits give: May open-well level 5.9–7.0 m (mid-range of 2017–24; spread 16%), November
+4.4–5.5 m (23%), best monsoon gain 0.64–0.85 million m³ (28%), textile unit 2.15–2.25 m (4%), sugarcane 1.54–1.61 m
+(4%), headroom 40 in all. The fall after three droughts is 0.32–0.41 m in three members and 1.04 m in E23e52, which
+takes U3 down a step at this MWS; its two-drought map value there (0.04 m) and its basin median (0.26 m against
+0.29–0.30) are in line with the others, so the 1.04 m is specific to the middle of its 40 parameter sets at this MWS
+and is to be checked. The result of the morning stands with like-for-like members: effects of a change agree within
+about 5%; depths, the yearly gain and the map of where recharge stays do not agree within 10%.
 
 *A basin map.* Checked as a whole:
 
