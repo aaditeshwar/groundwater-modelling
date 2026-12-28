@@ -1085,6 +1085,8 @@ and on a trend the wells do not yet confirm. The bands in §10 do not include an
 
 ### 9.1 Open issues
 
+*Closed on 28 December: wells shallower after droughts (rule Q4, U3.1).* On the main fit 270 MWS came out with open wells shallower, and 194 with borewells shallower, after two drought monsoons than after two normal ones. The cause was the test, not the balance: the map used one pair of years for the whole basin (2023 as the drought, 2024 as normal). In the MWS concerned 2023 was hardly a drought (rain recharge 0.78–0.86 of 2024's at the median, against 0.63 elsewhere; more than 2024's in 28–42% of them), and for 62% of all MWS the year of lowest recharge is 2018. The map now takes each MWS's own driest and most normal monsoon of 2017–24 (driest: 2018 in 45% of MWS, 2023 in 44%, 2017 in 10%); 41 MWS remain with open wells shallower and 13 with borewells shallower (0.9% and 0.3%; rule Q4 marks 32), and the median extra fall of open wells is 1.2 m (0.9 m with the basin pair), over 2 m in 1,131 MWS (25%). The U3.1 map goes from "Read the pattern, not the numbers" to "Use with care" (impossible values 0.7%, from 4.6%). Not like for like across MWS any more: the depth of each MWS's own worst monsoon differs, which is what a Gram Panchayat asks; and the water arriving from upstream in each MWS's own driest year is used, although upstream MWS may have had their driest year in another year. In the borewell fit (step 15) 87 MWS remain shallower.
+
 *Carried with the current main fit (E23c3).* (a) **The November level of the shallow store** matches the wells at the median: at the open-well MWS, 2017–2023 (2,266 readings, 401 wells, 366 MWS), measured median 3.29 m with 9.6% of readings under 1 m; modelled median 3.29 m with 15.1% under 1 m (step 15: 0.00 m, 55%). 439 of 4,515 MWS still stand at the surface in at least four of eight Novembers (step 16: 746; step 15: 2,275); rule S1 of §10.13 marks them. They are fed by CGWB's other-source recharge; where they hold wells the measured November level is 2.8 m against 0.0 m modelled. Outside them the model is about 0.6 m too deep in November, and the rank correlation of measured and modelled November depth across MWS is 0.36. What mended the level: a top zone of higher yield, recharge spread over the years, a recharge factor of 1.2 and the taper of other-source recharge (§6.2 steps 16 to 18, §6.4). (a2) **The deep storage coefficient is at its bound in every hard-rock region** and follows the bound when it is widened; borewells in districts left out are 0.22 m worse than in step 15 beyond noise. Borewell questions are answered from step 15. Open: a deep store that the borewell levels can pin. (b) Borewells in districts left out lean worse than in step 13 (inside noise). (c) The deep storage coefficient is poorly pinned: starts with nearly equal cost land near 0.04 or at 0.077. (d) The drainage prior and the ET-based irrigation estimate are still built on the satellite rain. (e) *Ponds and tanks have no volume.* The surface store is a water-spread share from land use; open-water evaporation and seepage are drawn from it without a check that the water is there, and all runoff is passed to streams although part of it fills ponds and tanks. A light pond store is planned: detected water polygons sorted into reservoirs (CWC storage), rivers (no store) and ponds and tanks; the water captured subtracted from the runoff passed to streams. The Water Bodies Census cannot give an area-to-volume relation: in Karnataka and Maharashtra its capacity does not follow its area (correlation −0.08 and 0.09; area median 1 with 39% zeros in Karnataka; capacity filled for 6% of rows in Maharashtra; units not stated and mixed). Volume is therefore taken as 0.5 × detected water area × a typical full depth by type (Maharashtra, where depth is filled for 90% of rows: tanks, ponds and lakes 4 m, reservoirs 6 m, conservation structures and check dams 3 m; where area, capacity and depth agree the volume is about half of area × depth). (f) *Rain on water.* The soil accounting gives rain less runoff less recharge to every cover per unit area, and water pixels sit in the cover "other", so rain on the water area is treated as soaking into soil; about 3 mm a year at the median MWS and 25 mm at the 90th percentile; it touches the soil closure, not the groundwater terms; to be corrected inside the pond store.
 
 1. *The drained storage of the deep store is not identified.* Fits that predict wells equally well, from different
@@ -1327,7 +1329,7 @@ commands are in its §3.
 | U1.2 this year | open wells: November 3.4 m (3.2–3.8), May 2026 5.6 m (5.2–5.8); borewells 8.0 and 9.8 m |
 | U2 monsoon gain | 0.6–0.9 million m³ in most years; 0.2 million m³ in 2018 and 0.4 in 2023; a gain in every year |
 | U3 borewells after 1, 2, 3 droughts | 0.12 (0.09–0.24), 0.23 (0.17–0.48), 0.34 (0.25–0.69) m lower in May |
-| U3.1 basin, two droughts | median extra fall: open wells 0.9 m, borewells 0.3 m; open wells over 2 m in 1,046 MWS (23%); wells shallower after the droughts in 209 MWS (4.6%, rule Q4) |
+| U3.1 basin, two droughts (each MWS's own driest monsoon) | median extra fall: open wells 1.2 m, borewells 0.35 m; open wells over 2 m in 1,131 MWS (25%); wells shallower after the droughts in 32 MWS (0.7%, rule Q4) |
 | U4 textile unit | borewells 1.00 m (0.96–1.64) after 8 years, 2.20 m (2.11–2.90) after 24; open wells 0.77 m (0.50–0.86) and 0.96 m (0.73–1.08) |
 | U4 dairy / tannery, borewells after 24 years | 0.67 m (0.64–0.89) / 0.37 m (0.35–0.48) |
 | U4 share of the draw met by less water draining to streams | textile and data centre 50%, sugar mill 47%, bottling 54%, dairy 55%, tannery 56% |
@@ -1889,9 +1891,10 @@ median (3.29 m) with 15% of readings under 1 m; E23f52 and E23e52 match the shar
 At the example MWS the four fits give: May open-well level 5.9–7.0 m (mid-range of 2017–24; spread 16%), November
 4.4–5.5 m (23%), best monsoon gain 0.64–0.85 million m³ (28%), textile unit 2.15–2.25 m (4%), sugarcane 1.54–1.61 m
 (4%), headroom 40 in all. The fall after three droughts is 0.32–0.41 m in three members and 1.04 m in E23e52, which
-takes U3 down a step at this MWS; its two-drought map value there (0.04 m) and its basin median (0.26 m against
-0.29–0.30) are in line with the others, so the 1.04 m is specific to the middle of its 40 parameter sets at this MWS
-and is to be checked. The result of the morning stands with like-for-like members: effects of a change agree within
+takes U3 down a step at this MWS. Checked: its best fit gives 0.26 m, like the others (0.33 m in the main fit); the
+1.04 m is the middle of its 40 equally good parameter sets, which spread from 0.26 m (10th percentile) to 5.9 m
+(90th), against 0.25–0.69 m in the main fit. With recharge held at the CGWB figure the wells leave the deep storage
+less well pinned, and rule L4 is right to lower the card. The result of the morning stands with like-for-like members: effects of a change agree within
 about 5%; depths, the yearly gain and the map of where recharge stays do not agree within 10%.
 
 *A basin map.* Checked as a whole:
@@ -1905,8 +1908,8 @@ about 5%; depths, the yearly gain and the map of where recharge stays do not agr
 | M5 | no well within 15 km, or a region without wells, in over 10% of the MWS | note |
 | M6 | class differs between the main fit and the comparison fit in over 30% of the MWS | one step down |
 
-On E23c3: the U3.1 map is "Read the pattern, not the numbers" (L2, and M1: 4.6% impossible values, to be
-hatched); U5.1 the same (L1, L2); the U6.1 map is "Ready to discuss" (lowered in 14% of the MWS; largest class 38%);
+On E23c3: the U3.1 map is "Use with care" (L2; M1: 0.7% impossible values since the map takes each MWS's own
+driest year, §9.1; 4.6% before); U5.1 the same (L1, L2); the U6.1 map is "Ready to discuss" (lowered in 14% of the MWS; largest class 38%);
 the U1 depth map is "Use with care" (L1; lowered in 17%). The share of variance between regions is 10% (U3.1), 9%
 (U5.1), 38% (U6.1) and 14% (U1). M6, the share of MWS whose class changes with the comparison fit (E23c1): 18%
 (U3.1), 8% (U5.1), 17% (U6.1), 9% (U1), all under the 30% threshold.
