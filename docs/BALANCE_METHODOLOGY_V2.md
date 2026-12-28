@@ -1816,6 +1816,12 @@ the members put the open-well level about a metre apart (the depth of the top zo
 Cards that answer "how much does this change it" can quote one number; cards that give a depth or a yearly gain quote
 the family's range. This matches rule L1 (absolute quantities one step down) and gives it a measured basis.
 
+*Applied to the example MWS* (script 82, `family=`): the four open-well fits differ by 20% on the May open-well level
+(6.6 to 8.0 m, mid-range of 2017–24), 25% on the November level (4.7 to 6.1 m) and 21% on the best monsoon gain (0.63
+to 0.79 million m³), so U1, U1.2 and U2 go one step down to "Read the pattern, not the numbers" and their cards quote
+the range. They agree on the fall after three droughts (0.36–0.38 m, 5%), the textile unit (2.05–2.13 m, 4%), the
+headroom (40 in all) and sugarcane (1.48–1.56 m, 5%), so U3 to U6 keep their labels and quote one number.
+
 *A basin map.* Checked as a whole:
 
 | | Check | Effect |

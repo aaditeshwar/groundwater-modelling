@@ -39,7 +39,7 @@ MAP RULES (a basin map as a whole):
 MWS whose numbers are withheld are to be drawn hatched on the map.
 
 Usage: python scripts/82_card_facts.py <run processed dir> mws=<uid> query=<name> [dir=data/processed]
-         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [out=<json>]
+         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [family=<card_facts json,...>] [family_tol=0.10] [out=<json>]
   needs in dir: query_<name>_*.csv/json (96), query_<name>_nr_*.csv, query_<name>_dq_*.csv, sanity_<RUN>.csv and
   sanity_<RUN>_<uid>.json (81); in the run dir: map_*.csv
 """
@@ -352,22 +352,6 @@ def basin(F):
 def main():
     F, P = facts()
     B = basin(F)
-    names = {"U1": "well depths", "U1.1": "the village account", "U1.2": "this year's levels", "U2": "rabi water", "U3": "droughts",
-             "U4": "a new factory", "U5": "more borewells", "U6": "works against a crop change", "U6.1": "where recharge stays"}
-    grp = {}
-    for k, nm in names.items():
-        lab = B["labels"][k]
-        key = "keep" if lab["here"] == lab["basin"] else lab["here"]
-        grp.setdefault(key, []).append(nm)
-    parts = []
-    if grp.get("keep"):
-        parts.append("the cards on " + ", ".join(grp["keep"]) + " keep their labels")
-    for key in ("Use with care", "For comparison only", "Read the pattern, not the numbers"):
-        if grp.get(key):
-            parts.append("the cards on " + ", ".join(grp[key]) + f" go down to '{key}'")
-    if grp.get("Not shown for this place"):
-        parts.append("the numbers on " + ", ".join(grp["Not shown for this place"]) + " should not be shown")
-    P["example_verdict"] = "For the example micro-watershed today: " + "; ".join(parts) + "."
     # Borewell questions are answered from two fits (bore=<card_facts json of the borewell fit>): both values are kept and
     # the sentence quotes the pair. Rule: if the two agree in words, say so; else give both.
     if ARGS.get("bore"):
@@ -392,6 +376,63 @@ def main():
             P["two_u6"] = ("Two versions of the model were run for borewells. " +
                            (f"Both say the sugarcane lowers the borewell level {w}." if same else f"The sugarcane lowers the borewell level {w}."))
         F["borewell_fit"] = two
+    # Rule L4 (2026-12-28): a family of fits that pass the adoption rule (family=<card_facts json of the other members>,
+    # comma separated; this run is a member). Per output: if the members agree within FAMILY_TOL (range over mean), one
+    # number is quoted; else the range is quoted and the card is read one step more cautiously.
+    if ARGS.get("family"):
+        tol = float(ARGS.get("family_tol", 0.10))
+        mem = [dict(run=RUNNAME, facts=F)] + [json.loads(Path(x).read_text()) for x in ARGS["family"].split(",") if x]
+        def spread(get):
+            v = [float(get(m["facts"])) for m in mem]
+            mean = sum(abs(x) for x in v) / len(v)
+            return min(v), max(v), ((max(v) - min(v)) / mean if mean > 0 else 0.0)
+        mid = lambda a, b: (lambda u: (u[a] + u[b]) / 2)
+        outs = {"U1": ("May open-well level", lambda x: mid("may_open_min", "may_open_max")(x["u1"]), "m"),
+                "U1.2": ("November open-well level", lambda x: mid("nov_open_min", "nov_open_max")(x["u1"]), "m"),
+                "U2": ("best monsoon gain", lambda x: x["u2"]["best_gain_m3"] / 1e6, "million cubic metres"),
+                "U3": ("fall after three droughts", lambda x: x["u3"]["droughts 2023,2023,2023"], "m"),
+                "U4": ("textile unit, borewells", lambda x: x["u4"]["textile_unit"]["bore_m"], "m"),
+                "U5": ("borewell headroom", lambda x: x["u5"]["headroom"], "borewells"),
+                "U6": ("sugarcane, borewells", lambda x: x["u6"]["cane_bore_fall_m"], "m")}
+        fam = dict(members=[m.get("run") for m in mem], tol=tol, outputs={})
+        for card, (what, get, unit) in outs.items():
+            try:
+                lo, hi, sp = spread(get)
+            except (KeyError, TypeError):
+                continue
+            ok = sp <= tol
+            fam["outputs"][card] = dict(what=what, min=round(lo, 2), max=round(hi, 2), spread=round(sp, 3), agree=ok)
+            if not ok:
+                lab = B["labels"][card]
+                if lab["here"] in LEVELS and LEVELS.index(lab["here"]) < len(LEVELS) - 1:
+                    lab["here"] = LEVELS[LEVELS.index(lab["here"]) + 1]
+                lab.setdefault("notes", []).append(f"Versions of the model that fit the wells equally well differ on this ({what}: {lo:g} to {hi:g} {unit}).")
+        o = fam["outputs"]
+        n = len(mem)
+        if "U1" in o:
+            a1, b1 = min(m["facts"]["u1"]["may_open_min"] for m in mem), max(m["facts"]["u1"]["may_open_max"] for m in mem)
+            a2, b2 = min(m["facts"]["u1"]["nov_open_min"] for m in mem), max(m["facts"]["u1"]["nov_open_max"] for m in mem)
+            P["fam_u1"] = (f"{n} versions of the model fit the wells equally well. Across them the open-well level here is {a2:.0f} to {b2:.0f} metres "
+                           f"in November and {a1:.0f} to {b1:.0f} metres in May. The picture shows one of them.")
+        if "U2" in o:
+            P["fam_u2"] = (f"Across {n} versions of the model that fit the wells equally well, the best monsoon adds {o['U2']['min']:.1f} to {o['U2']['max']:.1f} million cubic metres.")
+        F["family"] = fam
+    names = {"U1": "well depths", "U1.1": "the village account", "U1.2": "this year's levels", "U2": "rabi water", "U3": "droughts",
+             "U4": "a new factory", "U5": "more borewells", "U6": "works against a crop change", "U6.1": "where recharge stays"}
+    grp = {}
+    for k, nm in names.items():
+        lab = B["labels"][k]
+        key = "keep" if lab["here"] == lab["basin"] else lab["here"]
+        grp.setdefault(key, []).append(nm)
+    parts = []
+    if grp.get("keep"):
+        parts.append("the cards on " + ", ".join(grp["keep"]) + " keep their labels")
+    for key in ("Use with care", "For comparison only", "Read the pattern, not the numbers"):
+        if grp.get(key):
+            parts.append("the cards on " + ", ".join(grp[key]) + f" go down to '{key}'")
+    if grp.get("Not shown for this place"):
+        parts.append("the numbers on " + ", ".join(grp["Not shown for this place"]) + " should not be shown")
+    P["example_verdict"] = "For the example micro-watershed today: " + "; ".join(parts) + "."
     rep = dict(mws=MWS, run=RUNNAME, facts=F, phrases=P, **B)
     of = Path(ARGS.get("out", DIR / f"card_facts_{RUNNAME}_{MWS}.json"))
     of.write_text(json.dumps(rep, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
