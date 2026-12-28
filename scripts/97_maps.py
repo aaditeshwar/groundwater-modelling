@@ -141,6 +141,26 @@ def layer_drought(D, p, xy):
     # November-May inputs (rain, ET, pumping), so a wetter or drier dry season in the drought year does not count
     # as drought (first version: 27% of MWS came out shallower after the drought, from more March-May recharge in
     # 2023 than in 2024)
+    # local=1 (2026-12-28): the drought and the normal year are chosen for each MWS from its own kharif rain (driest
+    # of the years, and the one nearest its own normal), not one pair for the basin. WHY: with the basin's pair
+    # (2023, 2024) about 290 MWS came out shallower after the "drought": there 2023 was hardly a drought (rain
+    # recharge 0.78-0.86 of 2024 at the median against 0.63 elsewhere; in 28-42% of them 2023 had more recharge than
+    # 2024), and for 62% of all MWS the year of lowest recharge is 2018. Each MWS's own two years are copied into
+    # the basin's two year slots before the replays, and put back after.
+    LOCAL = ARGS.get("local", "0") == "1"
+    saved_all, dry_i, mid_i = {}, None, None
+    if LOCAL:
+        kra = np.where(np.isfinite(D.kratio), D.kratio, np.nan)
+        dry_i = np.where(np.isfinite(kra).any(axis=1), np.nanargmin(np.where(np.isfinite(kra), kra, np.inf), axis=1), dry)
+        mid_i = np.where(np.isfinite(kra).any(axis=1), np.nanargmin(np.where(np.isfinite(kra), np.abs(kra - 1.0), np.inf), axis=1), mid)
+        rows = np.arange(D.n)
+        for name, v in s95.year_arrays(D).items():
+            saved_all[name] = v.copy()
+            vd, vm = v[rows, dry_i].copy(), v[rows, mid_i].copy()
+            v[:, dry], v[:, mid] = vd, vm
+        log("local=1: drought and normal year per MWS; driest year, share of MWS: "
+            + ", ".join(f"{YEARS0[k]} {100 * (dry_i == k).mean():.0f}%" for k in sorted(set(dry_i.tolist())))
+            + f"; own kharif ratio in the drought year, median {np.nanmedian(kra[rows, dry_i]):.2f} (basin pair: {np.nanmedian(kra[:, dry]):.2f})")
     saved = {}
     for name, v in s95.year_arrays(D).items():
         if v.ndim == 3 and v.shape[2] == 3:
@@ -159,11 +179,14 @@ def layer_drought(D, p, xy):
         log(f"{case} replay done")
     for name, v0 in saved.items():
         getattr(D, name)[:, dry] = v0
+    for name, v0 in saved_all.items():
+        s95.year_arrays(D)[name][...] = v0
     hr = np.array([c == "hard_rock" for c in D.cls])
     d1 = (zz["drought"].dtw1 - zz["normal"].dtw1).values
     d2 = np.where(hr, (zz["drought"].dtw2 - zz["normal"].dtw2).values, np.nan)
-    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, drought_year=YEARS0[dry],
-                            normal_year=YEARS0[mid], may_dtw1_drought=zz["drought"].dtw1.values,
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls,
+                            drought_year=[YEARS0[k] for k in dry_i] if LOCAL else YEARS0[dry],
+                            normal_year=[YEARS0[k] for k in mid_i] if LOCAL else YEARS0[mid], may_dtw1_drought=zz["drought"].dtw1.values,
                             may_dtw1_normal=zz["normal"].dtw1.values, extra_drop_shallow_m=d1,
                             may_dtw2_drought=np.where(hr, zz["drought"].dtw2.values, np.nan),
                             may_dtw2_normal=np.where(hr, zz["normal"].dtw2.values, np.nan), extra_drop_deep_m=d2))
@@ -180,8 +203,10 @@ def layer_drought(D, p, xy):
                                  .astype(int).items()))
     if xy is not None:
         draw(xy, out.set_index("uid"), labels, ["#a1d99b", "#c6dbef", "#6baed6", "#2171b5", "#e6550d", "#7f2704"],
-             f"U3.1 drought sensitivity: extra fall of the May water table after two kharifs as dry as "
-             f"{YEARS0[dry]} against two as {YEARS0[mid]} (rest of the year as {YEARS0[mid]})", FIG / f"map_drought{TAG}.png",
+             ("U3.1 drought sensitivity: extra fall of the May water table after two kharifs as dry as each "
+              "micro-watershed's own driest of 2017-24, against two as its own most normal year" if LOCAL else
+              f"U3.1 drought sensitivity: extra fall of the May water table after two kharifs as dry as "
+              f"{YEARS0[dry]} against two as {YEARS0[mid]} (rest of the year as {YEARS0[mid]})"), FIG / f"map_drought{TAG}.png",
              [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Deep store (borewells, hard rock)")])
 
 
