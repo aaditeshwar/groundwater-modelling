@@ -359,6 +359,8 @@ def main():
         two = dict(run=O.get("run"))
         def pair(a, b, word=length):
             wa, wb = word(a), word(b)
+            if wa != wb and abs(a - b) <= 0.10 * (abs(a) + abs(b)) / 2:
+                wa = wb = word((a + b) / 2)  # within 10%: the two words differ only by rounding
             return (wa, True) if wa == wb else (f"{wa} in one and {wb} in the other", False)
         if "u4" in F and "u4" in OF:
             a_, b_ = F["u4"]["textile_unit"]["bore_m"], OF["u4"]["textile_unit"]["bore_m"]

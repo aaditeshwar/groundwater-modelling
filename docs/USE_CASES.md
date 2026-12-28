@@ -23,6 +23,8 @@ changes reach neighbours (lateral groundwater flow) and the MWS downstream (stre
 
 ## 1a. Which run and switches for each use-case, and why
 
+**Main fit since 28 December 2026, 17:50 IST: `E23b2`** = the `E21m2` switches plus `RO_ROOM=3` (CGWB other-source recharge tapers to nothing as the shallow water table reaches the ground; methodology §6.2 step 17). Comparison fit for M6: `E23b3`. Read `E23b2` for `E21m2` and `E23b3` for `E21m3` in the table below; the borewell fit stays `E20h2`. Family members for rule L4 (`82 family=`): `E21k2`, `E21e2`, `E21f1` (being refitted with `RO_ROOM=3`).
+
 **Two fits by question (28 December 2026, 11:20 IST).**
 
 | Question | Fit | Why |
