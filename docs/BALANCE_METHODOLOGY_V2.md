@@ -860,6 +860,29 @@ Each was a switch, tested in the same two tests.
   better (error 2.15 m against 2.20; 2.44 for no change), and mid-rainfall basalt does not move (48% of November
   readings under 1 m). Not adopted. *What it shows:* fitting the mid-season point lowers the count of MWS at the surface
   but raises the misfit to the gauge prior and the storage gain; on step 18 the two pull against each other.
+- *The drainage prior rebuilt on IMD rain* (29 December; `98_stage1.py --rain-file`; three starts on step 18). The
+  fit has read IMD rain since step 14, but its drainage prior (§5) was still built with the satellite rain. Rebuilt
+  with IMD rain for every MWS of the Krishna basin, the stage-1 model predicts gauges left out a little better
+  (error 0.94 in log units against 1.00; monsoon 0.86 against 1.00, rabi 0.86 against 0.92, summer 1.14 against
+  1.10; skill 0.70 against 0.66) and asks for less drainage at the 44 upper-Krishna nodes: a median of 0.92 times
+  the old prior in rabi and 0.70 times in summer, with the order of the nodes unchanged (rank correlation 0.95).
+
+  | | Wells all / open / bore (m) | Later (m) | Gain (mm) | Drainage (mm) | Misfit to the IMD-rain prior | Misfit to the satellite-rain prior | November median (m), under 1 m | MWS at the surface |
+  |---|---|---|---|---|---|---|---|---|
+  | step 18 (fitted to the satellite-rain prior) | 3.66 / 3.21 / 5.95 | 2.90 | 28.4 | 28.6 | 1.006 | 1.163 | 3.29, 15.1% | 439 |
+  | fitted to the IMD-rain prior, three starts | 3.65–3.73 / 3.18–3.21 / 5.98–6.29 | 2.89–2.90 | 30.1–31.2 | 26.9–27.4 | 1.043–1.053 | 1.211–1.222 | 3.24–3.36, 14.1–14.8% | 433–469 |
+  | November–January targets, weight 1 (item above) | 3.63–3.67 / 3.19–3.22 / 5.87–5.95 | 2.91–2.93 | 31.9–32.5 | 27.4–27.6 | 1.022–1.033 | 1.180–1.194 | 3.46–3.50, 13.2–14.1% | 322–366 |
+
+  The lowest-cost start against step 18, districts left out: all wells −0.02 m (90% range −0.04 to +0.01), open
+  wells −0.03 (−0.05 to −0.01), borewells +0.03 (−0.07 to +0.12); later years 0.00. *What it shows.* (a) As a
+  robustness test: the rain behind the prior hardly changes wells, levels or drainage. (b) Every fit, whichever
+  prior it was fitted to, lies closer to the IMD-rain prior (1.01–1.05) than to the satellite-rain one (1.16–1.22),
+  because the model drains less than either and the IMD-rain prior asks for less. Part of the misfit that the limit
+  of 1.17 was guarding was the prior's own rain. (c) The limit of 1.17 was set against the satellite-rain prior; on
+  the IMD-rain prior it screens out none of these fits. Which prior stands, and what the limit on it should be, is a
+  decision (put to the user on 29 December); until it is taken step 18 and the satellite-rain prior stand. The
+  misfit is the root mean square, in log units, of modelled against prior drainage at the nodes in rabi and summer;
+  it is not divided by the spread of 1.3 used to weight it.
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
   0.144–0.148 in all 11 regions, storage gain rises to 38–40 mm and the prior misfit to 1.17–1.24. Not adopted: the
   bound is not what holds the coefficient; the data do not identify it once the shallow store has a top zone. Open: a
