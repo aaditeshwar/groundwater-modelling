@@ -74,10 +74,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--basin", default="04")
     ap.add_argument("--max-gap", type=int, default=5)
+    ap.add_argument("--src", default="wris", help="folder under data/raw/streamflow holding <basin tag>/*.csv: wris "
+                    "(India-WRIS, measured) or guardian (77i: computed from telemetry levels; kept apart, never mixed)")
     a = ap.parse_args()
+    SRC = a.src
     I = ROOT / "data" / "interim"
     tag = f"basin_{a.basin}"
-    files = [f for f in sorted((ROOT / "data/raw/streamflow/wris" / tag).glob("*.csv")) if f.name != "stations.csv"]
+    files = [f for f in sorted((ROOT / "data/raw/streamflow" / SRC / tag).glob("*.csv")) if f.name != "stations.csv"]
     raw = pd.concat([pd.read_csv(f, usecols=["stationCode", "datatypeCode", "description", "dataValue", "dataTime", "unit"],
                                  dtype=str) for f in files], ignore_index=True)
     lines = [f"{tag}: {len(files)} files, {len(raw)} rows",
