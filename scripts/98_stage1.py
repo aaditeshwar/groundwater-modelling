@@ -152,6 +152,8 @@ def main():
                     "negatives are allowed) and add surface-water loss features from the waterbody spread (A8)")
     ap.add_argument("--spread", default="", help="waterbody spread per MWS (08b); default data/interim/"
                     "waterbody_spread_mws.csv.gz")
+    ap.add_argument("--rain-file", default="", help="IMD rain per MWS and fortnight for the whole basin (79, uid, date, "
+                    "imd_mm): used in place of CoRE's satellite rain; outputs get the suffix _imd (2026-12-29, robustness)")
     ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
                     "between them adds (plan A8)")
     a = ap.parse_args()
@@ -163,6 +165,15 @@ def main():
     f = pd.read_csv(I / f"mws_fortnight_basin{a.basin}.csv.gz", dtype={"uid": str},
                     usecols=["uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"])
     f = f.drop_duplicates(["uid", "date"])
+    if a.rain_file:
+        r = pd.read_csv(a.rain_file, dtype={"uid": str})
+        r["_d"], f["_d"] = r.date.astype(str).str[:10], f.date.astype(str).str[:10]
+        f = f.merge(r[["uid", "_d", "imd_mm"]], on=["uid", "_d"], how="left")
+        print(f"rain: IMD for {f.imd_mm.notna().mean():.0%} of MWS-fortnights; mean per fortnight CoRE "
+              f"{f.precip_mm.mean():.1f} mm, IMD {f.imd_mm.mean():.1f} mm", flush=True)
+        f["precip_mm"] = f.imd_mm.where(f.imd_mm.notna(), f.precip_mm)
+        f = f.drop(columns=["_d", "imd_mm"])
+        SFX += "_imd"
     f["d"] = pd.to_datetime(f.date)
     f["s"], f["wy"] = season(f.d)
     f = f[f.wy.isin([YEARS[0] - 1] + YEARS)]

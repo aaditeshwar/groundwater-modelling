@@ -78,7 +78,7 @@ def main():
     full = x.groupby("wy").date.nunique()
     full = full[full >= 25].index
     per = x[x.wy.isin(full)].groupby(["uid", "wy"])[["precip_mm", "imd_mm"]].sum().groupby("uid").mean().round(1)
-    per = per.rename(columns={"precip_mm": "core_mm_yr", "imd_mm": "imd_mm_yr"}).join(g.set_index("uid")[["lon", "lat", "aquifer_type"]])
+    per = per.rename(columns={"precip_mm": "core_mm_yr", "imd_mm": "imd_mm_yr"}).join(g.set_index("uid")[[c for c in ("lon", "lat", "aquifer_type") if c in g.columns]])
     per.to_csv(ROOT / "data/processed" / f"imd_vs_core_rain_{TAG}.csv")
     r = per.imd_mm_yr / per.core_mm_yr
     print(f"complete water years {list(full)}; per MWS mean yearly rain: CoRE median {per.core_mm_yr.median():.0f} "
