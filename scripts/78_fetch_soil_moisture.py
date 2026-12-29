@@ -44,6 +44,8 @@ if KEY is None:
     KEY = str(_k) if _k.exists() else None
 Y0, Y1 = int(ARGS.get("from", 2016)), int(ARGS.get("to", 2026))
 BOX = dict(lat0=14.75, lat1=19.5, lon0=73.0, lon1=78.5)  # around the upper Krishna; the basin mask is applied later
+if "box" in ARGS:  # box=lat0,lat1,lon0,lon1 for another sub-basin (2026-12-29)
+    BOX = dict(zip(("lat0", "lat1", "lon0", "lon1"), map(float, ARGS["box"].split(","))))
 RAW = ROOT / "data" / "raw" / "soil_moisture"
 DAYS = (1, 6, 11, 16, 21, 26)
 TOKEN_HOSTS = {"harmony.earthdata.nasa.gov"}
