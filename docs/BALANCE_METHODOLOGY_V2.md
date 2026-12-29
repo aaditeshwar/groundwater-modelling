@@ -879,8 +879,9 @@ Each was a switch, tested in the same two tests.
   prior it was fitted to, lies closer to the IMD-rain prior (1.01–1.05) than to the satellite-rain one (1.16–1.22),
   because the model drains less than either and the IMD-rain prior asks for less. Part of the misfit that the limit
   of 1.17 was guarding was the prior's own rain. (c) The limit of 1.17 was set against the satellite-rain prior; on
-  the IMD-rain prior it screens out none of these fits. Which prior stands, and what the limit on it should be, is a
-  decision (put to the user on 29 December); until it is taken step 18 and the satellite-rain prior stand. The
+  the IMD-rain prior it screens out none of these fits. Decided on 29 December: the IMD-rain prior is the drainage prior from now on, and the limit on its misfit is
+  1.10, that is 1.17 times the prior's own error on gauges left out (0.94), the same proportion as before (1.17 on
+  an error of 1.00). Step 18 passes it (1.006) and stays the main fit until a fit made to the new prior is adopted. The
   misfit is the root mean square, in log units, of modelled against prior drainage at the nodes in rabi and summer;
   it is not divided by the spread of 1.3 used to weight it.
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
