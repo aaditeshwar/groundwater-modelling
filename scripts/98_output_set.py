@@ -3,7 +3,7 @@
 
 Usage: python scripts/98_output_set.py <run dir, e.g. gw-var/E23c3> alt=<second start, e.g. gw-var/E23c1>
            mws=<uid> lane=<1|2|3|facts|all> [tehsil=Ramdurg] [suffix=_kru] [dry=<year> normal=<year>] [later_rmse=<m>]
-           [bore=<card_facts json>] [family=<json,json,..>] [family_maps=<dir,dir,..>] [print=1]
+           [bore=<card_facts json>] [family=<json,json,..>] [family_maps=<dir,dir,..>] [centres=<csv>] [print=1]
 
 WHY: until now the jobs were typed as chained commands on the NFS machine and recorded nowhere, so a change that
 touches many of them (the drought year of the example MWS, 29 December) could not be made in one place. This script
@@ -106,7 +106,8 @@ def lane3():
 def facts():
     P = f"{RUN}/data/processed"
     a = [f"alt={ALT}/data/processed"] + [f"{k}={ARGS[k]}" for k in ("later_rmse", "bore", "family", "family_maps") if k in ARGS]
-    return [[PY, "scripts/81_sanity_rules.py", P, f"mws={MWS}", f"query={q}"],
+    c = [f"centres={ARGS['centres']}"] if "centres" in ARGS else []  # 81: MWS centres of another sub-basin
+    return [[PY, "scripts/81_sanity_rules.py", P, f"mws={MWS}", f"query={q}", *c],
             [PY, "scripts/82_card_facts.py", P, f"mws={MWS}", f"query={q}", *a]]
 
 
