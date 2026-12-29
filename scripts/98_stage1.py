@@ -156,6 +156,8 @@ def main():
                     "(default data/interim/mws_fortnight_basin<basin>.csv.gz)")
     ap.add_argument("--rain-file", default="", help="IMD rain per MWS and fortnight for the whole basin (79, uid, date, "
                     "imd_mm): used in place of CoRE's satellite rain; outputs get the suffix _imd (2026-12-29, robustness)")
+    ap.add_argument("--no-write", action="store_true", help="print the in-range count and the nodes outside the "
+                    "training range; write no prior file (a check on an adopted sub-basin)")
     ap.add_argument("--in-range", action="store_true", help="write the prior only for node-seasons whose water-balance "
                     "and rain features lie inside the range of the training gauges (2026-12-29). WHY: the model is "
                     "log-linear, and at Western Ghats nodes of the upper Tungabhadra (IMD rain 2,000-3,400 mm) it "
@@ -392,6 +394,10 @@ def main():
     print(f"node-seasons inside the training range of {sorted(RNG)}: {int(P.in_range.sum())} of {len(P)}; nodes wholly "
           f"inside: {int((P.groupby('uid').in_range.min() == 1).sum())} of {P.uid.nunique()}; training ranges "
           + "; ".join(f"{c} {v[0]:.0f} to {v[1]:.0f}" for c, v in RNG.items()), flush=True)
+    if a.no_write:
+        print(P[P.in_range == 0].groupby("uid").agg(area_km2=("area_km2", "first"), seasons_out=("in_range", "size"),
+                                                    max_mm_day=("mm_day", "max")).to_string(), flush=True)
+        return
     if a.in_range:
         P.to_csv(I / f"stage1_prior_{a.sub}{SFX}_all.csv", index=False)
         P = P[P.in_range == 1]
