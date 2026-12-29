@@ -101,7 +101,12 @@ RULES = {
 def load():
     J = pd.read_csv(RUN / "jointw_pilots_mws.csv.gz", dtype={"uid": str})
     P = pd.read_csv(RUN / "jointw_params.csv").set_index("region")
-    rg = pd.read_csv(Path(ARGS.get("regions", ROOT / "data" / "interim" / "mws_regions_pilots.csv")),
+    # the regions the run was fitted with (REGIONS_FILE in its switches.json) unless regions= is given (30 Dec 2026)
+    try:
+        _rf = json.loads((RUN.parents[1] / "switches.json").read_text()).get("REGIONS_FILE") or "mws_regions_pilots.csv"
+    except Exception:  # noqa: BLE001
+        _rf = "mws_regions_pilots.csv"
+    rg = pd.read_csv(Path(ARGS.get("regions", ROOT / "data" / "interim" / _rf)),
                      dtype={"uid": str}).drop_duplicates("uid").set_index("uid").region
     f = RUN / "jointw_predictions_spatial.csv.gz"
     S = pd.read_csv(f, dtype={"uid": str}) if f.exists() else pd.DataFrame(columns=["uid", "ddtw", "pred", "well"])

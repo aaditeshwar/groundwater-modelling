@@ -23,7 +23,12 @@ try:
     apply_figure_style(sizes=(9, 8, 7))  # noqa: F821
 except NameError:
     plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.right": False})
-reg = pd.read_csv(ROOT / "data/interim/mws_regions_pilots.csv", dtype={"uid": str})[["uid", "region", "subtype"]]
+try:  # the regions the run was fitted with (30 Dec 2026)
+    import json as _json
+    _rf = _json.loads((RUN / "switches.json").read_text()).get("REGIONS_FILE") or "mws_regions_pilots.csv"
+except Exception:  # noqa: BLE001
+    _rf = "mws_regions_pilots.csv"
+reg = pd.read_csv(ROOT / "data/interim" / _rf, dtype={"uid": str})[["uid", "region", "subtype"]]
 sp = pd.read_csv(RUN / "data/processed/jointw_predictions_spatial.csv.gz", dtype={"uid": str, "station_id": str})
 sp = sp.merge(reg, on="uid", how="left")
 sp["store"] = np.where(sp.deep, "deep", "shallow")

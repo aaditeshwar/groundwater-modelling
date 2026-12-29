@@ -87,8 +87,19 @@ def mws_terms(run):
     B = B.rename(columns={"wyear": "year", "shallow_mm": "blue_shallow", "deep_mm": "blue_deep", "sw_mm": "blue_sw"})
     f = pd.read_csv(I / "mws_fortnight_pilots.csv.gz", dtype={"uid": str})
     f = f.drop_duplicates(["uid", "date"])  # an MWS that straddles tehsils is listed under each of them (found 27 Dec 2026): one row per MWS and date
+    # the run's own rain and runoff (30 Dec 2026: the village account read CoRE rain and unscaled runoff beside the
+    # recharge of a run fitted on IMD rain, because RAIN and RO_SCALE were taken from the environment only)
+    try:
+        import json as _json
+        import os as _os
+        _sw = _json.loads((run.parents[1] / "switches.json").read_text())
+        for _k in ("RAIN", "RAIN_FILE", "RO_SCALE"):
+            if _sw.get(_k) not in (None, "") and _k not in _os.environ:
+                _os.environ[_k] = str(_sw[_k])
+    except Exception:  # noqa: BLE001
+        pass
     import rainsrc
-    f = rainsrc.swap(f, I)  # RAIN=imd (rainsrc.py)
+    f = rainsrc.swap(f, I)  # RAIN=imd, RO_SCALE (rainsrc.py)
     d = pd.to_datetime(f.date)
     m = d.dt.month
     f["season"] = np.select([m.between(6, 10), (m >= 11) | (m <= 2)], ["K", "R"], "Z")
