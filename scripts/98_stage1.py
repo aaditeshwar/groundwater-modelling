@@ -156,6 +156,10 @@ def main():
                     "(default data/interim/mws_fortnight_basin<basin>.csv.gz)")
     ap.add_argument("--rain-file", default="", help="IMD rain per MWS and fortnight for the whole basin (79, uid, date, "
                     "imd_mm): used in place of CoRE's satellite rain; outputs get the suffix _imd (2026-12-29, robustness)")
+    ap.add_argument("--in-range", action="store_true", help="write the prior only for node-seasons whose water-balance "
+                    "and rain features lie inside the range of the training gauges (2026-12-29). WHY: the model is "
+                    "log-linear, and at Western Ghats nodes of the upper Tungabhadra (IMD rain 2,000-3,400 mm) it "
+                    "extrapolated to over 1,000 mm of baseflow a season, more than the rain; such values are not a prior")
     ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
                     "between them adds (plan A8)")
     a = ap.parse_args()
@@ -281,6 +285,9 @@ def main():
     feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
     print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
     X, y, gs = T[feats].values, T.y.values, T.gauge.values
+    # range of the water-balance and rain features over the training gauge-seasons (10% of the span allowed beyond)
+    RNG = {c: (T[c].min() - 0.1 * (T[c].max() - T[c].min()), T[c].max() + 0.1 * (T[c].max() - T[c].min()))
+           for c in ("wb0", "wb1", "wb2", "p0") if c in T}
     # leave one gauge out, choosing alpha
     best = None
     for alpha in [0.1, 1.0, 3.0, 10.0, 30.0, 100.0]:
@@ -376,10 +383,18 @@ def main():
             x = row.to_dict()
             x.update({f"s_{SEAS[k]}": float(s == k) for k in range(3)})
             mu = float(fit(np.array([[x[c] for c in feats]]))[0])
+            inr = all(RNG[c][0] <= x[c] <= RNG[c][1] for c in RNG)
 
             out.append(dict(uid=u, area_km2=round(A), year=wy, season=SEAS[s], mean_log=round(mu, 3),
-                            sigma_log=round(sig.get(s, rmse), 3), mm_day=round(max(np.exp(mu) - EPS, 0.0), 4)))
+                            sigma_log=round(sig.get(s, rmse), 3), mm_day=round(max(np.exp(mu) - EPS, 0.0), 4),
+                            in_range=int(inr)))
     P = pd.DataFrame(out)
+    print(f"node-seasons inside the training range of {sorted(RNG)}: {int(P.in_range.sum())} of {len(P)}; nodes wholly "
+          f"inside: {int((P.groupby('uid').in_range.min() == 1).sum())} of {P.uid.nunique()}; training ranges "
+          + "; ".join(f"{c} {v[0]:.0f} to {v[1]:.0f}" for c, v in RNG.items()), flush=True)
+    if a.in_range:
+        P.to_csv(I / f"stage1_prior_{a.sub}{SFX}_all.csv", index=False)
+        P = P[P.in_range == 1]
     P.to_csv(I / f"stage1_prior_{a.sub}{SFX}.csv", index=False)
     print(f"prior at {P.uid.nunique()} nodes of {a.sub} (>= {a.node_km2:.0f} km2, upstream inside {a.sub}); "
           f"note: dam share set to 0 at nodes (natural baseflow); written stage1_prior_{a.sub}{SFX}.csv")

@@ -424,6 +424,12 @@ DIS_D0 = os.environ.get("DIS_D0", "0") == "1"  # drainage never takes the table 
 #   Recharge timing follows soil spill below the root zone from 62 run with ROOT_SCALE (default 2), the deeper root
 #   zone the audit pointed to; the recharge amount stays at the CGWB block value.
 #   Drainage is capped by the telemetric recession (DIS_CAP is switched on with CLOSED).
+# DIS_CAP_WET=<x> (2026-12-29; default 1: no change): the drainage cap is multiplied by x in the regions of the
+# wettest rainfall band (P>1000). WHY: the cap comes from the winter fall of shallow wells on the Deccan plateau. At
+# the three undammed Tunga gauges (Western Ghats, IMD rain 2,000-3,400 mm) measured baseflow is 290-380 mm in
+# November-February, about 2.5-3 mm/day, against a cap of 0.27-0.55 mm/day: there the cap, not the data, set the
+# drainage (97% of MWS-seasons at the cap), and the model drained an eighth of what the gauges measure.
+DIS_CAP_WET = float(os.environ.get("DIS_CAP_WET", "1"))
 CLOSED = os.environ.get("CLOSED", "0") == "1"
 ROOT_SCALE = os.environ.get("ROOT_SCALE", "2")
 if CLOSED:
@@ -557,6 +563,7 @@ def load():
     D.state = info.state.reindex(uids).values if "state" in info else np.array([""] * len(uids), dtype=object)
     D.subtype = reg.subtype.reindex(uids).values
     D.region = reg.region.reindex(uids).values
+    D.wet_band = np.array([str(r).endswith("P>1000") for r in D.region])
     D.cls = np.where(D.subtype == "alluvium", "alluvium", "hard_rock")
     ny, ns = len(YEARS), 3
     yi = {y: i for i, y in enumerate(YEARS)}
@@ -1229,6 +1236,8 @@ def simulate(D, p, keep=False):
     T = np.exp(p["logT"])
     if DIS_CAP:
         D.dis_cap = np.array([FALL_M_MONTH.get(t, 0.185) for t in D.subtype]) * p["sy1"] * 1000 / 30.0
+        if DIS_CAP_WET != 1.0:
+            D.dis_cap = D.dis_cap * np.where(D.wet_band, DIS_CAP_WET, 1.0)
     d1, d2 = D.d1_0.copy(), D.d2_0.copy()
     d2y, cum2 = d2.copy(), np.zeros(n)  # DUAL_S2: deep head at the start of the water year, cumulative dS2
     ymean2 = np.zeros(n)  # DUAL_ADD: running mean of the deep store's net yearly change (mm)
