@@ -26,7 +26,8 @@ from shapely import contains_xy
 ROOT = Path(sys.argv[1])
 ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 SUB = ARGS.get("sub", "KRU")
-RAW, I, P = ROOT / "data/raw/soil_moisture", ROOT / "data/interim", ROOT / "data/processed"
+# raw=<folder>: the soil-moisture grids of another clone (they cover a box, so one download serves neighbours)
+RAW, I, P = Path(ARGS["raw"]) if "raw" in ARGS else ROOT / "data/raw/soil_moisture", ROOT / "data/interim", ROOT / "data/processed"
 poly = gpd.read_file(I / f"locator_{SUB}.gpkg", layer="sub").to_crs(4326).union_all()
 
 

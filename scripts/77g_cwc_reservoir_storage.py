@@ -35,9 +35,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root", nargs="?", default=str(Path(__file__).resolve().parents[1]))
     ap.add_argument("--area-km2", type=float, default=54533.0)
+    ap.add_argument("--sub", default="KRU", help="sub-basin code in the output names (2026-12-29: other sub-basins)")
+    ap.add_argument("--reservoirs", default="", help="for another sub-basin: NAME=Label,NAME=Label as printed in the "
+                    "bulletins (upper case), in place of the upper-Krishna list")
+    ap.add_argument("--bulletins", default="", help="folder with pdf/ (default <root>/data/raw/reservoirs/cwc_bulletins)")
     a = ap.parse_args()
     root = Path(a.root)
-    B = root / "data/raw/reservoirs/cwc_bulletins"
+    B = Path(a.bulletins) if a.bulletins else root / "data/raw/reservoirs/cwc_bulletins"
+    names, row = NAMES, ROW
+    if a.reservoirs:
+        names = dict(x.split("=", 1) for x in a.reservoirs.split(","))
+        row = re.compile(r"(" + "|".join(re.escape(k) for k in names) + r")[^\d\n]{0,25}?" + NUM + r"\s*" + NUM +
+                         r"\s*(\d\.\d{3})\s*(\d\.\d{3})\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})", re.I)
     import pdfplumber
     import logging
     logging.getLogger("pdfminer").setLevel(logging.ERROR)
@@ -46,8 +55,8 @@ def main():
         with pdfplumber.open(pdf) as doc:
             txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)
         seen = set()
-        for m in ROW.finditer(txt):
-            nm = NAMES[m.group(1).upper()]
+        for m in row.finditer(txt):
+            nm = names[m.group(1).upper()]
             if nm in seen:
                 continue  # the first table only
             frl, lev, cap, sto = (float(m.group(k)) for k in (2, 3, 4, 5))
@@ -57,7 +66,7 @@ def main():
             rows.append(dict(date=pd.Timestamp(pdf.stem), reservoir=nm, frl_m=frl, level_m=lev, capacity_bcm=cap,
                              storage_bcm=sto))
     d = pd.DataFrame(rows)
-    d.to_csv(B / "storage.csv", index=False)
+    d.to_csv((B / "storage.csv") if a.sub == "KRU" else root / f"data/interim/reservoir_storage_{a.sub}.csv", index=False)
     print(f"{len(d)} rows from {d.date.nunique()} bulletins; reservoirs: " +
           ", ".join(f"{k} {v}" for k, v in d.reservoir.value_counts().items()))
     print("capacity (BCM):", d.groupby("reservoir").capacity_bcm.median().round(3).to_dict())
@@ -75,9 +84,10 @@ def main():
     bymon = am[am.reservoir.isin(full)].pivot_table(index=["year", "month", "date"], columns="reservoir",
                                                     values="storage_bcm").dropna().sum(axis=1)
     mon = bymon.groupby(level=["year", "month"]).mean().unstack("month")
-    if 2022 in mon.index and np.isnan(mon.loc[2022, 4]):
+    if a.sub == "KRU" and 2022 in mon.index and np.isnan(mon.loc[2022, 4]):
         mon.loc[2022, 4] = float(np.mean(APRIL_2022_TOTAL_BCM))
-    print("\nsum of the seven, by month (BCM):")
+    # another sub-basin: April 2022 has no bulletins, so 2022 rests on May alone (printed below)
+    print(f"\nsum of the {len(full)} reservoirs, by month (BCM):")
     print(mon.round(3).to_string())
     tot = mon.mean(axis=1)
     oc = d[d.date.dt.month == 10].copy()
@@ -91,19 +101,19 @@ def main():
     Y["change_mm"] = mm(Y.change_bcm)
     Y["october_bcm"] = Y.water_year.map(octot)
     Y["within_year_mm"] = mm(Y.october_bcm - Y.apr_may_start_bcm)
-    Y.round(3).to_csv(root / "data/processed/reservoir_KRU_yearly.csv", index=False)
+    Y.round(3).to_csv(root / f"data/processed/reservoir_{a.sub}_yearly.csv", index=False)
     print("\nwater year = April-May of that year to April-May of the next:")
     print(Y.round(3).to_string(index=False))
     print(f"\nchange_mm: mean {Y.change_mm.mean():+.1f}, sd {Y.change_mm.std():.1f}, largest {Y.change_mm.abs().max():.1f}; "
           f"filling within a year: median {Y.within_year_mm.median():.0f} mm")
-    g = root / "data/interim/grace_KRU_yearly.csv"
+    g = root / f"data/interim/grace_{a.sub}_yearly.csv"
     if g.exists():
         G = pd.read_csv(g)
         G["reservoir_mm"] = G.year.map(Y.set_index("water_year").change_mm)
         G["dtws_all_mm"] = G.dtws_mm
         G["dtws_mm"] = (G.dtws_all_mm - G.reservoir_mm.fillna(0)).round(1)  # years without bulletins: unchanged
-        G.round(2).to_csv(root / "data/interim/grace_KRU_yearly_nores.csv", index=False)
-        print("\nGRACE target without the reservoirs (grace_KRU_yearly_nores.csv):")
+        G.round(2).to_csv(root / f"data/interim/grace_{a.sub}_yearly_nores.csv", index=False)
+        print(f"\nGRACE target without the reservoirs (grace_{a.sub}_yearly_nores.csv):")
         print(G.round(1).to_string(index=False))
         k = G[G.reservoir_mm.notna()]
         print(f"years with bulletins: mean change, all water {k.dtws_all_mm.mean():+.1f} mm; reservoirs "
