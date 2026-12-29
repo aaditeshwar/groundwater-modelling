@@ -35,7 +35,7 @@ for n, ax in zip((1, 2, 3), axs):
     for xi, y in zip(x, seq):
         ax.text(xi, -0.06, str(y), transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8.5,
                 color="#c0622b" if (xi > len(BEFORE) and xi <= len(BEFORE) + n) else "#51626b")
-    ax.set_title(f"{n} drought year{'s' if n > 1 else ''} in a row" + (" (orange: the monsoon of {DRY}, put in again)" if n == 1 else ""),
+    ax.set_title(f"{n} drought year{'s' if n > 1 else ''} in a row" + (f" (orange: the monsoon of {DRY}, put in again)" if n == 1 else ""),
                  loc="left")
     ax.set_ylabel("Monsoon rain, mm")
     ax.set_xlim(0.3, len(BEFORE) + 3 + len(AFTER) + 0.7)
