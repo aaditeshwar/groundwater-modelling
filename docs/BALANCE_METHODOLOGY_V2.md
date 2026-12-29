@@ -2249,7 +2249,25 @@ The GRACE target by water year (2019 to 2024): all water +118.1, +124.7, +169.1,
 
 The storage gain also shows what the upper Krishna showed: the model does not follow GRACE year by year (2023: −5 mm modelled against −147).
 
-*Being tried:* T3 (regions on IMD rain, prior inside the training range) and T4 (T3 with the higher cap in the wettest class), three starts each. Their prior misfit is counted on fewer node-seasons than T1's and is not comparable with it.
+*With the three changes* (T3: regions on IMD rain and the prior inside the training range; T4: T3 with the cap ten times higher in the wettest class; three starts each). The prior misfit is counted on the 238 rabi and summer node-seasons inside the training range; on these T1 scores 1.24.
+
+| | T1 (start 1) | T3 | T4 |
+|---|---|---|---|
+| Wells all / open / bore, districts left out (m) | 3.73 / 2.85 / 6.89 | 4.48–4.55 / 2.93–2.95 / 9.31–9.56 | 4.45–4.63 / 2.93–2.99 / 9.25–9.71 |
+| Later years (m) | 2.84 | 2.92–2.94 | 2.88–2.91 |
+| Storage gain (mm a year; limit 15.2–60.8) | 50.1 | 47.9–49.0 | 32.7–36.0 |
+| Prior misfit, in range (limit 1.10) | 1.24 | 1.06–1.11 | 0.98–1.05 |
+| Drainage (mm a year) | 37 | 42–43 | 54–58 |
+| November median (m), under 1 m (measured 3.92 m, 9.3%) | 3.59, 23.7% | 3.88–3.91, 12–14% | 2.37–2.89, 15–27% |
+| MWS at the surface | 191 | 134–152 | 134–183 |
+| Wet-class MWS-seasons at the drainage cap, Nov–Feb / Mar–May | 89 / 74% | 89–90 / 78–82% | 0 / 0% |
+| Tunga gauges, Nov–Feb baseflow modelled (measured 286–382 mm) | 33 | 33 | 118–200 |
+| Share of shallow pumping from the deep store (f) | 0.01–0.18 | 0.92–0.95 | 0.86–0.89 |
+| Borewell test set (133 stations): skill against no change | +0.09 | | −0.05 (start 3) |
+
+*What it shows.* (a) The cap was what held the Ghats drainage down: with it raised, no wet MWS-season sits at it, the November–February baseflow at the gauges rises from a tenth to 41–54% of the measured, and the prior misfit and the storage gain come inside their limits. Something else still limits drainage there (not yet identified). (b) The regions on IMD rain bring the share of November readings under 1 m from 24% to 12–14% (measured 9.3%). (c) But with those regions the borewells of the fit are predicted worse by 2.4–2.8 m, and the pumping share f flips from near 0 to near 1, the pattern of the upper Bhima. Against T1 the best T4 start is worse beyond noise with districts left out (all wells +0.88 m, 90% range +0.12 to +1.88; open +0.11, +0.05 to +0.17; deep +2.80, +0.24 to +5.65), within noise on later years, and against the plainer T2 within noise on every well test. On the telemetric stations both get the direction of the seasons right (T4: −3.77 m over the monsoon and +3.55 after, measured −4.40 and +5.71), but T4 swings four times too much in wet granite, and its skill is −0.05 against +0.09 for T1. By region T4 is too shallow in November in schist at 750–1,000 mm (median 0.65 m against 2.50 measured) and wet granite (1.73 against 4.21).
+
+*Decision so far.* None adopted: T1 fails the prior, T4 fails the wells against T1. *Being tried:* T5, T4 with the pumping share capped at 0.2 (`F_MAX`), to see whether the flip of f is what cost the borewells. The GRACE target with ERA5 soil instead of GLDAS is 27.7 mm a year against 38.0: the limit on the gain would then be 11–44, which T4 meets and T1 and T3 do not.
 
 
 *Family on B1* (two starts each; scored 29 December). Top zone 5 m: 3.17 / 2.98 / 8.54 m, gain 21.8, November median 3.68 m, 104 MWS at the surface. GRACE weight 100: 3.19–3.20 / 3.01–3.02 / 8.49–8.51 m, gain 20.7–21.3, November 4.12–4.15 m, 63–66 MWS. Recharge fixed at the CGWB figure: 3.21 / 3.02 / 8.65 m, gain 5.5–5.6 mm, November 4.40 m, 57–63 MWS; its gain is below the limit of 8.4 mm in both starts, so it is reported and not counted as a member here (in the upper Krishna it passes). The family of the upper Bhima is the main fit, the top-zone member and the GRACE member.
