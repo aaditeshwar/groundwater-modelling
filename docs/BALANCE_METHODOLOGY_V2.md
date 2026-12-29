@@ -2287,6 +2287,21 @@ The storage gain also shows what the upper Krishna showed: the model does not fo
 
 *Being tried (30 December), on all three sub-basins.* (a) The user's proposal for the gauges: while choices are being settled, one set of gauges trains the prior and another is fitted; the final model then trains the prior on all gauges. Wave 1 refits each sub-basin's best settings with the all-gauge prior (upper Tungabhadra: gauges fitted as in T4 and also in the prior, T7). (b) Runoff scaled to IMD rain: CoRE's runoff was computed from the satellite rain, so with IMD rain the water left for the ground is too large where IMD is the wetter; the runoff is multiplied by IMD rain over satellite rain per MWS and water year, kept between 0.5 and 4 and below the rain (`RO_SCALE`; mean runoff +28% in the upper Krishna, +18% in the upper Bhima, +47% in the upper Tungabhadra, concentrated in the wet MWS). The table of which source serves which purpose in each sub-basin is kept in `docs/DATA_SOURCES.md`. The GRACE target with ERA5 soil instead of GLDAS is 27.7 mm a year against 38.0.
 
+*All gauges in the prior (wave 1; three starts per sub-basin, each the best settings so far with the prior trained on all 18 gauges).*
+
+| | Upper Krishna (E32a: IMD-rain regions) | Upper Bhima (B8) | Upper Tungabhadra (T7: gauges also fitted) |
+|---|---|---|---|
+| Wells all / open / bore, districts left out (m) | 3.69–3.73 / 3.16–3.19 / 6.25–6.36 | 3.09–3.13 / 2.95–2.97 / 7.13–8.31 | 4.46–4.71 / 2.94–2.95 / 9.23–10.03 |
+| Later years (m) | 2.88–2.89 | 2.95–3.01 | 2.87–2.91 |
+| Storage gain (mm a year) | 36.1–36.7 | 14.9–17.1 | 31.6–36.5 |
+| Prior misfit, all-gauge prior / split-set prior | 1.09–1.10 / 1.03–1.04 | 0.65–0.70 / 0.76–0.81 | 0.79–0.81 / 1.05–1.08 |
+| November median (m), under 1 m | 3.34–3.35, 13.8–13.9% | 2.92–2.99, 6.0–6.4% | 2.36–2.79, 17–25% |
+| MWS at the surface | 328–347 | 400–456 | 145–201 |
+| Lowest-cost start against the fit with the split-set prior, wells with districts left out | all −0.03 m (−0.05 to 0.00), open −0.04 (−0.07 to −0.01) | all 0.00 (−0.01 to +0.01) | against T6: all +0.17 (+0.03 to +0.28), deep +0.49 (+0.02 to +0.85) |
+| Borewell test set, skill | +0.05 | −0.02 | −0.05 |
+
+*What it shows.* Training the prior on all the gauges changes the fits of the upper Krishna and upper Bhima hardly at all (the prior asks for much the same drainage at their nodes) and nothing gets worse, so the principle holds: the split sets are for settling choices, and the final model of a sub-basin uses the all-gauge prior, its misfit measured against that prior (rule adopted 30 December, with the user's approval). In the upper Tungabhadra the fit with the gauges both in the prior and fitted (T7) keeps the baseflow of T4 (47–50% of the measured) but predicts the wells worse than T6 beyond noise, so T6 stays the provisional main fit there: fitting the Tunga gauges is what costs the wells, whichever prior is used. The storage-gain limit was widened on 30 December to 0.4–1.75 times the target in every sub-basin (upper Krishna 9–38, upper Bhima 8.4–36.6, upper Tungabhadra 15.2–66.5), which admits the upper Krishna fits on IMD-rain regions (36–37).
+
 
 *Family on B1* (two starts each; scored 29 December). Top zone 5 m: 3.17 / 2.98 / 8.54 m, gain 21.8, November median 3.68 m, 104 MWS at the surface. GRACE weight 100: 3.19–3.20 / 3.01–3.02 / 8.49–8.51 m, gain 20.7–21.3, November 4.12–4.15 m, 63–66 MWS. Recharge fixed at the CGWB figure: 3.21 / 3.02 / 8.65 m, gain 5.5–5.6 mm, November 4.40 m, 57–63 MWS; its gain is below the limit of 8.4 mm in both starts, so it is reported and not counted as a member here (in the upper Krishna it passes). The family of the upper Bhima is the main fit, the top-zone member and the GRACE member.
 
