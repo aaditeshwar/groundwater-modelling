@@ -14,7 +14,8 @@ Reads   data/interim/wells_tele_deep_pilots.csv.gz   (09m)
                                                       without the KAGW prefix, is among them is left out)
         <run>/data/processed/jointw_pilots_mws.csv.gz (the fit's deep-store depth dtw2 at the end of each season)
 Writes  <run>/data/processed/borewell_test_set.csv: per span (May-November, November-May) and region: changes, wells,
-        error of the model, of "no change" and of the span's median change (m), correlation, medians; printed.
+        error of the model, of "no change" and of the span's median change (m; root mean square, and mean absolute, which
+        a few very large changes at pumped stations do not dominate), correlation, medians; printed.
 The model value is the change of the MWS's deep-store depth over the span, with no well factor.
 """
 import sys
@@ -36,6 +37,7 @@ def main():
     twin = t.station_id.isin(have) | t.station_id.str.replace(r"^KAGW", "", regex=True).isin(have)
     n_all = t.station_id.nunique()
     t = t[~twin]
+    t = t[~(t.well_depth_m.notna() & (t.dtw_m > t.well_depth_m + 2))]  # deeper than the well: as the fit's own check
     m = pd.read_csv(RUN / "data/processed/jointw_pilots_mws.csv.gz", dtype={"uid": str},
                     usecols=["uid", "year", "season", "dtw2"])
     d2 = m.set_index(["uid", "year", "season"]).dtw2
@@ -66,6 +68,8 @@ def main():
             continue
         out.append(dict(span=span, region=region, changes=len(x), wells=x.station_id.nunique(),
                         rmse_model=rm(x.model - x.obs), rmse_no_change=rm(x.obs), rmse_span_median=rm(x.obs - x.obs.median()),
+                        mae_model=float((x.model - x.obs).abs().mean()), mae_no_change=float(x.obs.abs().mean()),
+                        mae_span_median=float((x.obs - x.obs.median()).abs().mean()),
                         r=float(np.corrcoef(x.obs, x.model)[0, 1]) if x.model.std() > 0 else np.nan,
                         median_obs=float(x.obs.median()), median_model=float(x.model.median())))
     o = pd.DataFrame(out).drop_duplicates(["span", "region"]).round(2)
