@@ -2226,6 +2226,31 @@ The GRACE target by water year (2019 to 2024): all water +118.1, +124.7, +169.1,
 
 *Limits for the upper Tungabhadra.* Storage gain 15.2–60.8 mm a year (0.4 to 1.6 times the target); November median of the open wells 2.4–5.9 m; prior misfit at most 1.10.
 
+*First fits* (T1: the step-19 settings of the upper Krishna; T2: the plainer variant without the top zone, the recharge mix, the room limit and the January changes; three starts each).
+
+| | T1 | T2 |
+|---|---|---|
+| Wells all / open / bore, districts left out (m) | 3.73–3.80 / 2.85–2.91 / 6.89–7.01 | 4.01–4.09 / 3.06–3.12 / 7.37–7.61 |
+| Later years (m) | 2.84–2.86 | 2.94–3.08 |
+| Storage gain (mm a year; limit 15.2–60.8) | 50.1–53.1 | 53.2–59.1 |
+| Prior misfit (limit 1.10) | 2.01–2.06 | 1.94–1.96 |
+| Drainage / spill / other recharge (mm a year) | 37 / 3–4 / 40–41 | 39–48 / 39–62 / 60 |
+| November median (m), under 1 m (measured 3.92 m, 9.3%) | 3.37–3.59, 23–26% | 0.00–0.19, 55–66% |
+| MWS at the surface (of 2,295) | 183–247 | 737–1,258 |
+| Baseflow at the three Tunga gauges, modelled over measured | 0.12 | 0.12–0.13 |
+
+*What transfers.* As in the upper Bhima, the step 16–19 choices are what keeps the open wells off the surface: without them the November median is at the ground. The wells are fitted as well as in the upper Krishna (open wells 2.85 m against 3.22 m). Deep storage is at its bound again and the share of shallow pumping taken from the deep store is near zero (the opposite of the upper Bhima).
+
+*What does not, and why.* Neither fit is adopted: the prior misfit is twice the limit, and the baseflow at the gauges is an eighth of the measured. Three causes were found, all from the Western Ghats part of the basin, which the upper Krishna has only at its edge.
+
+1. *The prior extrapolates.* The stage-1 regression is log-linear in the season's rain and water balance. Its training gauges have at most about 14 mm a day of season rain; the Ghats nodes of the Tungabhadra have IMD rain of 2,000–3,400 mm a year. There the prior asks for 600 to over 2,000 mm of baseflow in a season (at worst 40,052 mm), more than the rain: 35 of 315 node-seasons exceed 1,000 mm, against a maximum of 184 mm in the upper Krishna. Such values are not a prior. *Change:* the prior is written only for node-seasons whose rain and water-balance features lie within the training range, 10% of the span allowed beyond (`98_stage1.py --in-range`): 354 of 462 node-seasons remain, at all 21 nodes, with a largest value of 436 mm.
+2. *The rainfall classes were on the wrong rain.* The regions (rock by rainfall class) were formed on the satellite rain, as in the upper Krishna. In the Ghats IMD rain is 2.3 to 2.9 times the satellite rain (basin mean 1,255 against 761 mm), so MWS with 2,000 mm of rain shared a region, and so its coefficients, with MWS of 850 mm. *Change:* regions on IMD rain (`09f RAIN=imd`): 875 MWS are then over 1,000 mm, against 139.
+3. *The drainage cap binds.* Dry-season drainage is capped at the winter fall of shallow telemetric wells times the specific yield, a bound taken from wells of the Deccan plateau: 0.27 to 0.55 mm a day here. The three Tunga gauges measure 290–380 mm of baseflow from November to February, 2.5 to 3 mm a day. In the wet regions 85–98% of MWS-seasons sit at the cap, so the cap and not the data set the drainage. *Being tried:* the cap ten times higher in the wettest rainfall class only (`DIS_CAP_WET=10`).
+
+The storage gain also shows what the upper Krishna showed: the model does not follow GRACE year by year (2023: −5 mm modelled against −147).
+
+*Being tried:* T3 (regions on IMD rain, prior inside the training range) and T4 (T3 with the higher cap in the wettest class), three starts each. Their prior misfit is counted on fewer node-seasons than T1's and is not comparable with it.
+
 
 *Family on B1* (two starts each; scored 29 December). Top zone 5 m: 3.17 / 2.98 / 8.54 m, gain 21.8, November median 3.68 m, 104 MWS at the surface. GRACE weight 100: 3.19–3.20 / 3.01–3.02 / 8.49–8.51 m, gain 20.7–21.3, November 4.12–4.15 m, 63–66 MWS. Recharge fixed at the CGWB figure: 3.21 / 3.02 / 8.65 m, gain 5.5–5.6 mm, November 4.40 m, 57–63 MWS; its gain is below the limit of 8.4 mm in both starts, so it is reported and not counted as a member here (in the upper Krishna it passes). The family of the upper Bhima is the main fit, the top-zone member and the GRACE member.
 
