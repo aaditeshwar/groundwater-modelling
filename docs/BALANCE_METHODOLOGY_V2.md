@@ -884,6 +884,16 @@ Each was a switch, tested in the same two tests.
   an error of 1.00). Step 18 passes it (1.006) and stays the main fit until a fit made to the new prior is adopted. The
   misfit is the root mean square, in log units, of modelled against prior drainage at the nodes in rabi and summer;
   it is not divided by the spread of 1.3 used to weight it.
+- *November-to-January targets with the IMD-rain prior* (29 December; three starts on step 18 with the new prior and
+  `JAN_TARGET=1`). The first candidates judged under the new limit of 1.10. Wells all / open / bore 3.65–3.70 /
+  3.19–3.22 / 5.95–6.16 m (step 18: 3.66 / 3.21 / 5.95), later years 2.91–2.93, gain 33.8–34.0 mm, misfit to the
+  IMD-rain prior 1.047–1.060, November median 3.42–3.49 m with 14.0–14.1% under 1 m, 367–404 MWS at the surface
+  (439), mid-rainfall basalt 45% under 1 m (48%). The lowest-cost start against step 18, districts left out: all
+  wells +0.03 m (90% range −0.01 to +0.09), borewells +0.21 (−0.04 to +0.46); the start with fewest MWS at the
+  surface: +0.02 (0.00 to +0.05) and +0.06 (0.00 to +0.11). Every limit is met, but the gain is not clear: 12–16%
+  fewer MWS at the surface and one point on the share under 1 m, against wells that lean worse in both starts and a
+  storage gain 5–6 mm higher, close to its limit of 35. Not adopted; step 18 stays the main fit under the new prior
+  (its misfit to it is 1.006).
 - *A wider bound for the deep storage coefficient* (28 December; `SD2_MAX=0.15`; six starts). The coefficient goes to
   0.144–0.148 in all 11 regions, storage gain rises to 38–40 mm and the prior misfit to 1.17–1.24. Not adopted: the
   bound is not what holds the coefficient; the data do not identify it once the shallow store has a top zone. Open: a
