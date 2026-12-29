@@ -51,7 +51,7 @@ def main():
     import logging
     logging.getLogger("pdfminer").setLevel(logging.ERROR)
     rows = []
-    for pdf in sorted((B / "pdf").glob("*.pdf")):
+    for pdf in sorted((B / "pdf").glob("[0-9]*.pdf")):  # dated bulletins only
         with pdfplumber.open(pdf) as doc:
             txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)
         seen = set()
