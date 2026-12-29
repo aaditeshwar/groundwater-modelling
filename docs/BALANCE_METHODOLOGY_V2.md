@@ -1647,8 +1647,7 @@ December the basin's pair 2024 and 2023 was used, which at this MWS is the milde
 starts in the first year, and the level is read in May of the seventh year, so every case has had the change for
 the same time (Figure @fig:droughtchange). Three droughts alone lower open wells by 1.10 m (1.05 m after the first)
 and borewells by 0.28 m. What a draw adds on top is the same in drought years as in normal ones for borewells
-(textile unit 0.88 m in every case) and smaller for open wells (0.66 m in normal years, 0.52 m after three droughts:
-the open wells are already lower, and drainage has less left to lose). Twenty farm ponds and two check dams raise
+(textile unit 0.88 m in every case) and smaller for open wells (0.66 m in normal years, 0.52 m after three droughts). Twenty farm ponds and two check dams raise
 the level by 1–4 cm in every case: works of this size do not offset a drought. Best fit only, main fit E23c3.
 
 ![Droughts and a change together at the example MWS: how much deeper the water is in May of the seventh year after no, one, two or three drought years; grey, the droughts alone; colour, what the change adds under the same years. Top, open wells; bottom, borewells. E23c3.](figures/fig_uc_u4_drought_e23c3.png){#fig:droughtchange width=98%}
