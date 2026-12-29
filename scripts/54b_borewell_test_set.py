@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Borewell test set: how well a fit predicts the seasonal change at deep stations it never saw (2026-12-29).
 
-Usage: python scripts/54_borewell_test_set.py <run dir, e.g. gw-var/E30a3> [regions=data/interim/mws_regions_pilots.csv]
+Usage: python scripts/54b_borewell_test_set.py <run dir, e.g. gw-var/E30a3> [regions=data/interim/mws_regions_pilots.csv]
 
 WHY: the fits see few borewells (about 50 in the upper Krishna, 13 in the upper Bhima), and leaving districts out
 of those says little. India-WRIS telemetric bore wells and piezometers (09m; mostly 2022 onwards) are not in the
