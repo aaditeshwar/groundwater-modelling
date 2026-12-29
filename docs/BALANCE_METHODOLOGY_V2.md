@@ -2134,6 +2134,51 @@ fixed. Twelve sentences of the page are templates today; the status chip and the
 from the labels above.
 
 
+## 11. Other sub-basins
+
+*Why this section.* The model was built on the upper Krishna. Whether its structure and its choices hold elsewhere is tested on the sub-basins of §9.4 in their order, each fitted afresh on its own wells with nothing carried over but the structure, the switches and the adoption rule. The two limits of the rule that were upper-Krishna numbers are set for each sub-basin in the same proportion from its own data (decided 29 December): the storage gain between 0.4 and 1.6 times its GRACE target, and the November median of the open wells between 0.6 and 1.5 times the measured one; the limit on the misfit to the drainage prior is 1.10 everywhere, because the prior is one model for the whole Krishna basin.
+
+### 11.1 Upper Bhima
+
+*Inputs* (built 29 December by the same pipeline, in a clone of the repository).
+
+| | Upper Bhima | Upper Krishna, for comparison |
+|---|---|---|
+| MWS / tehsils | 3,697 / 62 | 4,515 / 85 |
+| Rock | basalt throughout | basalt, granite-gneiss, schist, sedimentary |
+| Rainfall classes (satellite rain, as in the upper Krishna) | 3,202 MWS under 750 mm, 480 at 750–1,000, 15 above | |
+| Rain, median over MWS: IMD / satellite (mm a year) | 697 / 686; yearly totals correlate at 0.63; over 1,000 mm in 473 MWS (IMD) against 41 | |
+| Open wells in the fit | 342 (1,440 May–November, 1,234 November–May, 804 November–January changes) | 399 |
+| Borewells in the fit | 13 (48 changes) | 50 |
+| Telemetric deep stations (test set) | 126 | 250 |
+| Measured November median, open wells | 3.50 m; 6.9% of readings under 1 m | 3.29 m; 9.6% |
+| River gauges usable in the fit | none (every gauge has at least 47% of its catchment above dams) | 2–4 |
+| Nodes of the drainage prior | 47 | 44 |
+| GRACE target, 2019–24 (mm a year) | 20.9 | 21.8 |
+
+The GRACE target by water year: all water +108.4, +47.3, +110.5, −60.0, −45.0, +11.6 mm (2019 to 2024); less the reservoirs (+5.8, −5.2, −2.4, +2.6, −8.3, +5.9) and the soil water (+42.3, +9.1, −19.9, +3.0, −16.0, +30.4) it is +60.3, +43.4, +132.8, −65.6, −20.7, −24.7 mm. The CWC bulletins list twelve reservoirs of the upper Bhima, which joined in different years (three from 2015, seven by 2020, twelve by 2023), so each year's change is summed over the reservoirs with a value at both of its ends (`77g --sub`), in place of the upper Krishna's rule of the reservoirs present in every year.
+
+*Limits for the upper Bhima.* Storage gain 8.4–33.4 mm a year; November median of the open wells 2.1–5.3 m; prior misfit at most 1.10.
+
+*First fits* (three starts each). B1 has the switches of step 19 as they stand. B2 is the same without the choices made against the upper Krishna's defects: no top zone of higher yield, no taper of other-source recharge, no spreading of recharge over the years, no November-to-January targets, and the recharge factor allowed up to 2.
+
+| | B1 (step-19 switches) | B2 (plainer) | No change |
+|---|---|---|---|
+| Wells all / open / bore, districts left out (m) | 3.12 / 2.94 / 8.43–8.45 | 3.59–3.60 / 3.43–3.44 / 8.67–8.70 | 4.96 / 4.87 / 8.64 |
+| Later years (m) | 3.03 | 3.36–3.37 | 4.54 |
+| Storage gain (mm a year) | 18.0–20.4 | −2.6 to −0.4 | |
+| Misfit to the drainage prior | 0.90–0.93 | 0.95–0.99 | |
+| Drainage / quick spill / other-source recharge (mm a year) | 43 / 3–6 / 24 | 37–39 / 90–92 / 34 | |
+| November median, open wells (m; measured 3.50) | 2.90–2.91 | 0.00 | |
+| November readings under 1 m (measured 6.9%) | 5.7–6.8% | 67.6–67.7% | |
+| MWS at the surface in four or more Novembers | 185–254 | 2,964–2,977 of 3,697 | |
+
+By paired bootstrap B1 is better than B2 by 0.47 m on all wells with districts left out (90% range 0.37 to 0.57), 0.49 m on open wells and 0.34 m on later years; borewells are a tie (+0.22, −0.18 to +0.86; 48 changes). B1 meets every limit; B2 fails on the storage gain and fills four MWS in five to the surface, as the upper Krishna did before step 16. The three starts of B1 agree to the centimetre. **B1 (third start, the lowest cost) is the main fit of the upper Bhima** (adopted 29 December), with its second start for the map checks.
+
+*What it shows.* The choices of steps 16 to 19 were made to mend the upper Krishna, and the plain variant was run to see whether a second basalt basin needs them. It does, and by a wide margin: without them the same defect appears in the same form. They are properties of how basalt holds and sheds water in this model, not local fixes. The fit is held at the same limits as in the upper Krishna (recharge factor at its cap of 1.2 in every region; specific yield at its floor of half the norm; deep storage coefficient at its bound), which says the limits, not the wells, set those values in both basins.
+
+*Borewells* (test set, `54b`): on 126 telemetric deep stations (386 changes, 2022–24) B1 is worse than predicting no change (mean absolute error 6.5 and 5.6 m against 5.6 and 4.7 m), because its deep store runs the wrong way through the year: the stations rise 2.5 m over the monsoon and fall 1.9 m after it, while the modelled deep store falls 0.6 m and rises 0.7 m. In the upper Krishna the direction is right. The fit has 13 borewells here, and its monsoon pumping from the deep store is 31 mm against 14 mm in the upper Krishna. Until this is mended the borewell cards of the upper Bhima are not to be shown; a fit with the telemetric stations as targets is being tried for that (B3).
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}
