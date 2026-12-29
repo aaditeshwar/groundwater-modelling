@@ -1654,9 +1654,7 @@ sets: 0.96–1.63 and 0.95–1.61 m); the cane by 0.72 and 0.70 m. So, in this m
 new draw add up: the drought does not make the draw's own effect larger, and the level a borewell sees is the
 drought's fall (above) plus the intervention's. For open wells the draw's own effect is somewhat smaller while the
 droughts last (textile unit, third year: 0.49 m after droughts against 0.60 m in normal years; cane 0.48 against
-0.59 m) and the two come together again by the eighth year (0.76 against 0.78 m). With the basin's drought year
-(2023, the milder drought here) this difference had the other sign and was as small; it is within the spread of
-the parameter sets either way.
+0.59 m) and the two come together again by the eighth year (0.76 against 0.78 m). The basin's drought year (2023) gave the same picture (0.49 against 0.62 m in the third year). The difference is within the spread of the parameter sets.
 
 ![U3 as the control for the interventions: the change a textile unit (top) and 20 ha of sugarcane (bottom) make to the May water level, under normal years (left) and when three drought years come first (right, shaded). Lines: middle of 40 parameter sets; bands: 8 in 10 of them. E23c3.](figures/fig_uc_drought_e23c3.png){#fig:u3int width=85%}
 
