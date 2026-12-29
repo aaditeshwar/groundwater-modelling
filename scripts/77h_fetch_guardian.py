@@ -9,7 +9,7 @@ model years from 2020.
     python scripts/77h_fetch_guardian.py <root> [list=1]
 Source: figshare record 10.6084/m9.figshare.27004282 (public, no key). Hosts contacted: api.figshare.com (file list)
 and the download links it gives (ndownloader.figshare.com, which redirects to figshare's storage). A redirect to any
-host outside figshare.com, figstatic.com and amazonaws.com is refused. No credentials are sent anywhere.
+host outside figshare.com, figstatic.com, amazonaws.com and figshare's one Cloudflare R2 account is refused. No credentials are sent anywhere.
 Output: <root>/data/raw/streamflow/guardian/ (record.json and the record's files; existing complete files are kept).
 """
 import json
@@ -22,7 +22,9 @@ ROOT = Path(sys.argv[1])
 ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 OUT = ROOT / "data" / "raw" / "streamflow" / "guardian"
 ARTICLE = "27004282"
-OK_HOSTS = ("figshare.com", "figstatic.com", "amazonaws.com")
+# the last one is the storage host figshare's download link redirects to (approved by the user, 30 Dec 2026): that
+# exact account, not all of cloudflarestorage.com
+OK_HOSTS = ("figshare.com", "figstatic.com", "amazonaws.com", "44c1cec316ec56bca76dfd65d2882b20.r2.cloudflarestorage.com")
 UA = {"User-Agent": "Mozilla/5.0 (research data fetch)"}
 
 
@@ -75,7 +77,14 @@ def main():
             continue
         print(f"fetching {dest.name}", flush=True)
         get(f["download_url"], dest)
-        print(f"  {dest.stat().st_size} bytes (listed {f['size']})", flush=True)
+        import hashlib
+        h = hashlib.md5()
+        with open(dest, "rb") as fh:
+            for b in iter(lambda: fh.read(1 << 20), b""):
+                h.update(b)
+        md5 = f.get("computed_md5") or f.get("supplied_md5")
+        print(f"  {dest.stat().st_size} bytes (listed {f['size']}); md5 {'matches' if h.hexdigest() == md5 else 'DIFFERS from'} "
+              f"the record's", flush=True)
 
 
 if __name__ == "__main__":
