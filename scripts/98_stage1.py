@@ -152,6 +152,8 @@ def main():
                     "negatives are allowed) and add surface-water loss features from the waterbody spread (A8)")
     ap.add_argument("--spread", default="", help="waterbody spread per MWS (08b); default data/interim/"
                     "waterbody_spread_mws.csv.gz")
+    ap.add_argument("--basin-fortnight", default="", help="the basin's fortnight table when it lies in another clone "
+                    "(default data/interim/mws_fortnight_basin<basin>.csv.gz)")
     ap.add_argument("--rain-file", default="", help="IMD rain per MWS and fortnight for the whole basin (79, uid, date, "
                     "imd_mm): used in place of CoRE's satellite rain; outputs get the suffix _imd (2026-12-29, robustness)")
     ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
@@ -162,7 +164,7 @@ def main():
     I = Path(a.root) / "data" / "interim"
     tag = f"basin_{a.basin}"
     # inputs: fortnightly hydrology for every MWS of the basin, seasonal mm/day
-    f = pd.read_csv(I / f"mws_fortnight_basin{a.basin}.csv.gz", dtype={"uid": str},
+    f = pd.read_csv(a.basin_fortnight or (I / f"mws_fortnight_basin{a.basin}.csv.gz"), dtype={"uid": str},
                     usecols=["uid", "area_ha", "date", "et_mm", "runoff_mm", "precip_mm"])
     f = f.drop_duplicates(["uid", "date"])
     if a.rain_file:

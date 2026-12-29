@@ -53,7 +53,7 @@ def outlines():
     india["geometry"] = india.geometry.simplify(0.01)
     mf = base / "Microwatershed_v2_with_details.fgb"
     out = {"india": india}
-    for key, uids in (("basin", pd.read_csv(I / f"mws_fortnight_basin{BASIN}.csv.gz", usecols=["uid"],
+    for key, uids in (("basin", pd.read_csv(ARGS.get("basin_fortnight", I / f"mws_fortnight_basin{BASIN}.csv.gz"), usecols=["uid"],
                                             dtype=str).uid.unique()),
                       ("sub", pd.read_csv(I / "mws_centroids_pilots.csv", usecols=["uid"], dtype=str).uid.unique())):
         log(f"reading {len(uids)} MWS polygons for the {key}")

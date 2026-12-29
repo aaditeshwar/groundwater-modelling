@@ -98,6 +98,18 @@ def main():
     Y = pd.DataFrame({"water_year": tot.index[:-1], "apr_may_start_bcm": tot.values[:-1],
                       "apr_may_end_bcm": tot.values[1:]})
     Y["change_bcm"] = Y.apr_may_end_bcm - Y.apr_may_start_bcm
+    if a.sub != "KRU":
+        # another sub-basin (2026-12-29): reservoirs join the bulletin in different years (upper Bhima: 3 from 2015,
+        # 4 more from 2020, 5 more from 2022-23), so "present in every year" would leave most of the capacity out.
+        # Each water year's change is summed over the reservoirs that have an April-May value at both of its ends.
+        R = am.pivot_table(index=["year", "month"], columns="reservoir", values="storage_bcm", aggfunc="mean") \
+            .groupby(level="year").mean()
+        ch = R.shift(-1) - R
+        Y = pd.DataFrame({"water_year": R.index[:-1], "apr_may_start_bcm": R.where(ch.notna()).sum(axis=1).values[:-1],
+                          "apr_may_end_bcm": R.shift(-1).where(ch.notna()).sum(axis=1).values[:-1],
+                          "change_bcm": ch.sum(axis=1, min_count=1).values[:-1],
+                          "reservoirs": ch.notna().sum(axis=1).values[:-1]})
+        octot = oc.pivot_table(index="year", columns="reservoir", values="storage_bcm", aggfunc="mean").sum(axis=1)
     Y["change_mm"] = mm(Y.change_bcm)
     Y["october_bcm"] = Y.water_year.map(octot)
     Y["within_year_mm"] = mm(Y.october_bcm - Y.apr_may_start_bcm)
