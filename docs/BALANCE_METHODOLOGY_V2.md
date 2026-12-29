@@ -2197,7 +2197,35 @@ By paired bootstrap B1 is better than B2 by 0.47 m on all wells with districts l
 | Test set: modelled median change, monsoon / after (m; measured −2.49 / +1.86) | +0.63 / −0.67 | +0.33 / −0.24 | +0.04 / −0.04 |
 | Test set: skill against no change | −0.16 | −0.03 | −0.01 |
 
-The cap flattens the reversed seasons and does not turn them: at 0.5 the deep store no longer moves with the seasons at the stations, and the skill is nil. f sits at the cap in every start, so the open wells still ask for all pumping to come from below. Against B1 the lowest-cost starts are worse on open wells with districts left out beyond noise (cap 0.8: +0.07 m, 90% range +0.04 to +0.10; cap 0.5: +0.10, +0.05 to +0.14) and better on later years beyond noise (−0.04, −0.07 to −0.01; −0.12, −0.20 to −0.05), and at 0.5 the storage gain is at its limit. By the rule (no worse on any well test) neither is adopted; B1 stays the main fit and the borewell cards of the upper Bhima stay withheld. *What it shows:* the defect is not only the split of pumping. Even with half the pumping returned to the shallow store the deep store has no monsoon rise, so in this basin the model lacks monsoon recharge to the deep store (or over-states leakage outside the monsoon); and the open wells' preference for no shallow pumping suggests that the census pumping, taken from the shallow store, lowers it more than the wells show. Both are open (to try: part of the rain recharge sent to the deep store, with f held at its prior).
+The cap flattens the reversed seasons and does not turn them: at 0.5 the deep store no longer moves with the seasons at the stations, and the skill is nil. f sits at the cap in every start, so the open wells still ask for all pumping to come from below. Against B1 the lowest-cost starts are worse on open wells with districts left out beyond noise (cap 0.8: +0.07 m, 90% range +0.04 to +0.10; cap 0.5: +0.10, +0.05 to +0.14) and better on later years beyond noise (−0.04, −0.07 to −0.01; −0.12, −0.20 to −0.05), and at 0.5 the storage gain is at its limit. By the rule (no worse on any well test) neither is adopted; B1 stays the main fit and the borewell cards of the upper Bhima stay withheld. *What it shows:* the defect is not only the split of pumping. Even with half the pumping returned to the shallow store the deep store has no monsoon rise, so in this basin the model lacks monsoon recharge to the deep store (or over-states leakage outside the monsoon); and the open wells' preference for no shallow pumping suggests that the census pumping, taken from the shallow store, lowers it more than the wells show. Both are open.
+
+*Rain recharge straight to the deep store* (`DEEP_RECH=1` with the cap at 0.5, B6; three starts). The fit does not use it: the share of rain recharge sent to the deep store comes out at 0.1 to 0.3%, and the result is the capped fit again (wells 3.20–3.21 / 3.04 / 7.98–8.21 m, later years 2.91, gain 30.1–30.8, prior 0.90, November 3.12–3.14 m, 155–159 MWS at the surface; test set: modelled median change +0.01 m over the monsoon and −0.02 after, skill −0.01). Not adopted. *What it shows:* the 13 borewells of the fit (48 changes) do not ask for a monsoon rise in the deep store, and nothing else in the fit does, so the fit has no reason to send water there; the 126 telemetric stations do show the rise, but as targets (B3) they did not turn the direction either. The seasonal behaviour of the deep store in this basin is therefore not identified by the present data and structure, and is recorded as a limitation: the borewell cards of the upper Bhima are withheld.
+
+### 11.2 Upper Tungabhadra
+
+*Inputs* (built 29 December by the same pipeline, in its own clone).
+
+| | Upper Tungabhadra |
+|---|---|
+| MWS / tehsils / area | 2,295 / 48 / 28,200 km² |
+| Open wells in the fit | 266 (3,392 changes, the November–January ones included) |
+| Borewells in the fit | 40 (400 changes) |
+| Wells by rock (open / deep) | granite-gneiss 170 / 31, schist-quartzite 65 / 6, basalt 15 / 2, sedimentary 16 / 1 |
+| Telemetric deep stations (test set) | 138, in 127 MWS |
+| Measured November median, open wells | 3.92 m; 9.3% of readings under 1 m (1,680 readings) |
+| River gauges usable in the fit | 3, all on the Tunga with no dam upstream (Mahishi, Hariharapura, Kalmane) |
+| Nodes of the drainage prior | 21 |
+| Reservoirs taken out of GRACE | Tungabhadra (3.28 BCM; the dam is just below the outlet, the water spread lies mostly inside) and Bhadra (1.79 BCM) |
+| GRACE target, 2019–24 (mm a year) | 38.0 |
+
+The GRACE target by water year (2019 to 2024): all water +118.1, +124.7, +169.1, −35.6, −160.5, +97.5 mm; less the reservoirs (+5.3, +1.6, +19.1, −18.8, −16.7, +20.7) and the soil water (GLDAS: +42.9, +36.3, +34.3, −91.3, +3.4, +48.3) it is +69.9, +86.8, +115.7, +74.5, −147.2, +28.5.
+
+*The drainage prior here.* The three Tunga gauges are used in the fit as measured baseflow, so they are left out of the prior's training (the same rule as in the upper Krishna: a gauge is not used twice). Without them the prior is weaker: error with a gauge left out 1.00 against 0.94, skill 0.45 against 0.70, because they are three of the few undammed gauges in wet country. The misfit limit of 1.10 is kept.
+
+*Soil moisture.* The grids fetched for the upper Krishna stop at 14.75°N and cover about a third of this basin; they were fetched again for a box over the Tungabhadra (script 78, `box=`).
+
+*Limits for the upper Tungabhadra.* Storage gain 15.2–60.8 mm a year (0.4 to 1.6 times the target); November median of the open wells 2.4–5.9 m; prior misfit at most 1.10.
+
 
 *Family on B1* (two starts each; scored 29 December). Top zone 5 m: 3.17 / 2.98 / 8.54 m, gain 21.8, November median 3.68 m, 104 MWS at the surface. GRACE weight 100: 3.19–3.20 / 3.01–3.02 / 8.49–8.51 m, gain 20.7–21.3, November 4.12–4.15 m, 63–66 MWS. Recharge fixed at the CGWB figure: 3.21 / 3.02 / 8.65 m, gain 5.5–5.6 mm, November 4.40 m, 57–63 MWS; its gain is below the limit of 8.4 mm in both starts, so it is reported and not counted as a member here (in the upper Krishna it passes). The family of the upper Bhima is the main fit, the top-zone member and the GRACE member.
 
