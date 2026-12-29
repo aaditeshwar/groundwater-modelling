@@ -102,4 +102,16 @@ let b0='kru';try{b0=sessionStorage.getItem('gwq-basin')||'kru'}catch(e){}
 setBasin(b0);
 </script>
 </body></html>"""
+
+def smaller(t):
+    """Type two points smaller at body size and above, one point smaller below that, never under 12px (user, 29 Dec)."""
+    def px(m):
+        v = float(m.group(2)); n = v - 2 if v >= 15 else max(12, v - 1) if v > 12 else v
+        return m.group(1) + ('%g' % n) + 'px'
+    t = re.sub(r'(font-size:)([\d.]+)px', px, t)
+    t = re.sub(r'(font:\d00 )([\d.]+)px', px, t)
+    t = re.sub(r'clamp\(28px,5vw,42px\)', 'clamp(25px,4.4vw,36px)', t)
+    return re.sub(r'clamp\(20px,3vw,26px\)', 'clamp(18px,2.6vw,23px)', t)
+i = out.index('<script>\nconst BAR=')
+out = smaller(out[:i]) + out[i:]
 open('index.html', 'w').write(out); print(len(out))
