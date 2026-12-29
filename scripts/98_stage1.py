@@ -156,6 +156,9 @@ def main():
                     "(default data/interim/mws_fortnight_basin<basin>.csv.gz)")
     ap.add_argument("--rain-file", default="", help="IMD rain per MWS and fortnight for the whole basin (79, uid, date, "
                     "imd_mm): used in place of CoRE's satellite rain; outputs get the suffix _imd (2026-12-29, robustness)")
+    ap.add_argument("--ro-scale", action="store_true", help="with --rain-file: runoff x IMD rain / CoRE rain per MWS and "
+                    "water year (rainsrc.RO_SCALE); outputs get the suffix _imd_ros")
+    ap.add_argument("--suffix", default="", help="added to the prior's file name (e.g. _allg for all gauges in training)")
     ap.add_argument("--no-write", action="store_true", help="print the in-range count and the nodes outside the "
                     "training range; write no prior file (a check on an adopted sub-basin)")
     ap.add_argument("--in-range", action="store_true", help="write the prior only for node-seasons whose water-balance "
@@ -179,9 +182,12 @@ def main():
         f = f.merge(r[["uid", "_d", "imd_mm"]], on=["uid", "_d"], how="left")
         print(f"rain: IMD for {f.imd_mm.notna().mean():.0%} of MWS-fortnights; mean per fortnight CoRE "
               f"{f.precip_mm.mean():.1f} mm, IMD {f.imd_mm.mean():.1f} mm", flush=True)
+        if a.ro_scale:
+            import rainsrc
+            f = rainsrc.scale_runoff(f)
         f["precip_mm"] = f.imd_mm.where(f.imd_mm.notna(), f.precip_mm)
         f = f.drop(columns=["_d", "imd_mm"])
-        SFX += "_imd"
+        SFX += "_imd" + ("_ros" if a.ro_scale else "")
     f["d"] = pd.to_datetime(f.date)
     f["s"], f["wy"] = season(f.d)
     f = f[f.wy.isin([YEARS[0] - 1] + YEARS)]
@@ -399,11 +405,11 @@ def main():
                                                     max_mm_day=("mm_day", "max")).to_string(), flush=True)
         return
     if a.in_range:
-        P.to_csv(I / f"stage1_prior_{a.sub}{SFX}_all.csv", index=False)
+        P.to_csv(I / f"stage1_prior_{a.sub}{SFX}{a.suffix}_all.csv", index=False)
         P = P[P.in_range == 1]
-    P.to_csv(I / f"stage1_prior_{a.sub}{SFX}.csv", index=False)
+    P.to_csv(I / f"stage1_prior_{a.sub}{SFX}{a.suffix}.csv", index=False)
     print(f"prior at {P.uid.nunique()} nodes of {a.sub} (>= {a.node_km2:.0f} km2, upstream inside {a.sub}); "
-          f"note: dam share set to 0 at nodes (natural baseflow); written stage1_prior_{a.sub}{SFX}.csv")
+          f"note: dam share set to 0 at nodes (natural baseflow); written stage1_prior_{a.sub}{SFX}{a.suffix}.csv")
 
 
 if __name__ == "__main__":
