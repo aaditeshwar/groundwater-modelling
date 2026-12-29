@@ -2,7 +2,7 @@
 """The output set of a fit: every query, map and figure job behind the use-case cards, in one place (2026-12-29).
 
 Usage: python scripts/98_output_set.py <run dir, e.g. gw-var/E23c3> alt=<second start, e.g. gw-var/E23c1>
-           mws=<uid> lane=<1|2|3|facts|all> [tehsil=Ramdurg] [dry=<year> normal=<year>] [later_rmse=<m>]
+           mws=<uid> lane=<1|2|3|facts|all> [tehsil=Ramdurg] [suffix=_kru] [dry=<year> normal=<year>] [later_rmse=<m>]
            [bore=<card_facts json>] [family=<json,json,..>] [family_maps=<dir,dir,..>] [print=1]
 
 WHY: until now the jobs were typed as chained commands on the NFS machine and recorded nowhere, so a change that
@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 RUN, ALT, MWS, LANE = sys.argv[1].rstrip("/"), ARGS["alt"].rstrip("/"), ARGS["mws"], ARGS.get("lane", "all")
 TEHSIL = ARGS.get("tehsil", "Ramdurg")
+SUFFIX = ARGS.get("suffix", "_kru")  # of the two performance figures; another sub-basin: suffix=_bhu
 q, qa = Path(RUN).name.lower(), Path(ALT).name.lower()
 PY = sys.executable
 INDUSTRIES = ["textile_unit", "dairy", "tannery", "sugar_mill", "data_centre", "bottling_kaladera"]
@@ -48,7 +49,7 @@ def lane1():
     P = f"{RUN}/data/processed"
     J = [[PY, "scripts/97_maps.py", RUN, f"layer={l}", f"mws={MWS}"] for l in ("drought", "headroom", "retain", "depth")]
     J += [[PY, "scripts/57_village_balance.py", TEHSIL, P], [PY, "scripts/57c_village_mws_view.py", TEHSIL, P, f"mws={MWS}"],
-          [PY, "scripts/fig_perf_regions.py", RUN, "suffix=_kru"], [PY, "scripts/fig_wells.py", RUN, "suffix=_kru"],
+          [PY, "scripts/fig_perf_regions.py", RUN, f"suffix={SUFFIX}"], [PY, "scripts/fig_wells.py", RUN, f"suffix={SUFFIX}"],
           Q(RUN, "usecase=U1", f"mws={MWS}", f"out={q}_u1"), Q(RUN, "usecase=U2", f"mws={MWS}", f"out={q}_u2"),
           Q(RUN, "usecase=U3", f"mws={MWS}", "sets=40", f"out={q}_u3"),
           Q(RUN, "usecase=NOW", f"mws={MWS}", "start=now", "years=2025", "sets=40", f"out={q}_now", "NOWCAST=2025")]
