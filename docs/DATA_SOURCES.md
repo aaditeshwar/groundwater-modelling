@@ -1,6 +1,6 @@
 # Which data source serves which purpose, by sub-basin
 
-Kept up to date with every adoption (last change: 29 December 2026). The aim is one source per purpose in every
+Kept up to date with every adoption (last change: 30 December 2026). The aim is one source per purpose in every
 sub-basin. Where a sub-basin differs, the cell says so and why. KRU = upper Krishna, BHU = upper Bhima, TUU = upper
 Tungabhadra. "Target" = something the fit is asked to match; "check" = compared afterwards, not fitted.
 
@@ -11,9 +11,9 @@ Tungabhadra. "Target" = something the fit is asked to match; "check" = compared 
 | Rain that drives the model | IMD gridded rain (0.25°), per MWS and fortnight | IMD | IMD | IMD |
 | Rain in the soil and plant-water run (script 62) | same as the model's rain | IMD | IMD | IMD |
 | Runoff | CoRE Stack fortnightly runoff (computed from satellite rain) | CoRE | CoRE | CoRE |
-| Runoff scaled to IMD rain (`RO_SCALE`) | under test: runoff × IMD rain ÷ CoRE rain, per MWS and water year | not yet | not yet | not yet |
+| Runoff scaled to IMD rain (`RO_SCALE`) | runoff × IMD rain ÷ CoRE rain, per MWS and water year, between 0.5 and 4 (adopted 30 Dec) | final fit running (E34a); public page still on step 19 without it | yes (B10) | yes (T10) |
 | Evapotranspiration | CoRE Stack fortnightly ET | CoRE | CoRE | CoRE |
-| Rainfall class of the regions (rock × rain) | IMD rain (proposed rule) | **satellite rain** (test E31a on IMD: gain 35.7–37.4, limit 35) | **IMD** from B7 (29 Dec); was satellite rain | IMD |
+| Rainfall class of the regions (rock × rain) | IMD rain (rule from 30 Dec) | IMD in the final fit (E34a, running); **public page still on satellite-rain regions (E30a3)** | IMD (B10) | IMD (T10) |
 | Rock type of the regions | CGWB aquifer map (CoRE base layers) | same | same | same |
 | MWS outlines, drainage links | CoRE Stack base layers; raster routing (scripts 83, 86) | same | same | same |
 | Water-body spread | CoRE Stack LULC water classes | same | same | same |
@@ -32,10 +32,9 @@ Tungabhadra. "Target" = something the fit is asked to match; "check" = compared 
 | Purpose | Source | KRU | BHU | TUU |
 |---|---|---|---|---|
 | Open-well and borewell changes (May–Nov, Nov–May, Nov–Jan) | CGWB observation wells (manual), India-WRIS | 399 open, 50 deep | 342 open, 13 deep | 266 open, 40 deep |
-| River baseflow at gauges | CWC daily discharge (India-WRIS), Lyne–Hollick baseflow, dam screen | 2–4 gauges | none usable (all ≥47% dammed) | 3 Tunga gauges (T4) or none (T6) |
-| Drainage prior at large nodes | regression on Krishna-basin gauges, IMD rain | trained without KRU's fit gauges | same prior training as KRU | **differs by test**: without the Tunga gauges (T4) or with them (T6) |
-| Prior training set, final model | under test: all gauges of the basin, once choices are settled | `_allg` built | `_allg` built | `_allg` built |
-| Yearly storage change | GRACE mascons, less reservoirs (CWC bulletins) and soil water (GLDAS) | 21.8 mm/yr | 20.9 | 38.0 (27.7 with ERA5 soil) |
+| River baseflow at gauges | CWC daily discharge (India-WRIS), Lyne–Hollick baseflow, dam screen | 2–4 gauges, fitted | none usable (all ≥47% dammed) | **not fitted** in the main fit (T10): fitting the 3 Tunga gauges costs the open wells; a gauge-fitted fit (T9) is kept for river questions |
+| Drainage prior at large nodes | regression on Krishna-basin gauges, IMD rain, scaled runoff; **all 18 gauges** in the final model (split sets only while choices are settled) | all gauges (E34a) | all gauges (B10) | all gauges (T10) |
+| Yearly storage change | GRACE mascons, less reservoirs (CWC bulletins) and soil water (GLDAS); limit on the fit 0.4–1.75 × target | 21.8 mm/yr (limit 9–38) | 20.9 (8.4–36.6) | 38.0 (15.2–66.5); 27.7 with ERA5 soil |
 
 ## Checks, not fitted
 
@@ -50,9 +49,11 @@ Tungabhadra. "Target" = something the fit is asked to match; "check" = compared 
 
 ## River discharge for new basins (India-WRIS has not answered since 29 December)
 
+GUARDIAN was fetched on 30 December (203 stations with discharge, January 2020 to July 2024) and written as daily means per basin; the basin-wide fortnight tables of the Tapi and Cauvery are fetched.
+
 | Source | What | Period | Tapi | Cauvery | Mahanadi |
 |---|---|---|---|---|---|
 | India-WRIS / CWC | measured daily discharge | to date | not fetched | not fetched | not fetched |
 | CAMELS-IND v2.2 (held) | measured daily discharge | 1980–2020 | 1 gauge with a year or more since June 2017 | 13 | 23 |
-| GUARDIAN (figshare 10.6084/m9.figshare.27004282) | discharge from CWC telemetry levels by rating curve, about 210 stations | 2020 onward | to be checked | to be checked | to be checked |
+| GUARDIAN (figshare 10.6084/m9.figshare.27004282; no licence stated) | discharge computed from CWC telemetry levels by rating curve | Jan 2020–Jul 2024 | 7 stations (8 with one the list files under Narmada) | 19 (20) | 22 |
 | GRRR, Chuphal–Mishra (held) | modelled | 2015–2026; 1951–2021 | yes | yes | yes |
