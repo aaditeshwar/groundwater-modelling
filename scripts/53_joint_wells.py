@@ -511,6 +511,8 @@ def setup_grace(D):
     f1 = Path(GRACE) if Path(GRACE).is_absolute() else I / GRACE
     g = pd.read_csv(f1)
     g = g[g.year.isin(b49.YEARS)]
+    if _os.environ.get("GRACE_DROP", ""):  # GRACE_DROP=2021[,..] (2026-12-29): robustness, the target without these years
+        g = g[~g.year.isin([int(y) for y in _os.environ["GRACE_DROP"].split(",")])]
     D.grace = dict(yi=g.year.map(b49.YEARS.index).values, obs=g.dtws_mm.values)
     print(f"GRACE: {len(g)} water years, sigma {GRACE_SIGMA} mm, weight {GRACE_W}", flush=True)
     return D
