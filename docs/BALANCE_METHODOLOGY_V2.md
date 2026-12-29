@@ -1641,13 +1641,15 @@ ones.
 
 *Droughts and a change together.* The figures of U4 to U6 replay the years as they were. To show what a run of
 droughts adds, without a second set of time series, one eight-year slice is replayed four times: 2017–2020 as they
-were, then three years that are the normal year 2024 or the driest monsoon 2023 (none, the last one, the last two, or
-all three), then 2024. The change starts in the first year, and the level is read in May of the seventh year, so
-every case has had the change for the same time (Figure @fig:droughtchange). Three droughts alone lower open wells by
-0.62 m and borewells by 0.54 m. What a draw adds on top is nearly the same in drought years as in normal ones for
-borewells (textile unit 0.82 m in both) and somewhat larger for open wells (0.48 m in normal years, 0.60 m after
-three droughts). Twenty farm ponds and two check dams raise the level by 1–2 cm in every case: works of this size do
-not offset a drought. Best fit only.
+were, then three years that are the MWS's own most normal monsoon or its own driest (none, the last one, the last
+two, or all three), then one normal year: 2017 and 2018 at the example MWS (monsoon rain 475 and 215 mm; until 29
+December the basin's pair 2024 and 2023 was used, which at this MWS is the milder drought, 291 mm). The change
+starts in the first year, and the level is read in May of the seventh year, so every case has had the change for
+the same time (Figure @fig:droughtchange). Three droughts alone lower open wells by 1.10 m (1.05 m after the first)
+and borewells by 0.28 m. What a draw adds on top is the same in drought years as in normal ones for borewells
+(textile unit 0.88 m in every case) and smaller for open wells (0.66 m in normal years, 0.52 m after three droughts:
+the open wells are already lower, and drainage has less left to lose). Twenty farm ponds and two check dams raise
+the level by 1–4 cm in every case: works of this size do not offset a drought. Best fit only, main fit E23c3.
 
 ![Droughts and a change together at the example MWS: how much deeper the water is in May of the seventh year after no, one, two or three drought years; grey, the droughts alone; colour, what the change adds under the same years. Top, open wells; bottom, borewells. E23c3.](figures/fig_uc_u4_drought_e23c3.png){#fig:droughtchange width=98%}
 
@@ -2023,7 +2025,7 @@ At the example MWS the four fits give: May open-well level 5.9–7.0 m (mid-rang
 takes U3 down a step at this MWS. Checked: its best fit gives 0.26 m, like the others (0.33 m in the main fit); the
 1.04 m is the middle of its 40 equally good parameter sets, which spread from 0.26 m (10th percentile) to 5.9 m
 (90th), against 0.25–0.69 m in the main fit. With recharge held at the CGWB figure the wells leave the deep storage
-less well pinned, and rule L4 is right to lower the card. The result of the morning stands with like-for-like members: effects of a change agree within
+less well pinned, and rule L4 is right to lower the card. On the MWS's own driest year (2018, from 29 December) the fall after three droughts is 0.29 m in the main fit (0.22–0.45 across its parameter sets) and 0.29–0.64 m across the four members; the card stays one step down. The result of the morning stands with like-for-like members: effects of a change agree within
 about 5%; depths, the yearly gain and the map of where recharge stays do not agree within 10%.
 
 *A basin map.* Checked as a whole:
