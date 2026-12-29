@@ -817,7 +817,7 @@ Each was a switch, tested in the same two tests.
   by the term's own measure with and without it, and no rise (+0.02 m a year) by the wells' measure, a Theil-Sen slope
   over the modelled Mays of 2017–24. Not adopted. *What it shows:* the term is too light to act (about 9 in a cost of
   15,700) and measures the trend differently from its target; and the model does not reproduce the rise of the
-  open wells in dry basalt (§9.1).
+  open wells in dry basalt (§9.1; on a fixed set of wells it does, so this last point was withdrawn on 29 December).
 - *Telemetric bore wells and piezometers as borewell targets* (29 December; `TELE_DEEP=1`, script 09m; three starts
   on step 18). India-WRIS has 255 telemetric deep stations in the basin (bore wells, piezometers, or deeper than
   30 m; records mostly 2022–25) that were on disk but used only for recession rates. Their May and November monthly
@@ -933,6 +933,24 @@ Each was a switch, tested in the same two tests.
   levels and drainage do not depend on which soil-water product corrects GRACE; and the storage gain is no longer
   set by the GRACE target but by the recharge factor at its limit of 1.2 (see the recharge-factor item above), which
   makes the gain a result of the recharge limit and not a measured quantity.
+  *GRACE without 2021* (29 December; `GRACE_DROP=2021`; three starts on step 18, two scored). 2021 is the largest
+  year of the target (112.5 mm); without it the target's mean is 3.6 mm a year. Wells all / open / bore 3.69–3.71 /
+  3.21–3.22 / 6.05–6.20 m, later years 2.89–2.90, gain 28.6–29.5 mm, prior misfit 1.16–1.18, November median
+  3.36–3.37 m, 454–476 MWS at the surface: the fit hardly moves. By water year the model and the target are:
+
+  | Storage change (mm) | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | mean |
+  |---|---|---|---|---|---|---|---|
+  | GRACE target (GLDAS soil water) | 41.6 | 50.2 | 112.5 | 11.1 | −76.9 | −7.8 | 21.8 |
+  | step 18 | 59.0 | 46.3 | 16.9 | 26.0 | −11.3 | 33.5 | 28.4 |
+  | step 18 fitted without 2021 | 59.8 | 46.9 | 17.0 | 26.2 | −12.1 | 33.4 | 28.6 |
+
+  The model does not follow GRACE from year to year, with or without 2021 in the target: it gains 17 mm in 2021
+  against 112, loses 11 mm in 2023 against 77, and gains 33 mm in 2024 against a loss of 8. Its yearly storage
+  changes are a fraction of GRACE's, and its mean is near the target's only because the recharge limit puts it
+  there. Taken with the ERA5 test: at its present weight and spread (40 mm) GRACE does not constrain this fit, in
+  the mean or in the years. What the paper can say is that the modelled storage gain is of the size GRACE shows,
+  not that it is fitted to it. Open: whether the year-to-year mismatch is the model (too little storage swing, as
+  for the wells) or the target (reservoir and soil-water corrections as large as the signal, §9.1).
 - *Lateral flow in the deep store fitted* (three starts on the step-12 settings). Wells are the same as the default
   (districts left out 3.99–4.00 m, borewells 6.04–6.08; later years 3.03–3.05), but all three starts put the deep
   storage at its bound in every region and the misfit to the drainage prior rises to 1.18–1.29; the fitted deep
@@ -1185,7 +1203,7 @@ and on a trend the wells do not yet confirm. The bands in §10 do not include an
 
 *Where the too-shallow November readings are* (diagnosis, 28 December; no change made). On the main fit 15.1% of the modelled November readings at the wells are under 1 m against 9.6% measured. The excess is in one region: basalt with 750–1,000 mm of rain (218 readings): 48% under 1 m modelled against 12% measured, median 1.2 m against 3.0 m. In basalt under 750 mm (1,318 readings) it is 14% against 8% and the medians agree (3.18 and 3.20 m); granite-gneiss agrees (8–13% against 8–18%). Schist-quartzite at 750–1,000 mm errs the other way (39 readings: none under 1 m against 44%, median 7.0 m against 1.1 m). By year the excess is in the wet Novembers (2019 and 2020: 25% against 15%). 17 MWS are under 1 m in every one of their readings and hold 23% of the shallow readings; they have 140 mm a year of rain recharge against 54 mm in the MWS that are never shallow, and only 3.7 mm of drainage against 16 mm, with 37 mm spilling. So the lead is the high CGWB rain recharge of those blocks together with drainage that is held low there (to check: the cap on drainage per MWS). The members with recharge fixed at the CGWB figure or a heavier GRACE weight get the share right (7% and 10%) only by sitting 0.7–1.1 m too deep everywhere; the rank correlation of modelled and measured November depth is 0.30–0.32 in every member. The regional level term on step 18 was tried and not adopted (§6.4): it brings basalt P750–1000 to 33–35% under 1 m and schist-quartzite to its measured level, with all wells worse beyond noise in the lowest-cost starts.
 
-*Rising open wells in dry basalt* (found 28 December; open). In basalt under 750 mm the open wells' May level rose by 0.29 m a year (median of 58 wells); the main fit shows no rise over 2017–24 by the same measure. A trend target at its present weight does not change this (§6.4). To try: the target on the wells' own measure and at a weight that can act; and a check of whether the rise is in the wells that also have November readings, or comes from wells that entered the record late.
+*Rising open wells in dry basalt* (found 28 December; closed 29 December: not a defect). The trend target gave a rise of 0.29 m a year in the May level of open wells in basalt under 750 mm, and the model seemed to show none. Checked on a fixed set of wells: 100 wells read in each of the Mays of 2017, 2018, 2019, 2022 and 2023 (May 2020 and 2021 had few readings; there are none for 2024). Their median May depth was 6.71, 5.03, 7.60, 3.93 and 5.58 m; the model at their MWS gives 6.81, 6.02, 6.45, 4.58 and 5.45 m. The median slope is −0.13 m a year measured and −0.15 m modelled: the model has the rise. The 0.29 came from the 58 wells with five Mays from 2018 on, a window that starts in the drought of 2018–19 and ends after the wet years, and the earlier comparison measured the model over a different window. For November (61 wells read every year 2017–23) neither shows a trend (+0.06 and −0.01 m a year). What does differ is the swing between years: 3.7 m measured against 1.9 m modelled in May, the damping already recorded in §8.
 
 *Why the borewell swing is too small, and what would pin the deep store* (diagnosis, 28 December; no change made). On the main fit the hard-rock borewell record is 48 wells with seasonal changes (223 May–November and 190 November–May changes); 18–19 of them are in basalt under 750 mm and four regions have one well each.
 
