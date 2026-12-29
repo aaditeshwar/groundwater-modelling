@@ -145,6 +145,11 @@ if SEMI:
     PRIOR["hard_rock"]["sy2"] = 0.003
     PRIOR["hard_rock"]["f"] = 0.3
     USED["hard_rock"].append("f")
+    # F_MAX=<0-1> (2026-12-29; default: no cap): upper bound of f. WHY: in the upper Bhima f ran to 0.99-1.0, so all
+    # pumping came from the deep store; monsoon deep pumping then exceeds leakage in a third of the MWS and the deep
+    # store falls over the monsoon, against 126 telemetric stations that rise 2.5 m (methodology 11.1).
+    if "F_MAX" in os.environ:
+        BOUNDS["hard_rock"]["f"] = (BOUNDS["hard_rock"].get("f", (0.0, 1.0))[0], float(os.environ["F_MAX"]))
 # SEEP_CAP=<mm/day over the MWS> (2026-12-27; default 0 = no cap): seepage from water bodies is the rate s times the
 # water-spread share of the MWS. WHY a cap: in E14a3 10% of the MWS carry 83% of this seepage and a few reach over
 # 3,000 mm a year: MWS that are largely a reservoir or a river reach. A tank-bed rate applied to a deep reservoir
