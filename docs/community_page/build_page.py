@@ -22,9 +22,6 @@ def rep(t, a, b, n=None):
 
 bhu = kru
 base = kru  # the Krishna page before the correction note: the other basins are built from it
-# until the Krishna outputs are redrawn on E34a3 (30 Dec): the village account was drawn with the wrong rain
-KRU_NOTE = "<li><b>Being corrected (30 December 2026):</b> the rain in this village account was taken from the satellite record instead of the rain gauges the model uses, so the rain and the water held in the soil are wrong in some years (in 2018 too high by about 130 mm). Recharge, runoff and use are not affected. A corrected picture follows.</li>"
-kru = rep(kru, "<li>The account can be seen for five villages that touch this micro-watershed", KRU_NOTE + "<li>The account can be seen for five villages that touch this micro-watershed", 1)
 VM = json.load(open(D + 'village_mws_view_Ashti.json'))
 for _v in VM['villages'].values(): _v['name'] = _v['name'].title()
 bhu = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
@@ -148,6 +145,38 @@ for w in ('upper Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3
     left = [tuu[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', tuu, flags=re.S))]
     if left: print('LEFT TUU', w, len(left), left[:6])
 facts_tuu = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DT + 'card_facts_TUU_T10_1_18_22683.json')), separators=(',', ':')) + '</script>'
+
+# ---- Upper Krishna on the final fit E34a3 (30 Dec 2026); built last, the other basins are made from `base`
+DK = '/mnt/user-data/uploads/z/gw-kru/final/data/processed/'
+VK = json.load(open(DK + 'village_mws_view_Ramdurg.json'))
+for _v in VK['villages'].values(): _v['name'] = _v['name'].title()
+kru = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
+             lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VK, separators=(',', ':')) + '</script>', base, flags=re.S)
+for a, b in [('_e30a3.png', '_e34a3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_kru_e34a3.png'),
+             ('fig_region_maps_kru.png', 'fig_region_maps_kru_imd.png'), ('fig_region_rain_kru.png', 'fig_region_rain_kru_imd.png')]:
+    kru = rep(kru, a, b)
+RK = [
+ ("The pictures were redrawn on 28 December 2026 after the model was corrected.", "The pictures were redrawn on 30 December 2026 on the final version of the model, which uses rain-gauge rain throughout."),
+ ("Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 410 and 870 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 440 millimetres.",
+  "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 280 and 940 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 500 millimetres."),
+ ("A usual monsoon (June to October) brings about 440 mm here.", "A usual monsoon (June to October) brings about 500 mm here."),
+ ("Right: usual yearly rain: highest in the hills along the western edge, lowest in the middle, 650 to 750 millimetres over most of the area.", "Right: usual yearly rain: highest in the hills along the western edge, lowest in the middle."),
+ ("The rain map is from the rainfall record the model uses; in the hills at the far western edge the true rain is much higher than it shows.", "The rain map is from the rain-gauge record of the India Meteorological Department, which the model uses."),
+ ("The stream brings about 280 thousand cubic metres less each year to the next micro-watershed below", "The stream brings about 270 thousand cubic metres less each year to the next micro-watershed below"),
+ ("Bars for a textile unit after no drought, one drought year, two in a row and three in a row. Three droughts alone lower open wells by about 1.0 metre and borewells by about 0.3 metres; with the textile unit the totals are about 1.5 and 1.2 metres.", "Bars for a textile unit after no drought, one drought year, two in a row and three in a row, for open wells and for borewells: the droughts alone, and what the textile unit adds."),
+ ("Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row. With three droughts open wells are about 1.2 metres deeper and borewells about 0.65 metres, of which the new borewells add about 0.2 and 0.4 metres.", "Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row, for open wells and for borewells: the droughts alone, and what the new borewells add."),
+ ("water here about 1 centimetre higher, neighbours unchanged", "water here a few centimetres higher, neighbours unchanged"),
+ ("Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 3 metres and borewells by about 6 metres for the change over a season."),
+ ("but about one micro-watershed in twelve still fills to the surface in most wet years, mostly where canals and tanks feed the ground.", "but about one micro-watershed in fifteen still fills to the surface in most wet years."),
+ ("(model version E30a3, 29 December 2026)", "(model version E34a3, 30 December 2026)"),
+ ("Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres", "Open-well depths were off by about 3 metres, and borewell depths by about 6 metres"),
+]
+for a, b in RK:
+    if kru.count(a) != 1: print('MISS KRU', kru.count(a), a[:90]); continue
+    kru = kru.replace(a, b)
+for w in ('e30a3', 'E30a3', 'Being corrected', '440 mm'):
+    if w in kru: print('LEFT KRU', w, kru.count(w))
+facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_E34a3_18_44157.json')), separators=(',', ':')) + '</script>'
 BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
