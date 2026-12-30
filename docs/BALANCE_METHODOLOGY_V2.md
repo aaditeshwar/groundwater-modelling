@@ -2372,6 +2372,35 @@ U2 and U3 fail on storage gain. In U3_3 the deep store gains 15 mm a year (leaka
 *Adopted: TAU_U4_3* (second start TAU_U4_1; within noise of each other). It passes every limit, the gain narrowly (18.6 against 19). The model still does not follow GRACE year by year: GRACE falls by 60 mm in 2022 and 38 mm in 2024 where the model rises. The borewell test set is small (32 changes at 11 telemetric stations, 2023 and 2024) and shows no skill (error 19.20 m against 19.27 m for no change), so the borewell cards are withheld for the upper Tapi, as for the upper Bhima. Example MWS 24_14080 (Ichhapur, Burhanpur); dry year 2018, normal year 2022.
 
 
+### 11.4 Which rain: tests in the upper Cauvery and the upper Tungabhadra
+
+*The question.* IMD's gridded rain is right in the Western Ghats, where CoRE rain (a satellite product) is two to three times too low. East of the Ghats in southern Karnataka the IMD grid looks too wet: at Channarayapatna it gives 1,265 mm a year over 2018 to 2024 against a taluk normal of 693 mm and 813 mm from CoRE. Which source should drive the model there? Why it matters: rain sets recharge, the scaling of runoff, the rainfall class of each region and the drainage prior, so a wrong rain is carried into every part of the balance.
+
+*The order of choices* (rule for every sub-basin): (1) IMD rain interpolated between the four surrounding grid points; (2) other readings of the same grid: the nearest grid point, with points judged faulty left out; (3) CoRE rain. Whatever is chosen is used for every use of rain in that sub-basin, so that regions are never labelled on one rain and the model driven by another. Each test below rebuilt the regions, the soil and plant-water run and the drainage prior on its own rain.
+
+*Upper Cauvery* (894 MWS, 10,735 km²; three starts for each of two GRACE weights; no gauge fitted; Krishna-trained prior loaded).
+
+| Rain | Open wells, districts left out (m) | Later years, open wells (m) | Prior misfit | November median (m) | MWS at surface | Baseflow at Sakleshpur, Kudige (share of measured) |
+|---|---|---|---|---|---|---|
+| 3, CoRE | 3.54–3.76 | 2.87–3.07 | 2.02–2.49 | 5.2–7.1 | 3–12 | 0.09, 0.09 |
+| 1, IMD interpolated | 3.10–3.17 | 2.76–2.88 | 0.46–0.77 | 3.2–4.4 | 0–29 | 0.33–0.47, 0.34–0.37 |
+| 2, IMD nearest point, two points left out | 3.07–3.17 | 2.74–2.83 | 0.52–0.85 | 3.2–4.5 | 0–15 | 0.36–0.49, 0.36–0.42 |
+| Limit or measured | | | ≤ 1.10 | 5.1 measured | | |
+
+CoRE rain fails the prior limit by a wide margin: the model drains about a tenth of what the prior expects and a tenth of measured baseflow, because the Ghats part gets too little rain. It is also worse on open wells than IMD by 0.52 m (90% range 0.28 to 0.71). The two IMD readings are within noise of each other on wells (choice 2 better on open wells by 0.03 to 0.05 m, the range just reaching zero; worse on later borewells, which rest on 10 rows). Choice 2 is adopted for the upper Cauvery because it removes a wet island on the eastern edge that no neighbouring grid point supports and puts fewer MWS at the surface. What neither reading removes: the grid points nearest Hassan and Channarayapatna are wet in IMD's own product, and the November level comes out shallower than measured (3.2 to 4.5 m against 5.1 m).
+
+*Main fit of the upper Cauvery: CAU_E2_2* (GRACE weight 100, thicker top zone; second start CAU_E2_3): open wells 3.08 m, borewells 7.20 m, later years 3.03 m, storage gain 29.6 mm a year (target 26.8; the sub-basin is smaller than one GRACE block, so the target mostly reflects the surrounding region), prior misfit 0.54, November median 4.4 m (5.1 measured), 0.9% under 1 m (4.1%), 1 MWS at the surface. Borewell test on 41 unseen stations: better than no change (skill +0.08) but the direction is wrong in both seasons (correlation −0.18 and −0.10), so the borewell cards are withheld. Example MWS 1_5145 (Doddaganni, Channarayapatna); dry year 2023, normal year 2024.
+
+*Upper Tungabhadra* (the adopted fit TUU_T10_1 against three starts on CoRE rain with the same settings).
+
+| Rain | Open wells, districts left out (m) | Borewells (m) | Later years (m) | Prior misfit | November median (m) | Tunga baseflow (share of measured) |
+|---|---|---|---|---|---|---|
+| 3, CoRE | 3.42–3.52 | 7.12–7.47 | 2.93–2.95 | 1.37–1.45 | 5.3–5.6 | 0.09–0.13 |
+| 1, IMD interpolated (adopted) | 2.90 | 8.83 | 2.92 | 0.96 | 3.2 | 0.17–0.22 |
+| Measured | | | | | 3.9 | |
+
+CoRE rain is worse on open wells by 0.58 m (0.42 to 0.75) and fails the prior limit; borewells with districts left out and later years are within noise. IMD interpolated is kept. One caution on reading this test: the rainfall classes move with the rain (875 MWS in the class over 1,000 mm with IMD, 144 with CoRE), and the faster drainage allowed in wet hills acts on that class, so the comparison is of the two rains with everything that follows from them, not of rain alone.
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}
@@ -2570,9 +2599,9 @@ Why an order is needed: IMD's grid is built from rain gauges and is right in the
 |---|---|---|
 | Upper Krishna (KRU) | 1, IMD interpolated | IMD and CoRE agree east of 75°E (ratio 0.9 to 1.06); IMD far higher only in the Ghats belt, as gauges show. Choice 2 changes little outside the crest. |
 | Upper Bhima (BHU) | 1, IMD interpolated | No Ghats belt of weight; IMD and CoRE close. |
-| Upper Tungabhadra (TUU) | 1, IMD interpolated (**under check**) | IMD is 1.2 to 1.35 times CoRE around Davangere, well east of the Ghats; not yet checked against measured taluk rain. Choice 2 leaves this unchanged. |
+| Upper Tungabhadra (TUU) | 1, IMD interpolated | Tested against CoRE rain on 30 Dec (three starts with the adopted fit's settings, regions, ET and prior rebuilt on CoRE rain): CoRE is worse on open wells with districts left out by 0.58 m (90% range 0.42 to 0.75), fails the prior limit (1.37 to 1.45) and gives 0.09 to 0.13 of measured Tunga baseflow against 0.17 to 0.22. Later years within noise. IMD kept. |
 | Upper Tapi (TAU) | 1, IMD interpolated | Median yearly rain 875 mm (IMD) against 839 (CoRE); no steep gradient. |
-| Upper Cauvery (CAU) | **3, CoRE rain (test running)** | Choice 1: IMD 1.4 to 1.8 times CoRE across the plateau, a wet island at 12.75°N 76.5–76.75°E. Choice 2 (nearest point, those two points left out) fixes the eastern edge (ratio 1.81 to 1.15) but Hassan and Channarayapatna get wetter (1,731 and 1,310 mm). With CoRE rain the runoff is not scaled and the Krishna prior trained on CoRE rain is loaded. Known cost: CoRE rain is too low in the Ghats part. |
+| Upper Cauvery (CAU) | **2, IMD nearest grid point, two points left out** (12.75°N at 76.5 and 76.75°E) | All three tried on 30 Dec, each with regions, ET and prior rebuilt on its own rain. Choice 3 (CoRE): fails the prior limit (2.0 to 2.5), open wells worse than choice 1 by 0.52 m (0.28 to 0.71), baseflow at Sakleshpur and Kudige 0.09 of measured. Choice 1 (interpolated): passes every limit; baseflow 0.33 to 0.47. Choice 2: within noise of choice 1 on every well test except later borewells (10 rows), slightly better on open wells (−0.03 to −0.05 m, upper end of the range at 0), far fewer MWS at the surface (0 to 15 against 0 to 29), and it removes the wet island on the eastern edge. Hassan and Channarayapatna stay wetter than their normals in both IMD readings. |
 | Upper Mahanadi (MAU) | 1, IMD interpolated (to be checked when its setup ends) | |
 
 #### Upper Tapi (first sub-basin outside the Krishna)
