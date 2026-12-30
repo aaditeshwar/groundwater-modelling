@@ -2550,7 +2550,7 @@ Every dataset used by the model, with its source, coverage and use. Paths are re
 | Dams and barriers | Global Dam Watch v1.0 (Lehner et al. 2024, CC BY 4.0) | 41,145 barriers, 7,097 in India; capacity, catchment | regulation of each gauge | raw/external/… |
 
 
-### B.9 Which data source serves which purpose, by sub-basin
+### Which data source serves which purpose, by sub-basin
 
 Kept up to date with every adoption (last change: 30 December 2026). The same tables are printed in Appendix B of the methodology report. The aim is one source per purpose in every
 sub-basin. Where a sub-basin differs, the cell says so and why. KRU = upper Krishna, BHU = upper Bhima, TUU = upper
