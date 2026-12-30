@@ -583,7 +583,17 @@ def load():
     uids = [u for u in info.index if u in reg.index]
     D.uids, D.n = uids, len(uids)
     D.ix = {u: i for i, u in enumerate(uids)}
-    D.area = info.area_ha.reindex(uids).values
+    _a = info.area_ha.reindex(uids)
+    if _a.isna().any() and (I / "mws_centroids_pilots.csv").exists():
+        # MWS whose fortnight rows carry no area (17 in Janjgir - Champa, upper Mahanadi, 30 Dec 2026): area from the
+        # MWS outlines table, without which the lateral-flow system has no solution
+        _c = pd.read_csv(I / "mws_centroids_pilots.csv", dtype={"uid": str})
+        if "area_ha" in _c:
+            _n = int(_a.isna().sum())
+            _a = _a.fillna(_c.drop_duplicates("uid").set_index("uid").area_ha.reindex(uids))
+            print(f"area: {_n} MWS without an area in the fortnight table, {_n - int(_a.isna().sum())} filled from the "
+                  f"outlines table", flush=True)
+    D.area = _a.values
     D.tehsil = info.tehsil.reindex(uids).values
     D.state = info.state.reindex(uids).values if "state" in info else np.array([""] * len(uids), dtype=object)
     D.subtype = reg.subtype.reindex(uids).values
