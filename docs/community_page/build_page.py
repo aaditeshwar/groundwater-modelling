@@ -21,6 +21,7 @@ def rep(t, a, b, n=None):
     return t.replace(a, b)
 
 bhu = kru
+base = kru  # the Krishna page before the correction note: the other basins are built from it
 # until the Krishna outputs are redrawn on E34a3 (30 Dec): the village account was drawn with the wrong rain
 KRU_NOTE = "<li><b>Being corrected (30 December 2026):</b> the rain in this village account was taken from the satellite record instead of the rain gauges the model uses, so the rain and the water held in the soil are wrong in some years (in 2018 too high by about 130 mm). Recharge, runoff and use are not affected. A corrected picture follows.</li>"
 kru = rep(kru, "<li>The account can be seen for five villages that touch this micro-watershed", KRU_NOTE + "<li>The account can be seen for five villages that touch this micro-watershed", 1)
@@ -88,7 +89,66 @@ for w in ('Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E3
     left = [bhu[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', bhu, flags=re.S))]
     if left: print('LEFT', w, len(left), left[:6])
 facts_bhu = '<script type="application/json" id="facts">' + json.dumps(json.load(open(D + 'card_facts_BHU_B10_3_18_68343.json')), separators=(',', ':')) + '</script>'
-BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu)]
+
+# ---- Upper Tungabhadra (TUU_T10_1, 30 Dec 2026): built from the Krishna page; borewell cards keep the Krishna caveat
+DT = '/mnt/user-data/uploads/z/gw-tuu/final/data/processed/'
+VT = json.load(open(DT + 'village_mws_view_Davangere.json'))
+for _v in VT['villages'].values(): _v['name'] = _v['name'].title()
+tuu = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
+             lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VT, separators=(',', ':')) + '</script>', base, flags=re.S)
+for a, b in [('_e30a3.png', '_tuu_t10_1.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_tuu.png'), ('_kru.png', '_tuu.png'), ('locator_18_44157', 'locator_18_22683')]:
+    tuu = rep(tuu, a, b)
+RT = [
+ ("The pictures were redrawn on 28 December 2026 after the model was corrected. They have not yet been reviewed", "First draft for the upper Tungabhadra, drawn on 30 December 2026. The pictures have not yet been reviewed"),
+ ("The pictures are for one small area near Ramdurg, Belagavi district, and for the upper Krishna basin as a whole.", "The pictures are for one small area near Attigere, Davangere taluk and district, and for the upper Tungabhadra basin as a whole."),
+ ("one micro-watershed near Ramdurg. These maps", "one micro-watershed near Attigere. These maps"),
+ ("Map of India with the Krishna river basin shaded and the upper Krishna darker.", "Map of India with the Krishna river basin shaded and the upper Tungabhadra darker."),
+ ("The Krishna river basin, with the upper Krishna in dark blue.", "The Krishna river basin, with the upper Tungabhadra in dark blue."),
+ ("Map of the Krishna basin with the upper Krishna part shaded dark", "Map of the Krishna basin with the upper Tungabhadra part shaded dark"),
+ ("The upper Krishna is the part studied here: about 54,500 km² in Maharashtra, Karnataka and Goa.", "The upper Tungabhadra is the part studied here: about 28,000 km² in Karnataka."),
+ ("Map of the upper Krishna basin with one small micro-watershed marked in orange.", "Map of the upper Tungabhadra basin with one small micro-watershed marked in orange."),
+ ("<b>Upper Krishna.</b> It is divided into 4,515 micro-watersheds.", "<b>Upper Tungabhadra.</b> It is divided into 2,295 micro-watersheds."),
+ ("Near Ramdurg, Belagavi district: about 1,700 hectares, touching Dodamangadi, Turanur, Rankalkoppa, Chinchakhandi and Ramdurg town.", "Near Attigere, Davangere district: about 1,800 hectares, touching Attigere, Kaluru, Vaderahalli, Kashipura, Ramagondanahalli and four more villages."),
+ ("</i>Upper Krishna</span>", "</i>Upper Tungabhadra</span>"),
+ ("Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 410 and 870 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 440 millimetres.",
+  "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 520 and 1,170 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 620 millimetres."),
+ ("A usual monsoon (June to October) brings about 440 mm here. The monsoons of 2018 and 2023 fell more than a quarter short: 2018 was the driest here and is the drought year on all the cards. 2023 was the driest monsoon for the upper Krishna as a whole.",
+  "A usual monsoon (June to October) brings about 620 mm here. The monsoons of 2018 and 2023 fell more than a quarter short: 2018 was the driest here and is the drought year on all the cards. 2023 was the driest monsoon for the upper Tungabhadra as a whole."),
+ ("Two maps of the upper Krishna with this micro-watershed ringed. Left: the rock that holds groundwater: basalt over the north and west, granite and gneiss in the south-east, bands of schist and of sandstone and limestone between. Right: usual yearly rain: highest in the hills along the western edge, lowest in the middle, 650 to 750 millimetres over most of the area.",
+  "Two maps of the upper Tungabhadra with this micro-watershed ringed. Left: the rock that holds groundwater: granite and gneiss over most of the area, bands of schist, and some basalt and sandstone or limestone. Right: usual yearly rain, far the highest in the hills along the western edge."),
+ ("<b>Rock and rain across the upper Krishna.</b> This micro-watershed (ringed) lies on basalt, close to where granite begins, in the drier middle of the basin. All of it is hard rock, which holds little water. The rain map is from the rainfall record the model uses; in the hills at the far western edge the true rain is much higher than it shows.",
+  "<b>Rock and rain across the upper Tungabhadra.</b> This micro-watershed (ringed) lies on granite and gneiss, in the drier eastern part of the basin. All of it is hard rock, which holds little water. The rain map is from the rainfall record the model uses; the Western Ghats along the western edge get 2,000 to over 3,000 mm a year."),
+ ("The account can be seen for five villages that touch this micro-watershed", "The account can be seen for nine villages that touch this micro-watershed"),
+ ("<li>A town (Ramdurg) is left out of home and animal use, because towns have piped supply from elsewhere.</li>", ""),
+ ("Two maps of the upper Krishna basin coloured by how much lower", "Two maps of the upper Tungabhadra basin coloured by how much lower"),
+ ("A map of the whole upper Krishna basin.", "A map of the whole upper Tungabhadra basin."),
+ ("falling quickly with distance. The stream brings about 280 thousand cubic metres less each year to the next micro-watershed below, and less than that further down.", "falling quickly with distance. The stream brings about 120 thousand cubic metres less each year to the next micro-watershed below, and less than that further down."),
+ ("Bars for a textile unit after no drought, one drought year, two in a row and three in a row. Three droughts alone lower open wells by about 1.0 metre and borewells by about 0.3 metres; with the textile unit the totals are about 1.5 and 1.2 metres.", "Bars for a textile unit after no drought, one drought year, two in a row and three in a row, for open wells and for borewells: the droughts alone, and what the textile unit adds."),
+ ("almost unchanged beyond next door. The stream brings about 70 thousand cubic metres less each year", "almost unchanged beyond next door. The stream brings about 65 thousand cubic metres less each year"),
+ ("Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row. With three droughts open wells are about 1.2 metres deeper and borewells about 0.65 metres, of which the new borewells add about 0.2 and 0.4 metres.", "Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row, for open wells and for borewells: the droughts alone, and what the new borewells add."),
+ ("Map of the upper Krishna basin coloured in four classes", "Map of the upper Tungabhadra basin coloured in four classes"),
+ ("water here about 1 centimetre higher, neighbours unchanged, and about 17 thousand cubic metres less each year in the stream", "water here a few centimetres higher, neighbours unchanged, and about 26 thousand cubic metres less each year in the stream"),
+ ("Map of the upper Krishna basin coloured by the share of added recharge", "Map of the upper Tungabhadra basin coloured by the share of added recharge"),
+ ("The upper Krishna is divided into 4,515 micro-watersheds", "The upper Tungabhadra is divided into 2,295 micro-watersheds"),
+ ("The picture above is for hard rock, which is almost all of the upper Krishna (all but 3 of its 4,515 micro-watersheds).", "The picture above is for hard rock, which is all of the upper Tungabhadra."),
+ ("About 450 government observation wells in the upper Krishna", "About 300 government observation wells in the upper Tungabhadra"),
+ ("Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 3 metres and borewells by about 9 metres for the change over a season."),
+ ("November levels now match what is measured in open wells at the middle (about 3.3 metres), but about one micro-watershed in twelve still fills to the surface in most wet years, mostly where canals and tanks feed the ground. There, depths after a good monsoon are too shallow.",
+  "November levels in open wells come out at about 3.2 metres at the middle, against 3.9 metres measured, and about one micro-watershed in fifteen fills to the surface in most wet years. There, depths after a good monsoon are too shallow. In the wet hills of the Western Ghats the model lets far less groundwater drain to rivers than river gauges measure (about a fifth)."),
+ ("The example is Dodamangadi in Ramdurg tehsil, which lies almost wholly inside", "The example is Attigere in Davangere taluk, which lies almost wholly inside"),
+ ("Two charts for Dodamangadi village", "Two charts for Attigere village"),
+ ("groundwater balance for the upper Krishna basin (model version E30a3, 29 December 2026)", "groundwater balance for the upper Tungabhadra basin (model version TUU_T10_1, 30 December 2026)"),
+ ("Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres, at wells in districts the model had not seen.", "Open-well depths were off by about 3 metres, and borewell depths by about 9 metres, at wells in districts the model had not seen."),
+]
+for a, b in RT:
+    if tuu.count(a) != 1: print('MISS TUU', tuu.count(a), a[:90]); continue
+    tuu = tuu.replace(a, b)
+print('TUU 1,700 ->', tuu.count('about 1,700 hectares')); tuu = tuu.replace('about 1,700 hectares', 'about 1,800 hectares')
+for w in ('upper Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E30a3', '18_44157'):
+    left = [tuu[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', tuu, flags=re.S))]
+    if left: print('LEFT TUU', w, len(left), left[:6])
+facts_tuu = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DT + 'card_facts_TUU_T10_1_18_22683.json')), separators=(',', ':')) + '</script>'
+BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
