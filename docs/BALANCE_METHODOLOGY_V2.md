@@ -2401,6 +2401,32 @@ CoRE rain fails the prior limit by a wide margin: the model drains about a tenth
 
 CoRE rain is worse on open wells by 0.58 m (0.42 to 0.75) and fails the prior limit; borewells with districts left out and later years are within noise. IMD interpolated is kept. One caution on reading this test: the rainfall classes move with the rain (875 MWS in the class over 1,000 mm with IMD, 144 with CoRE), and the faster drainage allowed in wet hills acts on that class, so the comparison is of the two rains with everything that follows from them, not of rain alone.
 
+### 11.5 Upper Mahanadi
+
+The upper Mahanadi (sub-basin MAU of basin 08; 27,400 km², in Chhattisgarh) is the first sub-basin that is mainly consolidated sedimentary rock (1,557 MWS) with granite and gneiss (698). It runs with 2,389 of its 2,433 MWS: for 44, all in Janjgir - Champa, the CoRE API returns no data, and 17 more there carry no area, which is taken from the outlines table.
+
+*Inputs.* The common rule: IMD rain interpolated (median 1,245 mm a year against 1,082 from CoRE; ratio 1.15, up to 1.4 in the north; no steep gradient), CoRE runoff scaled, CoRE ET, Krishna-trained drainage prior loaded (all 704 node-seasons inside its training range). Reservoirs: only Tandula is both inside the sub-basin and in the CWC bulletins; Gondli, Kharung and Kharkhara are inside but not reported, so their storage changes stay in the GRACE target. River discharge (GUARDIAN): one usable gauge drains the sub-basin (Andhiyarkhore), kept as a check.
+
+*Limits.* November open-well median 1.9 to 4.8 m (measured 3.2 m from 550 wells); prior misfit at most 1.10; storage gain 6.4 to 27.8 mm a year (GRACE target 15.9 with GLDAS, 13.3 with ERA5).
+
+*The deep store gains too much.* With the Tapi's settings the model gains 48 to 49 mm a year, three times the target, almost all of it in the deep store. In the sedimentary rock 122 mm a year leaks down from the shallow store, pumping takes out 63 mm, and the deep store has no other outflow, so its level rises 0.65 m a year where 258 wells show no trend. Why this basin is worse than the others: the minor-irrigation census puts 93% of irrigation pumping in deep wells here, so the shallow store is hardly pumped and passes its recharge down. Two existing settings do not help: the share of shallow pumping taken from the deep store is already at zero (a cap does nothing), and tripling the GRACE weight only brings the gain to 40.
+
+*Weight on the measured deep-well trend* (`DEEP_TREND_W`, new, off by default). The fit already carries a target that holds the model's deep-level trend to the measured one in each region, but at its usual weight it is small beside the well residuals and the fit overrode it by about 20 standard errors.
+
+| Trend weight | Starts | Gain (mm/yr) | November median (m) | Open wells / borewells, districts left out (m) | Deep level, sedimentary rock (m/yr) |
+|---|---|---|---|---|---|
+| 1 | 3 | 48–49 | 3.5–3.6 | 3.66–3.67 / 6.4–7.4 | 0.65 rise |
+| 5 | 6 | 18–31 | 2.6–5.0 | 3.72–3.78 / 7.1–17.9 | 0.31–0.37 rise |
+| 7 | 3 | 15–21 | 4.6–5.3 | 3.67–3.75 / 7.7–16.7 | — |
+| 10 | 3 | 10–14 | 4.9–5.4 | 3.55–3.60 / 9.8–10.0 | 0.17–0.21 rise |
+| Limit or measured | | 6.4–27.8 | 1.9–4.8 (3.2) | | 0.02 rise |
+
+The weight brings the gain inside the limit, but the fit is poorly pinned: starts at one weight differ by more than 2 m in their November median, two of nine starts at weights 5 and 7 have borewell errors above 16 m, and of twelve weighted starts only three pass every limit. At weight 10 the November level is too deep in every start.
+
+*Adopted: MAU_M6_2* (weight 7; second passing fit MAU_M4_3, weight 5): open wells 3.75 m, borewells 7.65 m, later years 3.53 m, gain 21.4 mm a year, prior misfit 0.82, November median 4.6 m (3.2 measured), 4.0% under 1 m (2.5%), 16 MWS at the surface. Against the unweighted fit (which fails the gain limit) open wells and later years are within noise; borewells with districts left out are worse by 1.24 m (0.19 to 2.26). On 56 unseen borewell stations the adopted fit is worse than assuming no change (error 12.9 m against 8.2 m; the unweighted fit scored 7.6 m), though the median seasonal change has the right direction and size. Borewell cards are withheld.
+
+*Reading.* Holding the deep trend down by weight trades borewell skill for a believable storage gain; it does not repair the cause. The two-store structure with a deep store that only pumping drains does not suit this sedimentary rock. The candidates for a structural change are a single store for consolidated sedimentary rock, as for alluvium, or an outflow from the deep store; neither exists as a setting. Until one is tested, the upper Mahanadi results are to be read for open wells only. Example MWS 5_42048 (Matang, Patan tehsil, Durg); dry year 2021, normal year 2020.
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}
@@ -2602,7 +2628,7 @@ Why an order is needed: IMD's grid is built from rain gauges and is right in the
 | Upper Tungabhadra (TUU) | 1, IMD interpolated | Tested against CoRE rain on 30 Dec (three starts with the adopted fit's settings, regions, ET and prior rebuilt on CoRE rain): CoRE is worse on open wells with districts left out by 0.58 m (90% range 0.42 to 0.75), fails the prior limit (1.37 to 1.45) and gives 0.09 to 0.13 of measured Tunga baseflow against 0.17 to 0.22. Later years within noise. IMD kept. |
 | Upper Tapi (TAU) | 1, IMD interpolated | Median yearly rain 875 mm (IMD) against 839 (CoRE); no steep gradient. |
 | Upper Cauvery (CAU) | **2, IMD nearest grid point, two points left out** (12.75°N at 76.5 and 76.75°E) | All three tried on 30 Dec, each with regions, ET and prior rebuilt on its own rain. Choice 3 (CoRE): fails the prior limit (2.0 to 2.5), open wells worse than choice 1 by 0.52 m (0.28 to 0.71), baseflow at Sakleshpur and Kudige 0.09 of measured. Choice 1 (interpolated): passes every limit; baseflow 0.33 to 0.47. Choice 2: within noise of choice 1 on every well test except later borewells (10 rows), slightly better on open wells (−0.03 to −0.05 m, upper end of the range at 0), far fewer MWS at the surface (0 to 15 against 0 to 29), and it removes the wet island on the eastern edge. Hassan and Channarayapatna stay wetter than their normals in both IMD readings. |
-| Upper Mahanadi (MAU) | 1, IMD interpolated (to be checked when its setup ends) | |
+| Upper Mahanadi (MAU) | 1, IMD interpolated | IMD median 1,245 mm a year against 1,082 from CoRE (ratio 1.15, up to 1.4 in the north); no steep gradient and no grid point that stands out, so choices 2 and 3 were not run. |
 
 #### Upper Tapi (first sub-basin outside the Krishna)
 

@@ -21,7 +21,7 @@ Why an order is needed: IMD's grid is built from rain gauges and is right in the
 | Upper Tungabhadra (TUU) | 1, IMD interpolated | Tested against CoRE rain on 30 Dec (three starts with the adopted fit's settings, regions, ET and prior rebuilt on CoRE rain): CoRE is worse on open wells with districts left out by 0.58 m (90% range 0.42 to 0.75), fails the prior limit (1.37 to 1.45) and gives 0.09 to 0.13 of measured Tunga baseflow against 0.17 to 0.22. Later years within noise. IMD kept. |
 | Upper Tapi (TAU) | 1, IMD interpolated | Median yearly rain 875 mm (IMD) against 839 (CoRE); no steep gradient. |
 | Upper Cauvery (CAU) | **2, IMD nearest grid point, two points left out** (12.75°N at 76.5 and 76.75°E) | All three tried on 30 Dec, each with regions, ET and prior rebuilt on its own rain. Choice 3 (CoRE): fails the prior limit (2.0 to 2.5), open wells worse than choice 1 by 0.52 m (0.28 to 0.71), baseflow at Sakleshpur and Kudige 0.09 of measured. Choice 1 (interpolated): passes every limit; baseflow 0.33 to 0.47. Choice 2: within noise of choice 1 on every well test except later borewells (10 rows), slightly better on open wells (−0.03 to −0.05 m, upper end of the range at 0), far fewer MWS at the surface (0 to 15 against 0 to 29), and it removes the wet island on the eastern edge. Hassan and Channarayapatna stay wetter than their normals in both IMD readings. |
-| Upper Mahanadi (MAU) | 1, IMD interpolated (to be checked when its setup ends) | |
+| Upper Mahanadi (MAU) | 1, IMD interpolated | IMD median 1,245 mm a year against 1,082 from CoRE (ratio 1.15, up to 1.4 in the north); no steep gradient and no grid point that stands out, so choices 2 and 3 were not run. |
 
 ## Upper Tapi (first sub-basin outside the Krishna)
 
