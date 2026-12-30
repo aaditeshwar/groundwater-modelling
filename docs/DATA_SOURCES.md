@@ -11,9 +11,9 @@ Tungabhadra. "Target" = something the fit is asked to match; "check" = compared 
 | Rain that drives the model | IMD gridded rain (0.25°), per MWS and fortnight | IMD | IMD | IMD |
 | Rain in the soil and plant-water run (script 62) | same as the model's rain | IMD | IMD | IMD |
 | Runoff | CoRE Stack fortnightly runoff (computed from satellite rain) | CoRE | CoRE | CoRE |
-| Runoff scaled to IMD rain (`RO_SCALE`) | runoff × IMD rain ÷ CoRE rain, per MWS and water year, between 0.5 and 4 (adopted 30 Dec) | final fit running (E34a); public page still on step 19 without it | yes (B10) | yes (T10) |
+| Runoff scaled to IMD rain (`RO_SCALE`) | runoff × IMD rain ÷ CoRE rain, per MWS and water year, between 0.5 and 4 (adopted 30 Dec) | yes (E34a3, adopted 30 Dec; outputs and page being redone) | yes (B10) | yes (T10) |
 | Evapotranspiration | CoRE Stack fortnightly ET | CoRE | CoRE | CoRE |
-| Rainfall class of the regions (rock × rain) | IMD rain (rule from 30 Dec) | IMD in the final fit (E34a, running); **public page still on satellite-rain regions (E30a3)** | IMD (B10) | IMD (T10) |
+| Rainfall class of the regions (rock × rain) | IMD rain (rule from 30 Dec) | IMD (E34a3; page being redone from E30a3) | IMD (B10) | IMD (T10) |
 | Rock type of the regions | CGWB aquifer map (CoRE base layers) | same | same | same |
 | MWS outlines, drainage links | CoRE Stack base layers; raster routing (scripts 83, 86) | same | same | same |
 | Water-body spread | CoRE Stack LULC water classes | same | same | same |
@@ -33,7 +33,7 @@ Tungabhadra. "Target" = something the fit is asked to match; "check" = compared 
 |---|---|---|---|---|
 | Open-well and borewell changes (May–Nov, Nov–May, Nov–Jan) | CGWB observation wells (manual), India-WRIS | 399 open, 50 deep | 342 open, 13 deep | 266 open, 40 deep |
 | River baseflow at gauges | CWC daily discharge (India-WRIS), Lyne–Hollick baseflow, dam screen | 2–4 gauges, fitted | none usable (all ≥47% dammed) | **not fitted** in the main fit (T10): fitting the 3 Tunga gauges costs the open wells; a gauge-fitted fit (T9) is kept for river questions |
-| Drainage prior at large nodes | regression on Krishna-basin gauges, IMD rain, scaled runoff; **all 18 gauges** in the final model (split sets only while choices are settled) | all gauges (E34a) | all gauges (B10) | all gauges (T10) |
+| Drainage prior at large nodes | regression on Krishna-basin gauges, IMD rain, scaled runoff; **all 18 gauges** in the final model (split sets only while choices are settled) | all gauges (E34a3) | all gauges (B10_3) | all gauges (T10_1) |
 | Yearly storage change | GRACE mascons, less reservoirs (CWC bulletins) and soil water (GLDAS); limit on the fit 0.4–1.75 × target | 21.8 mm/yr (limit 9–38) | 20.9 (8.4–36.6) | 38.0 (15.2–66.5); 27.7 with ERA5 soil |
 
 ## Checks, not fitted
