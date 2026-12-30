@@ -2344,6 +2344,34 @@ The lowest-cost start with the gauges fitted is worse than T6 on open wells with
 
 *Family on B1* (two starts each; scored 29 December). Top zone 5 m: 3.17 / 2.98 / 8.54 m, gain 21.8, November median 3.68 m, 104 MWS at the surface. GRACE weight 100: 3.19–3.20 / 3.01–3.02 / 8.49–8.51 m, gain 20.7–21.3, November 4.12–4.15 m, 63–66 MWS. Recharge fixed at the CGWB figure: 3.21 / 3.02 / 8.65 m, gain 5.5–5.6 mm, November 4.40 m, 57–63 MWS; its gain is below the limit of 8.4 mm in both starts, so it is reported and not counted as a member here (in the upper Krishna it passes). The family of the upper Bhima is the main fit, the top-zone member and the GRACE member.
 
+### 11.3 Upper Tapi
+
+The upper Tapi (sub-basin TAU of basin 13; 2,182 MWS, 26,800 km², in Madhya Pradesh and Maharashtra) is the first sub-basin outside the Krishna. It tests whether the method carries to a basin where nothing was tuned and where river discharge is of little use.
+
+*Inputs* (built 30 December by the same pipeline, in its own clone). The common rule of section 6.2 applies: IMD rain for every use of rain, CoRE runoff scaled by IMD rain over CoRE rain, CoRE ET. Median yearly rain is 875 mm from IMD against 839 mm from CoRE, so the scaling is small here.
+
+*River discharge.* India-WRIS did not answer, so discharge came from GUARDIAN (levels turned into discharge by rating curves, 2020 to 2024). All 7 stations match their catchments (area ratios 0.998 to 1.006), but the flows are not usable for fitting: Lakhpuri and Dedtalai give 3,400 to 3,600 mm a year, which is impossible against about 850 mm of rain, and Burhanpur, the only believable record, has 98% of its catchment above dams. Why it matters: a drainage prior trained on these gauges would be trained on rating-curve errors. So no gauge is fitted (as in the upper Bhima), and the drainage prior is the one trained on the 18 Krishna gauges, loaded for the Tapi (script 98, `--save-model` in the Krishna clone and `--load-model` here). All 682 node-seasons of the Tapi lie inside the range of water balance and rain the Krishna model was trained on, so the prior is not extrapolated. Whether Krishna catchments drain like Tapi catchments is an assumption that the wells, not the gauges, have to bear out.
+
+*GRACE target.* Hatnur, the one bulletin reservoir near the sub-basin, has its dam 7 km outside it and 86% of its water spread outside, so no reservoir change is taken out (at most about 10 mm over the sub-basin). With GLDAS soil moisture the target is +4.0 mm a year over 2019 to 2024; with ERA5 it is −4.3. A limit of 0.4 to 1.75 times a target this small is narrower than the difference between the two soil products, so for a very small target the limit is an absolute band, target ± 15 mm a year (−11 to +19 here).
+
+*CGWB figures in Madhya Pradesh.* The CGWB table has the recharge and extraction volumes of Madhya Pradesh blocks but no area for any of them in 2023 to 2025. The model divides volume by area, so 14 of the 52 blocks (26% of the area) had no figure, and their MWS took the median of their rock class, in practice Maharashtra's. With `AREA_FILL=1` the block's area in the assessment-unit layer is used where the table has none. It is the whole block, hills included, so depths come out somewhat low where CGWB leaves hilly land out. The switch is off by default and was not used in the Krishna sub-basins, whose states have areas.
+
+*Limits.* November open-well median 3.5 to 8.7 m (measured 5.8 m over 2017 to 2022 from 168 open wells; none were read in November 2023 or 2024); prior misfit at most 1.10; storage gain −11 to +19 mm a year.
+
+*Fits* (three starts each; no gauge target).
+
+| Fit | Open wells, districts left out (m) | Later years (m) | Gain (mm/yr): shallow + deep | Prior misfit | November median (m) | Under 1 m | MWS at surface |
+|---|---|---|---|---|---|---|---|
+| U2: Bhima settings, no area fill | 4.01–4.06 | 3.36–3.40 | 24.5–24.9 | 0.61–0.66 | 6.0–6.1 | 4.7–4.9% | 22–38 |
+| U3: with area fill | 4.05–4.09 | 3.24–3.30 | 25.1–26.5 (11.5 + 15.0 in U3_3) | 0.65–0.67 | 5.8–5.9 | 6.7–7.9% | 99–200 |
+| U4: U3 with GRACE weight 100 and the thicker top zone | 3.95–4.02 | 3.30–3.42 | 17.1–18.8 (shallow 11.6–13.2, deep 3.9–7.2) | 0.74–0.77 | 5.9–6.5 | 0.7–2.8% | 20–55 |
+| Measured | | | target 4.0 | | 5.8 | 4.7% | |
+
+U2 and U3 fail on storage gain. In U3_3 the deep store gains 15 mm a year (leakage from the shallow store 34 mm, deep pumping 17 mm) and its level rises about 0.3 m a year in every year, while measured borewell levels in basalt are about flat; this is the deep-store weakness seen in the upper Bhima's dry basalt. A heavier GRACE weight (U4) brings the deep gain down to 4 to 7 mm and makes borewells with districts left out better beyond noise (−0.37 m, 90% range −0.87 to −0.07); open wells and later years stay within noise. What remains is a shallow gain of about 12 mm a year, mostly in alluvium and in 2019; rain recharge was 89 mm a year in 2019 to 2024 against 56 mm in 2017 and 2018, so part of it is real.
+
+*Adopted: TAU_U4_3* (second start TAU_U4_1; within noise of each other). It passes every limit, the gain narrowly (18.6 against 19). The model still does not follow GRACE year by year: GRACE falls by 60 mm in 2022 and 38 mm in 2024 where the model rises. The borewell test set is small (32 changes at 11 telemetric stations, 2023 and 2024) and shows no skill (error 19.20 m against 19.27 m for no change), so the borewell cards are withheld for the upper Tapi, as for the upper Bhima. Example MWS 24_14080 (Ichhapur, Burhanpur); dry year 2018, normal year 2022.
+
+
 ## Appendix A. The MWS drainage graph and gauge matching
 
 ![MWS drainage graph](figures/fig_connectivity.png){width=85%}
