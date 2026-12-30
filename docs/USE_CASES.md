@@ -27,7 +27,7 @@ changes reach neighbours (lateral groundwater flow) and the MWS downstream (stre
 
 | Sub-basin | Main fit | Second start (map check M6) | Family (rules L4, M7) | Borewell cards | Example MWS |
 |---|---|---|---|---|---|
-| Upper Krishna (`gw-kru`) | `E34a3` (05:50 IST) | `E34a1` | `E34k*`, `E34fb*`, `E34eb*` (the lowest-cost start of each that meets the limits) | shown with the caveat (test-set skill +0.05) | 18_44157, Dodamangadi (598379), Ramdurg |
+| Upper Krishna (`gw-kru`) | `E34a3` (05:50 IST) | `E34a1` | `E34k2`, `E34fb2`, `E34eb2` | shown with the caveat (test-set skill +0.05) | 18_44157, Dodamangadi (598379), Ramdurg |
 | Upper Bhima (`gw-bhu`) | `BHU_B10_3` (04:10) | `BHU_B10_2` | `BHU_Jk2`, `BHU_Jf1`, `BHU_Je1` | **withheld** (deep store moves the wrong way in dry basalt; skill −0.01) | 18_68343, Bavi (558786), Ashti |
 | Upper Tungabhadra (`gw-tuu`) | `TUU_T10_1` (06:05); also `DIS_CAP_WET=10`, `STREAMFLOW=0` (Tunga gauges in the prior, not fitted) and the prior written `--in-range` | `TUU_T10_2` | `TUU_Lk2`, `TUU_Lf2`, `TUU_Le1` | shown with the caveat (skill +0.09, direction right in every class) | 18_22683, Attigere (606683), Davangere |
 
