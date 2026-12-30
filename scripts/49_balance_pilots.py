@@ -304,6 +304,24 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
+# SINGLE_STORE=sedimentary[,schist_quartzite] (30 Dec 2026, upper Mahanadi): the named rock types get one store, as
+# alluvium does: no deep store, no leakage, all pumping from the one store, deep wells read against it. WHY: in the
+# consolidated sedimentary rock of the upper Mahanadi the deep store, which only pumping drains, gained 43 mm a year
+# while 258 wells show no trend; the census puts 93% of pumping in deep wells there, so the two stores are in practice
+# one body of water tapped at two depths. The one-store class then takes the hard-rock ranges for transmissivity and
+# for the specific-yield factor (the yield stays the GEC norm of each MWS times that factor), not alluvium's. Not for a
+# basin that also has true alluvium (the two would share class values): the load stops there.
+SINGLE_STORE = [x for x in os.environ.get("SINGLE_STORE", "").split(",") if x]
+if SINGLE_STORE:
+    for _nm in ("logT", "sy1"):
+        BOUNDS["alluvium"][_nm] = BOUNDS["hard_rock"][_nm]
+        PRIOR["alluvium"][_nm] = PRIOR["hard_rock"][_nm]
+    if "sy1" in USED["hard_rock"] and "sy1" not in USED["alluvium"]:
+        USED["alluvium"].append("sy1")
+    if "sy1" not in USED["hard_rock"] and "sy1" in USED["alluvium"]:
+        USED["alluvium"].remove("sy1")
+
+
 def to_unit(cls, name, v):
     lo, hi = BOUNDS[cls][name]
     return np.clip((v - lo) / (hi - lo), 1e-4, 1 - 1e-4)
@@ -599,7 +617,12 @@ def load():
     D.subtype = reg.subtype.reindex(uids).values
     D.region = reg.region.reindex(uids).values
     D.wet_band = np.array([str(r).endswith("P>1000") for r in D.region])
-    D.cls = np.where(D.subtype == "alluvium", "alluvium", "hard_rock")
+    D.single = np.isin(D.subtype, SINGLE_STORE)
+    if SINGLE_STORE:
+        if (D.subtype == "alluvium").any():
+            raise SystemExit("SINGLE_STORE is not for a sub-basin that also has alluvium MWS")
+        print(f"SINGLE_STORE: {int(D.single.sum())} of {len(D.subtype)} MWS ({', '.join(SINGLE_STORE)}) run with one store", flush=True)
+    D.cls = np.where((D.subtype == "alluvium") | D.single, "alluvium", "hard_rock")
     ny, ns = len(YEARS), 3
     yi = {y: i for i, y in enumerate(YEARS)}
 
@@ -960,7 +983,7 @@ def load():
 
     # parameter layout: class base z (len NAMES each), then per region deltas (len USED[class])
     D.regions = sorted(set(D.region))
-    D.reg_cls = {r: ("alluvium" if r.startswith("alluvium") else "hard_rock") for r in D.regions}
+    D.reg_cls = {r: ("alluvium" if r.split("|")[0] in ["alluvium"] + SINGLE_STORE else "hard_rock") for r in D.regions}
     D.reg_idx = np.array([D.regions.index(r) for r in D.region])
     layout, k = [], 0
     for c in ["alluvium", "hard_rock"]:
@@ -1243,7 +1266,7 @@ def params_per_mws(D, z):
                 val[m] = PRIOR[c][nm]
         out[nm] = val
     if SY_NORMS:
-        out["sy1"] = np.where(D.cls == "hard_rock", D.sy_norm * (out["sy1"] if SY_FIT else 1.0), out["sy1"])
+        out["sy1"] = np.where((D.cls == "hard_rock") | D.single, D.sy_norm * (out["sy1"] if SY_FIT else 1.0), out["sy1"])
     else:
         out["sy1"] = np.array([SY1[t] for t in D.subtype])
     return out
