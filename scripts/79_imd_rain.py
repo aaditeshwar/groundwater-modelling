@@ -8,6 +8,7 @@ rain used in place of CoRE's (runoff stays CoRE's, which was computed on JAXA ra
 
 Usage: python scripts/79_imd_rain.py <imd dir with ind<year>_rfp25.grd> [fortnight=data/interim/mws_fortnight_pilots.csv.gz]
                                      [mws=data/processed/region_kru.csv] [tag=KRU]
+                                     [method=nearest] [mask=12.75:76.5,12.75:76.75]
 Method: each MWS takes IMD's rain at its centre by bilinear interpolation between the four surrounding grid points
   (missing points left out); daily values are summed over each CoRE fortnight (from its date to the day before the
   next date; the last one 14 days).
@@ -27,6 +28,12 @@ ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 IMD = Path(sys.argv[1])
 TAG = ARGS.get("tag", "KRU")
 NLAT, NLON, LAT0, LON0, D = 129, 135, 6.5, 66.5, 0.25
+# method=nearest (30 Dec 2026): next to the Western Ghats the bilinear weights carry one very wet grid point's rain up
+# to 0.25 degrees east; the nearest point does not. mask=lat:lon,lat:lon names grid points treated as missing (two
+# points near Mysuru are wetter than all their neighbours in every year). Use another tag so that files are kept apart.
+METHOD = ARGS.get("method", "bilinear")
+MASK = [(int(round((float(x.split(":")[0]) - LAT0) / D)), int(round((float(x.split(":")[1]) - LON0) / D)))
+        for x in ARGS.get("mask", "").split(",") if x]
 
 
 def main():
@@ -49,13 +56,27 @@ def main():
         n = 366 if calendar.isleap(y) else 365
         a = np.fromfile(p, dtype="<f4").reshape(n, NLAT, NLON)
         a = np.where(a < -100, np.nan, a)
-        num, den = np.zeros((n, len(g))), np.zeros((n, len(g)))
-        for di, dj, w in [(0, 0, (1 - wi) * (1 - wj)), (1, 0, wi * (1 - wj)), (0, 1, (1 - wi) * wj), (1, 1, wi * wj)]:
-            v = a[:, i0 + di, j0 + dj]
-            ok = np.isfinite(v)
-            num += np.where(ok, v, 0) * w
-            den += ok * w
-        vals.append(num / np.where(den > 0, den, np.nan))
+        for mi, mj in MASK:  # grid points judged faulty: treated as missing
+            a[:, mi, mj] = np.nan
+        corners = [(0, 0, (1 - wi) * (1 - wj)), (1, 0, wi * (1 - wj)), (0, 1, (1 - wi) * wj), (1, 1, wi * wj)]
+        if METHOD == "nearest":
+            # the nearest grid point that has a value (the bilinear weight is largest at the nearest corner)
+            W = np.array([w for _, _, w in corners])                       # 4 x MWS
+            V = np.stack([a[:, i0 + di, j0 + dj] for di, dj, _ in corners])  # 4 x days x MWS
+            order = np.argsort(-W, axis=0)
+            res = np.full(V.shape[1:], np.nan)
+            for k in range(4):
+                vk = np.take_along_axis(V, order[k][None, None, :], axis=0)[0]
+                res = np.where(np.isnan(res), vk, res)
+            vals.append(res)
+        else:
+            num, den = np.zeros((n, len(g))), np.zeros((n, len(g)))
+            for di, dj, w in corners:
+                v = a[:, i0 + di, j0 + dj]
+                ok = np.isfinite(v)
+                num += np.where(ok, v, 0) * w
+                den += ok * w
+            vals.append(num / np.where(den > 0, den, np.nan))
         days.append(pd.date_range(f"{y}-01-01", periods=n))
     day, val = np.concatenate(days), np.vstack(vals)
     out = []
