@@ -64,7 +64,9 @@ def main():
     out["band"] = pd.cut(out.precip_mm, [-np.inf, 750, 1000, np.inf], labels=["P<750", "P750-1000", "P>1000"]).astype(str)
     out["region"] = out.subtype + "|" + out.band
     out = out.drop(columns="state")
-    out.to_csv(ROOT / f"data/interim/mws_regions_pilots{rainsrc.TAG}.csv", index=False)
+    # OUT=<file name> keeps the regions of another reading of the rain apart (30 Dec 2026: IMD nearest grid point)
+    _out = next((x.split("=", 1)[1] for x in sys.argv[1:] if x.startswith("OUT=")), f"mws_regions_pilots{rainsrc.TAG}.csv")
+    out.to_csv(ROOT / "data/interim" / _out, index=False)
     print(f"{len(out)} MWS; aquifer defaulted for {(out.aquifer_source == 'state_default').sum()}")
     print(out.region.value_counts().to_string())
 
