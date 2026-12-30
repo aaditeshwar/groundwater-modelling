@@ -43,7 +43,8 @@ def tables(imd):
     cd = pd.DataFrame({"d": pd.to_datetime(f.date.astype(str).str[:10].unique())}).sort_values("d")
     end = dict(zip(cd.d, cd.d.shift(-1).fillna(cd.d + pd.Timedelta(days=14))))
     if imd:
-        f = pd.read_csv(I / f"imd_rain_{SUB}_mws_fortnight.csv.gz", dtype={"uid": str}).rename(columns={"imd_mm": "rain"})
+        # rain_file=<path>: another reading of the IMD grid (nearest point), under the same output names
+        f = pd.read_csv(ROOT / ARGS["rain_file"] if "rain_file" in ARGS else I / f"imd_rain_{SUB}_mws_fortnight.csv.gz", dtype={"uid": str}).rename(columns={"imd_mm": "rain"})
     f["d"] = pd.to_datetime(f.date.astype(str).str[:10])
     mm = f.d.dt.month
     f["wy"] = np.where(mm >= 6, f.d.dt.year, f.d.dt.year - 1)
