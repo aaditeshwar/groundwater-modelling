@@ -87,7 +87,9 @@ S["month"] = S.date.dt.month
 print("\nmean by month, top 1 m (mm):")
 print(S.pivot_table(index="product", columns="month", values="top1m_mm").round(0).to_string())
 
-g = I / f"grace_{SUB}_yearly_nores.csv"
+# grace=grace_<sub>_yearly.csv for a sub-basin with no bulletin reservoir inside it (upper Tapi, 30 Dec 2026): the GRACE
+# change is then used as it is, and the output keeps its usual name so that the fit finds it
+g = I / ARGS.get("grace", f"grace_{SUB}_yearly_nores.csv")
 if g.exists():
     G = pd.read_csv(g)
     tab = G[["year", "dtws_mm"]].rename(columns={"dtws_mm": "grace_less_reservoirs"})
