@@ -126,11 +126,18 @@ def same_in_drought(v):
 THING = {"tex": "A factory", "bore": "New borewells", "cane": "The thirstier crop", "works": "The works"}
 
 
-def drought_sentence(key, bore, open_):
-    """the sentence on a change together with droughts, from the two words of same_in_drought"""
+def drought_sentence(key, bore, open_, one=False):
+    """the sentence on a change together with droughts, from the two words of same_in_drought; one=True where the
+    MWS has one store, so there is one water level and one finding, not one for each kind of well"""
     t = THING[key]
     verb = "raise" if key == "works" else "lower"
     v = verb if t.endswith("s") else verb + "s"
+    if one:
+        return "With droughts (third picture): " + {
+            "the same": f"{t} {v} the water level by the same amount in drought years as in normal ones.",
+            "more": f"{t} {v} the water level more in drought years than in normal ones.",
+            "less": f"{t} {v} the water level less in drought years than in normal ones.",
+            "unsteady": "The calculation gives no steady answer here."}[open_]
     b = {"the same": f"{t} {v} the borewell level by the same amount in drought years as in normal ones.",
          "more": f"{t} {v} the borewell level more in drought years than in normal ones.",
          "less": f"{t} {v} the borewell level less in drought years than in normal ones.",
@@ -273,7 +280,7 @@ def facts():
         b, o = [float(a.dtw2) for a in add], [float(a.dtw1) for a in add]
         F[f"drought_{key}"] = dict(bore_m=[round(x, 2) for x in b], open_m=[round(x, 2) for x in o])
         P[f"drought_{key}_bore"], P[f"drought_{key}_open"] = same_in_drought(b), same_in_drought(o)
-        P[f"drought_{key}_sentence"] = drought_sentence(key, P[f"drought_{key}_bore"], P[f"drought_{key}_open"])
+        P[f"drought_{key}_sentence"] = drought_sentence(key, P[f"drought_{key}_bore"], P[f"drought_{key}_open"], F.get("one_store", False))
         if key == "works":
             P["drought_works_rise"] = length(max(-min(o), -min(b), 0))
     # U6.1
