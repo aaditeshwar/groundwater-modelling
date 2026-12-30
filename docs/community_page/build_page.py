@@ -146,6 +146,62 @@ for w in ('upper Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3
     if left: print('LEFT TUU', w, len(left), left[:6])
 facts_tuu = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DT + 'card_facts_TUU_T10_1_18_22683.json')), separators=(',', ':')) + '</script>'
 
+# ---- Upper Tapi (TAU_U4_3, 30 Dec 2026): built from the Krishna page with the Bhima list's source strings; borewells withheld
+DA = '/mnt/user-data/uploads/z/gw-tau/final/data/processed/'
+VA = json.load(open(DA + 'village_mws_view_Burhanpur.json'))
+for _v in VA['villages'].values(): _v['name'] = _v['name'].title()
+tau = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
+             lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VA, separators=(',', ':')) + '</script>', base, flags=re.S)
+for a, b in [('_e30a3.png', '_tau_u4_3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_tau.png'), ('_kru.png', '_tau.png'), ('locator_18_44157', 'locator_24_14080')]:
+    tau = rep(tau, a, b)
+TA = {
+ 0: "First draft for the upper Tapi, drawn on 30 December 2026. The pictures have not yet been reviewed",
+ 1: "The pictures are for one small area near Ichhapur, Burhanpur district, Madhya Pradesh, and for the upper Tapi basin as a whole.",
+ 2: "one micro-watershed near Ichhapur. These maps",
+ 3: "Map of India with the Tapi river basin shaded and the upper Tapi darker.",
+ 4: "The Tapi river basin, with the upper Tapi in dark blue.",
+ 5: "Map of the Tapi basin with the upper Tapi part shaded dark",
+ 6: "The upper Tapi is the part studied here: about 27,000 km² in Madhya Pradesh and Maharashtra.",
+ 8: "<b>Upper Tapi.</b> It is divided into 2,182 micro-watersheds.",
+ 9: "Near Ichhapur, Burhanpur district: about 1,800 hectares, most of it within Ichhapur village.",
+ 11: "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 600 and 1,120 millimetres. The monsoon of 2018 was the driest, about a quarter below the average monsoon of about 770 millimetres.",
+ 12: "A usual monsoon (June to October) brings about 770 mm here. The monsoon of 2018 was the driest here, about a quarter below usual, and is the drought year on all the cards. It was also a dry monsoon for the upper Tapi as a whole.",
+ 13: "Two maps of the upper Tapi with this micro-watershed ringed. Left: the rock that holds groundwater: basalt over most of the area and alluvium along the river. Right: usual yearly rain in four classes.",
+ 14: "<b>Rock and rain across the upper Tapi.</b> Most of the upper Tapi lies on basalt, a hard rock which holds little water; along the river the ground is alluvium, which holds more. This micro-watershed (ringed) lies on basalt and gets about 870 mm of rain in a usual year. The rain map is from the rain-gauge record the model uses.",
+ 15: "The account can be seen for the villages that touch this micro-watershed (here one, Ichhapur)",
+}
+TB = {
+ "which is all of the upper Bhima": "The picture above is for hard rock, which is about two-thirds of the upper Tapi. The rest is alluvium along the river, which the model keeps as a single store.",
+ "About 355 government observation wells": "About 180 government observation wells in the upper Tapi",
+ "Open wells are off by about 3 metres and borewells by about 7 metres for the change": "Open wells are off by about 4 metres and borewells by about 5 metres for the change over a season.",
+ "November levels in open wells come out at about 3.0": "November levels in open wells come out at about 6.0 metres at the middle, against 5.8 metres measured. No river gauge in the upper Tapi was usable, so how much groundwater drains to rivers rests on what the Krishna's rivers taught the model.",
+ "Borewell numbers are withheld for the upper Bhima": "Borewell numbers are withheld for the upper Tapi: checked against the 11 borewell stations it had not seen, the model did no better than assuming no change.",
+ "do not use the borewell line for the upper Bhima": "<li>Borewells: do not use the borewell line for the upper Tapi. The model showed no skill on borewells it had not seen.</li>",
+ "The example is Bavi in Ashti tehsil": "The example is Ichhapur in Burhanpur tehsil, about two-fifths of which lies inside",
+ "Two charts for Bavi village": "Two charts for Ichhapur village",
+ "model version BHU_B10_3": "groundwater balance for the upper Tapi basin (model version TAU_U4_3, 30 December 2026)",
+ "Open-well depths were off by about 3 metres, and borewell depths by about 7 metres": "Open-well depths were off by about 4 metres, and borewell depths by about 5 metres, at wells in districts the model had not seen.",
+}
+for i, (a, b) in enumerate(R):
+    if a == b: continue
+    t = TA.get(i)
+    if t is None:
+        hit = [v for k, v in TB.items() if k in b]
+        t = hit[0] if hit else b.replace('upper Bhima', 'upper Tapi').replace('Upper Bhima', 'Upper Tapi')
+    if 'Bhima' in t or 'Bavi' in t or 'Ashti' in t: print('TAU text still Bhima', i, t[:80])
+    if tau.count(a) != 1: print('MISS TAU', tau.count(a), a[:90]); continue
+    tau = tau.replace(a, t)
+WITHA = ("<b>Do not use the borewell numbers on this card.</b> In the upper Tapi the model was checked against 11 borewell stations it had not seen "
+         "and did no better than assuming no change. Read the open-well part only.")
+tau = rep(tau, "The borewell numbers are a typical change for an area of this kind. The model was tested on borewells it had never seen, and it could not tell which borewell or which year changes more. Do not read the number as the level in your own borewell.", WITHA, 3)
+tau = rep(tau, "<li>The real fall is likely to be larger than shown.", "<li><b>Do not use this picture for the upper Tapi yet.</b> It is drawn for borewells, where the model showed no skill here: at this micro-watershed it even shows borewells slightly shallower after droughts, which cannot be right.</li><li>The real fall is likely to be larger than shown.", 1)
+tau = re.sub(r'<span data-t="In this example the works raise the level[^"]*">.*?</span>', "In this example the sugarcane lowers open wells by about two metres over the years, and the works raise the level by about ten centimetres. Works of this size do not make up for a crop change of this size.", tau, count=1, flags=re.S)
+tau = tau.replace('about 1,700 hectares', 'about 1,800 hectares').replace('Krishna basin', 'Tapi basin')
+for w in ('Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E30a3', '18_44157', 'Bhima'):
+    left = [tau[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', tau, flags=re.S))]
+    if left: print('LEFT TAU', w, len(left), left[:6])
+facts_tau = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DA + 'card_facts_TAU_U4_3_24_14080.json')), separators=(',', ':')) + '</script>'
+
 # ---- Upper Krishna on the final fit E34a3 (30 Dec 2026); built last, the other basins are made from `base`
 DK = '/mnt/user-data/uploads/z/gw-kru/final/data/processed/'
 VK = json.load(open(DK + 'village_mws_view_Ramdurg.json'))
@@ -177,7 +233,7 @@ for a, b in RK:
 for w in ('e30a3', 'E30a3', 'Being corrected', '440 mm'):
     if w in kru: print('LEFT KRU', w, kru.count(w))
 facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_E34a3_18_44157.json')), separators=(',', ':')) + '</script>'
-BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu)]
+BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
