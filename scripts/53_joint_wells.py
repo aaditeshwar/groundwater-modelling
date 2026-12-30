@@ -268,6 +268,10 @@ def run(D, z):
 # 0.5 m/yr / sqrt(number of wells). Before this, leakage was free and the deep store gained 13 mm a year while the deep
 # wells declined.
 DEEP_TREND = __import__("os").environ.get("DEEP_TREND", "0") == "1"
+# DEEP_TREND_W=<x> (30 Dec 2026, upper Mahanadi): multiplies the weight of the deep-trend target. With weight 1 the fit
+# overrode it there (measured trend flat over 258 wells of sedimentary rock, modelled deep level rising 0.65 m a year,
+# about 20 standard errors off) because the term is small beside the well residuals. Default 1.
+DEEP_TREND_W = float(__import__("os").environ.get("DEEP_TREND_W", "1"))
 
 
 def deep_targets(D, exclude=None, quiet=False):
@@ -279,7 +283,7 @@ def deep_targets(D, exclude=None, quiet=False):
     g = t.groupby("r").agg(obs=("trend_pre", "median"), n=("trend_pre", "size"),
                            idx=("uid", lambda u: sorted(set(D.ix[x] for x in u))))
     g = g[g.n >= 5]
-    D.deep_t = [(r, row.obs, np.sqrt(row.n) / 0.5, np.array(row.idx)) for r, row in g.iterrows()]
+    D.deep_t = [(r, row.obs, DEEP_TREND_W * np.sqrt(row.n) / 0.5, np.array(row.idx)) for r, row in g.iterrows()]
     if not quiet:
         print("deep-trend targets (m/yr, + = deepening):",
               {r: (round(o, 2), int(g.loc[r, "n"])) for r, o, _, _ in D.deep_t})
