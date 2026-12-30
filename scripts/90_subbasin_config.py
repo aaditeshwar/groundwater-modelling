@@ -43,6 +43,18 @@ def main():
                         "where bacode = ? and sbcode = ?", con, params=(a.basin, a.sub))
     con.close()
     t["mws_uid"] = t.mws_uid.astype(str)
+    # the names in this table were not part of the check against the API (80 compares ids and basin codes): rows whose
+    # state, district or tehsil is not a plain name are dropped and printed (30 Dec 2026: three Simdega tehsils also
+    # listed under a state "Sweety@act4dws2"; the API lists them under Jharkhand only). 07 then resolves every name
+    # with the API's own list.
+    bad = ~t[["state_slug", "district_slug", "tehsil_slug"]].apply(
+        lambda c: c.astype(str).str.fullmatch(r"[A-Za-z0-9_ .()&'-]+")).all(axis=1)
+    if bad.any():
+        print(f"dropped {int(bad.sum())} rows with a name that is not a place name:")
+        print(t[bad].groupby(["state_slug", "district_slug", "tehsil_slug"]).mws_uid.nunique().to_string())
+        lost = set(t[bad].mws_uid) - set(t[~bad].mws_uid)
+        print(f"micro-watersheds listed only in dropped rows: {len(lost)}")
+        t = t[~bad]
     out = ROOT / "config" / "local"
     out.mkdir(parents=True, exist_ok=True)
     g = t.groupby(["state_slug", "district_slug", "tehsil_slug"]).mws_uid.nunique().reset_index(name="n_mws")
