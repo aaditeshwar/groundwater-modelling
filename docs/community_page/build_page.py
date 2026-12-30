@@ -2,7 +2,7 @@
 Each basin's whole page body sits in a <template>; choosing a basin puts it into <main> and runs the page script again."""
 import json, re, sys
 S = open('kru_src.html').read()
-D = '/mnt/user-data/uploads/z/gw-bhu/x/data/processed/'
+D = '/mnt/user-data/uploads/z/gw-bhu/final/data/processed/'
 b0 = S.index('<body>'); m0 = S.index('<main>') + 6; m1 = S.index('</main>')
 head = S[:b0]; kru = S[m0:m1]
 sc = [(m.start(), m.end()) for m in re.finditer(r'<script(?: type="application/json" id="facts")?>.*?</script>', S[m1:], re.S)]
@@ -21,16 +21,19 @@ def rep(t, a, b, n=None):
     return t.replace(a, b)
 
 bhu = kru
+# until the Krishna outputs are redrawn on E34a3 (30 Dec): the village account was drawn with the wrong rain
+KRU_NOTE = "<li><b>Being corrected (30 December 2026):</b> the rain in this village account was taken from the satellite record instead of the rain gauges the model uses, so the rain and the water held in the soil are wrong in some years (in 2018 too high by about 130 mm). Recharge, runoff and use are not affected. A corrected picture follows.</li>"
+kru = rep(kru, "<li>The account can be seen for five villages that touch this micro-watershed", KRU_NOTE + "<li>The account can be seen for five villages that touch this micro-watershed", 1)
 VM = json.load(open(D + 'village_mws_view_Ashti.json'))
 for _v in VM['villages'].values(): _v['name'] = _v['name'].title()
 bhu = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
              lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VM, separators=(',', ':')) + '</script>', bhu, flags=re.S)
-for a, b in [('_e30a3.png', '_bhu_b1_3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_bhu.png'), ('_kru.png', '_bhu.png'), ('locator_18_44157', 'locator_18_68343')]:
+for a, b in [('_e30a3.png', '_bhu_b10_3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_bhu.png'), ('_kru.png', '_bhu.png'), ('locator_18_44157', 'locator_18_68343')]:
     bhu = rep(bhu, a, b)
 WITH = ("<b>Do not use the borewell numbers on this card.</b> In the upper Bhima the model's deep groundwater rises and falls in the wrong seasons "
         "when checked against 126 borewell stations it had not seen. Read the open-well part only.")
 R = [
- ("The pictures were redrawn on 28 December 2026 after the model was corrected. They have not yet been reviewed", "First draft for the upper Bhima, drawn on 29 December 2026. The pictures have not yet been reviewed"),
+ ("The pictures were redrawn on 28 December 2026 after the model was corrected. They have not yet been reviewed", "First draft for the upper Bhima, redrawn on 30 December 2026. The pictures have not yet been reviewed"),
  ("The pictures are for one small area near Ramdurg, Belagavi district, and for the upper Krishna basin as a whole.", "The pictures are for one small area near Bavi, Ashti tehsil, Bid district, and for the upper Bhima basin as a whole."),
  ("one micro-watershed near Ramdurg. These maps", "one micro-watershed near Bavi. These maps"),
  ("Map of India with the Krishna river basin shaded and the upper Krishna darker.", "Map of India with the Krishna river basin shaded and the upper Bhima darker."),
@@ -54,25 +57,25 @@ R = [
  ("then the monsoon of 2018, the driest here, is put in", "then the monsoon of 2018, the driest here, is put in"),
  ("Two maps of the upper Krishna basin coloured by how much lower", "Two maps of the upper Bhima basin coloured by how much lower"),
  ("A map of the whole upper Krishna basin.", "A map of the whole upper Bhima basin."),
- ("falling quickly with distance. The stream brings about 280 thousand cubic metres less each year to the next micro-watershed below, and less than that further down.", "falling quickly with distance. The stream brings about 240 thousand cubic metres less each year to the next micro-watershed below, and less than that further down."),
+ ("falling quickly with distance. The stream brings about 280 thousand cubic metres less each year to the next micro-watershed below, and less than that further down.", "falling quickly with distance. The stream brings less water each year to the next micro-watershed below, and less than that further down."),
  ("Bars for a textile unit after no drought, one drought year, two in a row and three in a row. Three droughts alone lower open wells by about 1.0 metre and borewells by about 0.3 metres; with the textile unit the totals are about 1.5 and 1.2 metres.", "Bars for a textile unit after no drought, one drought year, two in a row and three in a row, for open wells and for borewells: the droughts alone, and what the textile unit adds."),
- ("almost unchanged beyond next door. The stream brings about 70 thousand cubic metres less each year", "almost unchanged beyond next door. The stream brings about 60 thousand cubic metres less each year"),
+ ("almost unchanged beyond next door. The stream brings about 70 thousand cubic metres less each year", "almost unchanged beyond next door. The stream brings less water each year"),
  ("Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row. With three droughts open wells are about 1.2 metres deeper and borewells about 0.65 metres, of which the new borewells add about 0.2 and 0.4 metres.", "Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row, for open wells and for borewells: the droughts alone, and what the new borewells add."),
  ("Map of the upper Krishna basin coloured in four classes", "Map of the upper Bhima basin coloured in four classes"),
- ("water here about 1 centimetre higher, neighbours unchanged, and about 17 thousand cubic metres less each year in the stream", "water here slightly higher, neighbours unchanged, and about 19 thousand cubic metres less each year in the stream"),
+ ("water here about 1 centimetre higher, neighbours unchanged, and about 17 thousand cubic metres less each year in the stream", "water here slightly higher, neighbours unchanged, and a little less water each year in the stream"),
  ("Map of the upper Krishna basin coloured by the share of added recharge", "Map of the upper Bhima basin coloured by the share of added recharge"),
  ("The upper Krishna is divided into 4,515 micro-watersheds", "The upper Bhima is divided into 3,697 micro-watersheds"),
  ("The picture above is for hard rock, which is almost all of the upper Krishna (all but 3 of its 4,515 micro-watersheds).", "The picture above is for hard rock, which is all of the upper Bhima."),
  ("About 450 government observation wells in the upper Krishna", "About 355 government observation wells in the upper Bhima"),
- ("Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 3 metres and borewells by about 8.5 metres for the change over a season."),
+ ("Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 3 metres and borewells by about 7 metres for the change over a season."),
  ("November levels now match what is measured in open wells at the middle (about 3.3 metres), but about one micro-watershed in twelve still fills to the surface in most wet years, mostly where canals and tanks feed the ground. There, depths after a good monsoon are too shallow.",
-  "November levels in open wells come out at about 2.9 metres at the middle, against 3.5 metres measured, and about one micro-watershed in twenty fills to the surface in most wet years. There, depths after a good monsoon are too shallow."),
- ("Numbers for borewells are the least certain on this page.", "Borewell numbers are withheld for the upper Bhima: checked against 126 borewell stations it had not seen, the model's deep groundwater rose and fell in the wrong seasons. Three changes to the model were tried and none mended it."),
+  "November levels in open wells come out at about 3.0 metres at the middle, against 3.5 metres measured, and about one micro-watershed in eleven fills to the surface in most wet years. There, depths after a good monsoon are too shallow."),
+ ("Numbers for borewells are the least certain on this page.", "Borewell numbers are withheld for the upper Bhima: checked against 126 borewell stations it had not seen, the model's deep groundwater rose and fell in the wrong seasons. The deep groundwater now moves the right way where the rain is 750 to 1,000 mm, but still the wrong way in the drier parts, where most of the stations are."),
  ("<li>Borewells: the depth shown is weak. Use it only to compare years, not as a depth to drill to.</li>", "<li>Borewells: do not use the borewell line for the upper Bhima. The model's deep groundwater moves in the wrong seasons here.</li>"),
  ("The example is Dodamangadi in Ramdurg tehsil, which lies almost wholly inside", "The example is Bavi in Ashti tehsil, four-fifths of which lies inside"),
  ("Two charts for Dodamangadi village", "Two charts for Bavi village"),
- ("groundwater balance for the upper Krishna basin (model version E30a3, 29 December 2026)", "groundwater balance for the upper Bhima basin (model version BHU_B1_3, 29 December 2026)"),
- ("Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres, at wells in districts the model had not seen.", "Open-well depths were off by about 3 metres, and borewell depths by about 8.5 metres, at wells in districts the model had not seen."),
+ ("groundwater balance for the upper Krishna basin (model version E30a3, 29 December 2026)", "groundwater balance for the upper Bhima basin (model version BHU_B10_3, 30 December 2026)"),
+ ("Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres, at wells in districts the model had not seen.", "Open-well depths were off by about 3 metres, and borewell depths by about 7 metres, at wells in districts the model had not seen."),
 ]
 for a, b in R:
     if bhu.count(a) != 1: print('MISS', bhu.count(a), a[:90]); continue
@@ -84,7 +87,7 @@ bhu = re.sub(r'<span data-t="In this example the works raise the level[^"]*">.*?
 for w in ('Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E30a3', '18_44157'):
     left = [bhu[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', bhu, flags=re.S))]
     if left: print('LEFT', w, len(left), left[:6])
-facts_bhu = '<script type="application/json" id="facts">' + json.dumps(json.load(open(D + 'card_facts_BHU_B1_3_18_68343.json')), separators=(',', ':')) + '</script>'
+facts_bhu = '<script type="application/json" id="facts">' + json.dumps(json.load(open(D + 'card_facts_BHU_B10_3_18_68343.json')), separators=(',', ':')) + '</script>'
 BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
