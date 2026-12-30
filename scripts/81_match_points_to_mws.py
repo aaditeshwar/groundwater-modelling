@@ -251,6 +251,10 @@ def main():
     meta = pd.read_csv(ROOT / "config" / "cwc_stations.csv")
     st = st.merge(meta[["code", "river", "basin"]], left_on="stationCode", right_on="code", how="left")
     st = st[st.basin.astype(str).str.lower() == a.basin_name.lower()].reset_index(drop=True)
+    nopos = st.longitude.isna() | st.latitude.isna()
+    if nopos.any():  # a station without a position cannot be placed on a river (GUARDIAN: Akkihebbal, 30 Dec 2026)
+        print(f"left out, no coordinates: {', '.join(st.stationCode[nopos].astype(str))}", flush=True)
+        st = st[~nopos].reset_index(drop=True)
     sp = gpd.GeoDataFrame(st, geometry=gpd.points_from_xy(st.longitude, st.latitude), crs="EPSG:4326")
     area_col = next((c for c in st.columns if "catch" in c.lower()), None)
     if sample is not None:
