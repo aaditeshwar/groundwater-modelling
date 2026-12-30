@@ -37,12 +37,20 @@ for n in (1, 2, 3):
     d, r = t[t.case.str.startswith("droughts")].iloc[0], t[t.case.str.startswith("normal")].iloc[0]
     alone[n] = dict(dtw1=d.dtw1 - r.dtw1, dtw2=d.dtw2 - r.dtw2)
 ROWS = [("dtw1", "Open wells", "#2171b5"), ("dtw2", "Borewells", "#b2182b")]
+ADD = {key: {n: pd.read_csv(DIR / f"query_{RUN}_dq_{key}_{n}.csv").set_index("step").loc[STEP] for n in range(4)}
+       for key, _ in CH}
+# one store (alluvium, or rock run with SINGLE_STORE): the two levels are the same series, so one panel is drawn and
+# it is called the water level, not open wells and borewells (31 Dec 2026)
+ONE = all(abs(alone[n]["dtw1"] - alone[n]["dtw2"]) < 1e-6 for n in range(4)) and \
+    all(abs(ADD[k][n]["dtw1"] - ADD[k][n]["dtw2"]) < 1e-6 for k in ADD for n in range(4))
+if ONE:
+    ROWS = [("dtw1", "Water level (open wells and borewells)", "#2171b5")]
 # one row per change, open wells and borewells side by side (2026-12-27: wider than tall, type the size of the other
 # figures of the cards)
-fig, axs = plt.subplots(len(CH), 2, figsize=(8.6, 3.2 * len(CH) + 0.5), sharey="row", squeeze=False)
+fig, axs = plt.subplots(len(CH), len(ROWS), figsize=(8.6 if len(ROWS) == 2 else 5.0, 3.2 * len(CH) + 0.5), sharey="row", squeeze=False)
 XL = ["no\ndrought", "1 drought\nyear", "2 in\na row", "3 in\na row"]
 for j, (key, lab) in enumerate(CH):
-    add = {n: pd.read_csv(DIR / f"query_{RUN}_dq_{key}_{n}.csv").set_index("step").loc[STEP] for n in range(4)}
+    add = ADD[key]
     for i, (col, nm, c) in enumerate(ROWS):
         ax = axs[j, i]
         a = [alone[n][col] for n in range(4)]
@@ -66,8 +74,8 @@ fig.suptitle(ARGS.get("title", "Droughts and a change together: how much deeper 
              fontsize=11.5)
 from matplotlib.patches import Patch  # noqa: E402
 fig.tight_layout()
-fig.legend(handles=[Patch(color="#b8c2c7", label="the droughts alone"), Patch(color="#2171b5", label="added by the change (open wells)"),
-                    Patch(color="#b2182b", label="added by the change (borewells)")], loc="upper center",
-           bbox_to_anchor=(0.5, 0.0), ncols=3, fontsize=9)
+H = [Patch(color="#b8c2c7", label="the droughts alone")] + ([Patch(color="#2171b5", label="added by the change")] if ONE else
+     [Patch(color="#2171b5", label="added by the change (open wells)"), Patch(color="#b2182b", label="added by the change (borewells)")])
+fig.legend(handles=H, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncols=len(H), fontsize=9)
 fig.savefig(OUT, dpi=220, bbox_inches="tight")
 print(OUT)

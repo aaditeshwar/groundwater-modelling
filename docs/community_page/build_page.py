@@ -260,6 +260,82 @@ cau_all = mk_withheld('cau',
  "In this example the sugarcane lowers open wells by about a metre and a half over the years, and the works raise the level by about fifteen centimetres. Works of this size do not make up for a crop change of this size.",
  'Cauvery', 'about 1,700 hectares', DC + 'card_facts_CAU_E2_2_1_5145.json')
 
+# ---- Upper Mahanadi (MAU_S9_3, 31 Dec 2026): built from the Krishna page; the example lies in sedimentary rock, which
+# the model runs with ONE groundwater store, so open wells and borewells get one answer (card facts: one_store)
+DM = '/mnt/user-data/uploads/z/gw-mau/final/data/processed/'
+VM = json.load(open(DM + 'village_mws_view_Patan.json'))
+for _v in VM['villages'].values(): _v['name'] = _v['name'].title()
+mau = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
+             lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VM, separators=(',', ':')) + '</script>', base, flags=re.S)
+for a, b in [('_e30a3.png', '_mau_s9_3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_mau.png'), ('_kru.png', '_mau.png'), ('locator_18_44157', 'locator_5_42048')]:
+    mau = rep(mau, a, b)
+ONE = "In this kind of rock (sandstone, limestone and shale) the model keeps one body of groundwater, so open wells and borewells get one answer. "
+RM = [
+ ("The pictures were redrawn on 28 December 2026 after the model was corrected. They have not yet been reviewed", "First draft for the upper Mahanadi, drawn on 31 December 2026. The pictures have not yet been reviewed"),
+ ("The pictures are for one small area near Ramdurg, Belagavi district, and for the upper Krishna basin as a whole.", "The pictures are for one small area near Matang, Patan tehsil, Durg district, Chhattisgarh, and for the upper Mahanadi basin as a whole."),
+ ("one micro-watershed near Ramdurg. These maps", "one micro-watershed near Matang. These maps"),
+ ("Map of India with the Krishna river basin shaded and the upper Krishna darker.", "Map of India with the Mahanadi river basin shaded and the upper Mahanadi darker."),
+ ("The Krishna river basin, with the upper Krishna in dark blue.", "The Mahanadi river basin, with the upper Mahanadi in dark blue."),
+ ("Map of the Krishna basin with the upper Krishna part shaded dark", "Map of the Mahanadi basin with the upper Mahanadi part shaded dark"),
+ ("The upper Krishna is the part studied here: about 54,500 km² in Maharashtra, Karnataka and Goa.", "The upper Mahanadi is the part studied here: about 27,400 km² in Chhattisgarh."),
+ ("Map of the upper Krishna basin with one small micro-watershed marked in orange.", "Map of the upper Mahanadi basin with one small micro-watershed marked in orange."),
+ ("<b>Upper Krishna.</b> It is divided into 4,515 micro-watersheds.", "<b>Upper Mahanadi.</b> It is divided into 2,389 micro-watersheds; 44 more in Janjgir-Champa are left out because their data are missing."),
+ ("Near Ramdurg, Belagavi district: about 1,700 hectares, touching Dodamangadi, Turanur, Rankalkoppa, Chinchakhandi and Ramdurg town.", "Near Matang, Durg district: about 1,700 hectares, touching Matang, Santra, Fekari, Marra and three more villages."),
+ ("</i>Upper Krishna</span>", "</i>Upper Mahanadi</span>"),
+ ("Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 410 and 870 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 440 millimetres.",
+  "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 800 and 1,500 millimetres. The monsoon of 2017 was the driest, about 30 per cent below the average monsoon of about 1,020 millimetres."),
+ ("A usual monsoon (June to October) brings about 440 mm here. The monsoons of 2018 and 2023 fell more than a quarter short: 2018 was the driest here and is the drought year on all the cards. 2023 was the driest monsoon for the upper Krishna as a whole.",
+  "A usual monsoon (June to October) brings about 1,020 mm here. The monsoon of 2017 was the driest here, about 30 per cent below usual, and is the drought year on all the cards. It was also the driest monsoon of these years for the upper Mahanadi as a whole."),
+ ("Two maps of the upper Krishna with this micro-watershed ringed. Left: the rock that holds groundwater: basalt over the north and west, granite and gneiss in the south-east, bands of schist and of sandstone and limestone between. Right: usual yearly rain: highest in the hills along the western edge, lowest in the middle, 650 to 750 millimetres over most of the area.",
+  "Two maps of the upper Mahanadi with this micro-watershed ringed. Left: the rock that holds groundwater: sandstone, limestone and shale over the middle, granite and gneiss in the north and the south-west, a band of schist along the western edge. Right: usual yearly rain, over 1,000 millimetres everywhere."),
+ ("<b>Rock and rain across the upper Krishna.</b> This micro-watershed (ringed) lies on basalt, close to where granite begins, in the drier middle of the basin. All of it is hard rock, which holds little water. The rain map is from the rainfall record the model uses; in the hills at the far western edge the true rain is much higher than it shows.",
+  "<b>Rock and rain across the upper Mahanadi.</b> This micro-watershed (ringed) lies on sandstone, limestone and shale, which cover about two-thirds of the upper Mahanadi; the rest is granite, gneiss and schist. Rain is over 1,000 mm a year everywhere. The rain map is from the rain-gauge record of the India Meteorological Department, which the model uses."),
+ ("The account can be seen for five villages that touch this micro-watershed", "The account can be seen for seven villages that touch this micro-watershed"),
+ ("<li>A town (Ramdurg) is left out of home and animal use, because towns have piped supply from elsewhere.</li>", ""),
+ ("Two maps of the upper Krishna basin coloured by how much lower", "Two maps of the upper Mahanadi basin coloured by how much lower"),
+ ("A map of the whole upper Krishna basin.", "A map of the whole upper Mahanadi basin."),
+ ("falling quickly with distance. The stream brings about 280 thousand cubic metres less each year to the next micro-watershed below, and less than that further down.", "falling quickly with distance. The stream brings about 90 thousand cubic metres less each year to the next micro-watershed below, and less than that further down."),
+ ("Bars for a textile unit after no drought, one drought year, two in a row and three in a row. Three droughts alone lower open wells by about 1.0 metre and borewells by about 0.3 metres; with the textile unit the totals are about 1.5 and 1.2 metres.", "Bars for a textile unit after no drought, one drought year, two in a row and three in a row: the fall of the water level from the droughts alone, and what the textile unit adds."),
+ ("almost unchanged beyond next door. The stream brings about 70 thousand cubic metres less each year", "almost unchanged beyond next door. The stream brings about 27 thousand cubic metres less each year"),
+ ("Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row. With three droughts open wells are about 1.2 metres deeper and borewells about 0.65 metres, of which the new borewells add about 0.2 and 0.4 metres.", "Bars for 40 new borewells after no drought, one drought year, two in a row and three in a row: the fall of the water level from the droughts alone, and what the new borewells add."),
+ ("Map of the upper Krishna basin coloured in four classes", "Map of the upper Mahanadi basin coloured in four classes"),
+ ("water here about 1 centimetre higher, neighbours unchanged, and about 17 thousand cubic metres less each year in the stream", "water here about ten centimetres higher, neighbours almost unchanged, and about 29 thousand cubic metres less each year in the stream"),
+ ("Map of the upper Krishna basin coloured by the share of added recharge", "Map of the upper Mahanadi basin coloured by the share of added recharge"),
+ ("The upper Krishna is divided into 4,515 micro-watersheds", "The upper Mahanadi is divided into 2,389 micro-watersheds"),
+ ("The picture above is for hard rock, which is almost all of the upper Krishna (all but 3 of its 4,515 micro-watersheds).", "The picture above is for granite, gneiss and schist, about a third of the upper Mahanadi. In the sandstone, limestone and shale of the other two-thirds, where this micro-watershed lies, the model keeps one body of groundwater that open wells and borewells share."),
+ ("About 450 government observation wells in the upper Krishna", "About 650 government observation wells in the upper Mahanadi"),
+ ("Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 4 metres and borewells by about 8 metres for the change over a season. At borewells the model had never seen it got the direction of the seasonal change right, but only about a fifth of its size."),
+ ("November levels now match what is measured in open wells at the middle (about 3.3 metres), but about one micro-watershed in twelve still fills to the surface in most wet years, mostly where canals and tanks feed the ground. There, depths after a good monsoon are too shallow.",
+  "November levels in open wells come out at about 4.5 metres at the middle, against 3.2 metres measured, so the model is too deep after the monsoon; at the same time it puts more places within a metre of the surface than the wells show. In the band of schist along the western edge the model's deep groundwater rises faster than is believable."),
+ ("The example is Dodamangadi in Ramdurg tehsil, which lies almost wholly inside", "The example is Matang in Patan tehsil, most of which lies inside"),
+ ("Two charts for Dodamangadi village", "Two charts for Matang village"),
+ ("groundwater balance for the upper Krishna basin (model version E30a3, 29 December 2026)", "groundwater balance for the upper Mahanadi basin (model version MAU_S9_3, 31 December 2026)"),
+ ("Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres, at wells in districts the model had not seen.", "Open-well depths were off by about 4 metres, and borewell depths by about 8 metres, at wells in districts the model had not seen."),
+]
+for a, b in RM:
+    if mau.count(a) != 1: print('MISS MAU', mau.count(a), a[:90]); continue
+    mau = mau.replace(a, b)
+_bw = "The borewell numbers are a typical change for an area of this kind. The model was tested on borewells it had never seen, and it could not tell which borewell or which year changes more. Do not read the number as the level in your own borewell."
+print('MAU borewell caveats', mau.count(_bw))
+mau = mau.replace(_bw, ONE + "Tested on borewells it had never seen, the model got the direction of the seasonal change right but only about a fifth of its size, and it could not tell which borewell or which year changes more. Do not read the number as the level in your own well.")
+print('MAU 1,700 ->', mau.count('about 1,700 hectares'))
+mau = mau.replace('Krishna basin', 'Mahanadi basin')
+for _a, _b, _n in [("Blue is open wells, red is borewells.", "The line is the one water level that open wells and borewells share here.", 1),
+                   ("becomes over the years, for open wells and for borewells.", "becomes over the years.", 1),
+                   (" Left, open wells; right, borewells.", "", 3),
+                   ("then the monsoon of 2018, the driest here, is put in once", "then the monsoon of 2017, the driest here, is put in once", 1),
+                   ("Then this area's own driest monsoon on record, 2018, is put in once", "Then this area's own driest monsoon on record, 2017, is put in once more", 1),
+                   ("A failed monsoon here means one like 2018, the driest here of the years on record, and it is compared with a monsoon like 2017, the nearest to usual.", "A failed monsoon here means one like 2017, the driest here of the years on record, and it is compared with a monsoon like 2020, the nearest to usual.", 1),
+                   ("one line for open wells and one for borewells, each with a shaded range.", "one line for the water level that open wells and borewells share, with a shaded range.", 1),
+                   ("lowers the borewell level", "lowers the water level", None),
+                   ("The slow fall of the borewell level over many years", "The slow fall of the water level over many years", 1)]:
+    if _n is not None and mau.count(_a) != _n: print('MISS MAU one-store', mau.count(_a), _a)
+    mau = mau.replace(_a, _b)
+for w in ('upper Krishna', 'Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E30a3', '18_44157'):
+    left = [mau[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', mau, flags=re.S))]
+    if left: print('LEFT MAU', w, len(left), left[:6])
+facts_mau = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DM + 'card_facts_MAU_S9_3_5_42048.json')), separators=(',', ':')) + '</script>'
+
 # ---- Upper Krishna on the final fit E34a3 (30 Dec 2026); built last, the other basins are made from `base`
 DK = '/mnt/user-data/uploads/z/gw-kru/final/data/processed/'
 VK = json.load(open(DK + 'village_mws_view_Ramdurg.json'))
@@ -291,7 +367,7 @@ for a, b in RK:
 for w in ('e30a3', 'E30a3', 'Being corrected', '440 mm'):
     if w in kru: print('LEFT KRU', w, kru.count(w))
 facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_E34a3_18_44157.json')), separators=(',', ':')) + '</script>'
-BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all)]
+BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all), ('mau', 'Upper Mahanadi (first draft)', '442686', mau + facts_mau)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
