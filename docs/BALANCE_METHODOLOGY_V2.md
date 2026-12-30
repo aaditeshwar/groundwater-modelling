@@ -1516,7 +1516,7 @@ as in the upper Tapi or the upper Sabarmati (53% alluvium, but half its area aga
 
 ## 10. Use-cases: methods and sample results
 
-*Which fit this section shows.* The figures and sample numbers of this section are from the step-19 fit (E30a3), whose village account used satellite rain. The community page shows the same use-cases on the final fit (E34a3, step 20), with rain-gauge rain throughout. For the example micro-watershed 18_44157 the final fit gives: November open-well level 3.2 to 4.7 m and May 4.8 to 5.9 m across the equally good settings; three droughts in a row lower borewells by 0.24 m; room for about 40 new borewells before neighbours' levels fall by a metre; the village account of Dodamangadi has 689 mm of rain a year on average (279 mm in 2018 for the micro-watershed), of which 604 mm is held in soil, 40 mm recharges and 45 mm runs off.
+*Which fit this section shows.* The figures and sample numbers of this section are from the step-19 fit (E30a3), whose village account used satellite rain. The community page shows the same use-cases on the final fit (E34a3, step 20), with rain-gauge rain throughout. For the example micro-watershed 18_44157 the final fit gives: November open-well level 3.2 to 4.7 m and May 4.8 to 5.9 m across the equally good settings; three droughts in a row lower borewells by 0.24 m; headroom of 40 new borewells at the 1 m limit of card U5; the village account of Dodamangadi has 689 mm of rain a year on average (279 mm in 2018 for the micro-watershed), of which 604 mm is held in soil, 40 mm recharges and 45 mm runs off.
 
 
 *Why this section.* The model exists to answer questions that a Gram Sabha, a facilitator or a block planner asks
