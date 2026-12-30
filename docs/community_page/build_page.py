@@ -202,6 +202,64 @@ for w in ('Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E3
     if left: print('LEFT TAU', w, len(left), left[:6])
 facts_tau = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DA + 'card_facts_TAU_U4_3_24_14080.json')), separators=(',', ':')) + '</script>'
 
+# ---- further basins with borewells withheld: one function, built from the Krishna page with the Bhima list's sources
+def mk_withheld(key, pairs, vm_path, TA, TB, with_txt, u3_txt, cane_txt, river, hectares, facts_path):
+    V = json.load(open(vm_path))
+    for _v in V['villages'].values(): _v['name'] = _v['name'].title()
+    x = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
+               lambda m: '<script type="application/json" id="vm-data">' + json.dumps(V, separators=(',', ':')) + '</script>', base, flags=re.S)
+    for a, b in pairs: x = rep(x, a, b)
+    for i, (a, b) in enumerate(R):
+        if a == b: continue
+        t = TA.get(i)
+        if t is None:
+            hit = [v for k, v in TB.items() if k in b]
+            t = hit[0] if hit else b.replace('upper Bhima', 'upper ' + river).replace('Upper Bhima', 'Upper ' + river)
+        if 'Bhima' in t or 'Bavi' in t or 'Ashti' in t: print('text still Bhima', key, i, t[:80])
+        if x.count(a) != 1: print('MISS', key, x.count(a), a[:90]); continue
+        x = x.replace(a, t)
+    x = rep(x, "The borewell numbers are a typical change for an area of this kind. The model was tested on borewells it had never seen, and it could not tell which borewell or which year changes more. Do not read the number as the level in your own borewell.", with_txt, 3)
+    x = rep(x, "<li>The real fall is likely to be larger than shown.", "<li>" + u3_txt + "</li><li>The real fall is likely to be larger than shown.", 1)
+    x = re.sub(r'<span data-t="In this example the works raise the level[^"]*">.*?</span>', cane_txt, x, count=1, flags=re.S)
+    x = x.replace('about 1,700 hectares', hectares).replace('Krishna basin', river + ' basin')
+    for w in ('Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E30a3', '18_44157', 'Bhima'):
+        left = [x[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', x, flags=re.S))]
+        if left: print('LEFT', key, w, len(left), left[:4])
+    return x + '<script type="application/json" id="facts">' + json.dumps(json.load(open(facts_path)), separators=(',', ':')) + '</script>'
+
+DC = '/mnt/user-data/uploads/z/gw-cau/final/data/processed/'
+cau_all = mk_withheld('cau',
+ [('_e30a3.png', '_cau_e2_2.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_cau.png'), ('_kru.png', '_cau.png'), ('locator_18_44157', 'locator_1_5145')],
+ DC + 'village_mws_view_Channarayapatna.json',
+ {0: "First draft for the upper Cauvery, drawn on 30 December 2026. The pictures have not yet been reviewed",
+  1: "The pictures are for one small area near Doddaganni, Channarayapatna taluk, Hassan district, and for the upper Cauvery basin as a whole.",
+  2: "one micro-watershed near Doddaganni. These maps",
+  3: "Map of India with the Cauvery river basin shaded and the upper Cauvery darker.",
+  4: "The Cauvery river basin, with the upper Cauvery in dark blue.",
+  5: "Map of the Cauvery basin with the upper Cauvery part shaded dark",
+  6: "The upper Cauvery is the part studied here: about 10,800 km² in Karnataka.",
+  8: "<b>Upper Cauvery.</b> It is divided into 894 micro-watersheds.",
+  9: "Near Doddaganni, Hassan district: about 1,700 hectares, touching Doddaganni, Gullahalli, Nallur, Noranakki and five more villages.",
+  11: "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 720 and 1,430 millimetres. The monsoon of 2023 was the driest, about a third below the average monsoon of about 640 millimetres.",
+  12: "A usual monsoon (June to October) brings about 640 mm here. The monsoon of 2023 was the driest here, about a third below usual, and is the drought year on all the cards. It was also the driest monsoon of these years for the upper Cauvery as a whole.",
+  13: "Two maps of the upper Cauvery with this micro-watershed ringed. Left: the rock that holds groundwater: granite and gneiss almost everywhere. Right: usual yearly rain in classes, highest in the Western Ghats along the western edge.",
+  14: "<b>Rock and rain across the upper Cauvery.</b> Almost all of the upper Cauvery lies on granite and gneiss, hard rocks which hold little water. Rain is highest in the Western Ghats along the western edge. This micro-watershed (ringed) gets about 1,000 mm in a usual year by the rain-gauge record the model uses, read here at the nearest grid point. That record looks too wet around Hassan and Channarayapatna: the long-term normal for this taluk is about 700 mm.",
+  15: "The account can be seen for nine villages that touch this micro-watershed"},
+ {"which is all of the upper Bhima": "The picture above is for hard rock, which is all of the upper Cauvery.",
+  "About 355 government observation wells": "About 245 government observation wells in the upper Cauvery",
+  "Open wells are off by about 3 metres and borewells by about 7 metres for the change": "Open wells are off by about 3 metres and borewells by about 7 metres for the change over a season.",
+  "November levels in open wells come out at about 3.0": "November levels in open wells come out at about 4.4 metres at the middle, against 5.1 metres measured. In the Western Ghats the model lets less groundwater drain to rivers than river gauges measure (about a third). The rain record used looks too wet around Hassan and Channarayapatna, so recharge there may be overstated.",
+  "Borewell numbers are withheld for the upper Bhima": "Borewell numbers are withheld for the upper Cauvery: checked against 41 borewell stations it had not seen, the model's changes ran in the wrong direction in both seasons.",
+  "do not use the borewell line for the upper Bhima": "<li>Borewells: do not use the borewell line for the upper Cauvery. At borewells it had not seen, the model's changes ran in the wrong direction.</li>",
+  "The example is Bavi in Ashti tehsil": "The example is Doddaganni in Channarayapatna taluk, most of which lies inside",
+  "Two charts for Bavi village": "Two charts for Doddaganni village",
+  "model version BHU_B10_3": "groundwater balance for the upper Cauvery basin (model version CAU_E2_2, 30 December 2026)",
+  "Open-well depths were off by about 3 metres, and borewell depths by about 7 metres": "Open-well depths were off by about 3 metres, and borewell depths by about 7 metres, at wells in districts the model had not seen."},
+ "<b>Do not use the borewell numbers on this card.</b> In the upper Cauvery the model was checked against 41 borewell stations it had not seen, and its changes ran in the wrong direction. Read the open-well part only.",
+ "<b>Do not use this picture for the upper Cauvery yet.</b> It is drawn for borewells, and at borewells it had not seen the model's changes ran in the wrong direction.",
+ "In this example the sugarcane lowers open wells by about a metre and a half over the years, and the works raise the level by about fifteen centimetres. Works of this size do not make up for a crop change of this size.",
+ 'Cauvery', 'about 1,700 hectares', DC + 'card_facts_CAU_E2_2_1_5145.json')
+
 # ---- Upper Krishna on the final fit E34a3 (30 Dec 2026); built last, the other basins are made from `base`
 DK = '/mnt/user-data/uploads/z/gw-kru/final/data/processed/'
 VK = json.load(open(DK + 'village_mws_view_Ramdurg.json'))
@@ -233,7 +291,7 @@ for a, b in RK:
 for w in ('e30a3', 'E30a3', 'Being corrected', '440 mm'):
     if w in kru: print('LEFT KRU', w, kru.count(w))
 facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_E34a3_18_44157.json')), separators=(',', ':')) + '</script>'
-BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau)]
+BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
