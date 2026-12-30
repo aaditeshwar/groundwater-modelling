@@ -71,6 +71,10 @@ def main():
     liv = liv[liv.data_availability_status == "matched"].drop_duplicates("village_id")
     links = []
     for d in (RAW / "villages").glob("*/*__*"):
+        if not (d / "villages.csv").exists() or not (d / "mws_villages.csv").exists():
+            # a tehsil the CoRE API returned no villages for (Janjgir - Champa, 30 Dec 2026): its MWS get no village data
+            print(f"left out, no village files: {d.parent.name}/{d.name}", flush=True)
+            continue
         ov = pd.read_csv(d / "mws_villages.csv", dtype={"mws_uid": str}).rename(columns={"mws_uid": "uid"})
         vl = pd.read_csv(d / "villages.csv").drop_duplicates("vill_id")
         ov = ov[ov.vill_id > 0].drop_duplicates(["uid", "vill_id"])
