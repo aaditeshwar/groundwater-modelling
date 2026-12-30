@@ -376,10 +376,35 @@ def block_join(c, b, cols):
     return new
 
 
+# AREA_FILL=1 (30 Dec 2026, upper Tapi): the CGWB table has the volumes but no area for some states' blocks (every
+# Madhya Pradesh block in 2023-25), so their mm came out empty and their MWS took the median of the rock class. With
+# the switch the block's area in the assessment-unit layer is used where the table has none. It is the whole block,
+# hills included, so the mm come out somewhat low where CGWB leaves hilly land out. Off by default.
+AREA_FILL = os.environ.get("AREA_FILL", "0") == "1"
+
+
+def table_area(c, worthy=True):
+    """area (ha) per row of the CGWB table c: recharge-worthy, else total, else (AREA_FILL) the layer's block area"""
+    area = c.recharge_worthy_area_ha.fillna(c.total_area_ha) if worthy else c.total_area_ha.copy()
+    if not AREA_FILL:
+        return area
+    b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
+    if "state" in b and "state" in c:
+        kb, kc = _st(b.state) + "|" + _nm(b.block), _st(c.state) + "|" + _nm(c.unit)
+    else:
+        kb, kc = _nm(b.block), _nm(c.unit)
+    la = b.assign(k=kb.values).drop_duplicates("k").set_index("k").block_area_ha
+    fill = pd.Series(la.reindex(kc.values).values, index=c.index)
+    n = int((area.isna() & fill.notna()).sum())
+    if n:
+        print(f"AREA_FILL: layer block area used for {n} table rows without an area", flush=True)
+    return area.fillna(fill)
+
+
 def cgwb_rain_recharge(uids):
     c = pd.read_csv(P / "cgwb_block_resources.csv")
     c["u"] = c.unit.str.lower().str.strip()
-    area = c.recharge_worthy_area_ha.fillna(c.total_area_ha)
+    area = table_area(c)
     c["rr_mm"] = (c.rech_rain_monsoon.fillna(0) + c.rech_rain_nonmonsoon.fillna(0)) / area * 1000
     c.loc[c.rech_rain_monsoon.isna(), "rr_mm"] = np.nan
     b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
@@ -446,7 +471,7 @@ def industrial_mm(uids):
     c = pd.read_csv(P / "cgwb_block_resources.csv")
     c = c[c.year.isin([2023, 2024, 2025])].sort_values("year").drop_duplicates("unit", keep="last")
     c["u"] = c.unit.str.lower().str.strip()
-    ind_mm = (c.extraction_ind.fillna(0) / c.total_area_ha * 1000).groupby(c.u).first()
+    ind_mm = (c.extraction_ind.fillna(0) / table_area(c, worthy=False) * 1000).groupby(c.u).first()
     b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
     m = pd.read_csv(I / "mws_gwra_blocks_2024.csv.gz", dtype={"uid": str}).merge(b[["block_idx", "block"]],
                                                                                   on="block_idx")
@@ -463,7 +488,7 @@ def industrial_mm(uids):
 def cgwb_other_recharge(uids):
     c = pd.read_csv(P / "cgwb_block_resources.csv", low_memory=False)
     c["u"] = c.unit.str.lower().str.strip()
-    area = c.recharge_worthy_area_ha.fillna(c.total_area_ha)
+    area = table_area(c)
     om = c.rech_other_monsoon / area * 1000
     on = c.rech_other_nonmonsoon.fillna(0) / area * 1000
     irr = c.extraction_irr.fillna(0) / area * 1000
