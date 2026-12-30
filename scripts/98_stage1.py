@@ -34,6 +34,7 @@ Usage  : python scripts/98_stage1.py [repo_root] [--basin 04] [--sub KRU] [--nod
 """
 import argparse
 import glob
+import json
 import sys
 from pathlib import Path
 
@@ -158,6 +159,9 @@ def main():
                     "imd_mm): used in place of CoRE's satellite rain; outputs get the suffix _imd (2026-12-29, robustness)")
     ap.add_argument("--ro-scale", action="store_true", help="with --rain-file: runoff x IMD rain / CoRE rain per MWS and "
                     "water year (rainsrc.RO_SCALE); outputs get the suffix _imd_ros")
+    ap.add_argument("--save-model", default="", help="write the fitted prior model (json) for use in another basin")
+    ap.add_argument("--load-model", default="", help="a model written by --save-model in a basin with gauges: no "
+                    "training here, the prior is predicted at this sub-basin's nodes (a basin without usable gauges)")
     ap.add_argument("--suffix", default="", help="added to the prior's file name (e.g. _allg for all gauges in training)")
     ap.add_argument("--no-write", action="store_true", help="print the in-range count and the nodes outside the "
                     "training range; write no prior file (a check on an adopted sub-basin)")
@@ -223,137 +227,162 @@ def main():
             print(f"drainage density for {len(dd)} MWS", flush=True)
     links = pd.read_csv(I / "mws_connectivity.csv.gz", dtype=str, usecols=["uid", "downstream"]).fillna("")
     up = upsets(links)
-    # targets
-    g_all = pd.read_csv(I / f"{tag}_gauges_mws.csv", dtype={"uid": str})
-    g_all = g_all[(g_all.flag == "ok") & g_all.uid.notna()].drop_duplicates("stationCode")
-    b = pd.read_csv(I / f"{tag}_baseflow_daily.csv.gz", parse_dates=["date"])
-    reg, b = screen(b)
-    b["s"], b["wy"] = season(b.date)
-    # seasonal mean baseflow per gauge (m3/s), seasons with >= 90% of days measured
-    sb = {}
-    for (gname, wy, s), x in b.groupby(["gauge", "wy", "s"]):
-        ok = x.bf_lh.notna()
-        if wy in YEARS and ok.sum() >= 0.9 * DAYS[s]:
-            sb[(gname, wy, s)] = x.bf_lh[ok].mean()
-    gA = {r.stationCode: (r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2)
-          for r in g_all.itertuples()}
-    gU = {r.stationCode: up(r.uid) for r in g_all.itertuples()}
-    gD = dict(zip(g_all.stationCode, g_all.share_above_dams))
+    if not a.load_model:
+        # targets
+        g_all = pd.read_csv(I / f"{tag}_gauges_mws.csv", dtype={"uid": str})
+        g_all = g_all[(g_all.flag == "ok") & g_all.uid.notna()].drop_duplicates("stationCode")
+        b = pd.read_csv(I / f"{tag}_baseflow_daily.csv.gz", parse_dates=["date"])
+        reg, b = screen(b)
+        b["s"], b["wy"] = season(b.date)
+        # seasonal mean baseflow per gauge (m3/s), seasons with >= 90% of days measured
+        sb = {}
+        for (gname, wy, s), x in b.groupby(["gauge", "wy", "s"]):
+            ok = x.bf_lh.notna()
+            if wy in YEARS and ok.sum() >= 0.9 * DAYS[s]:
+                sb[(gname, wy, s)] = x.bf_lh[ok].mean()
+        gA = {r.stationCode: (r.raster_catch_km2 if np.isfinite(r.raster_catch_km2) else r.drainage_km2)
+              for r in g_all.itertuples()}
+        gU = {r.stationCode: up(r.uid) for r in g_all.itertuples()}
+        gD = dict(zip(g_all.stationCode, g_all.share_above_dams))
 
-    def nearest_up(gname):
-        cand = [h for h in gU if h != gname and gU[h] < gU[gname]]
-        return [h for h in cand if not any(gU[h] < gU[k] for k in cand if k != h)]
-    excl = [x for x in a.exclude.split(",") if x]
-    rows, n_neg, n_inc = [], 0, 0
-    for r in g_all.itertuples():
-        gname = r.stationCode
-        if gname in reg or gname in excl:
-            continue
-        ups_g = nearest_up(gname) if a.increments else []
-        if ups_g:
-            U = gU[gname] - set().union(*[gU[h] for h in ups_g])
-            A = gA[gname] - sum(gA[h] for h in ups_g)
-            dams = float(np.clip((gD[gname] * gA[gname] - sum(gD[h] * gA[h] for h in ups_g)) / max(A, 1e-9), 0, 1))
-        else:
-            U, A, dams = gU[gname], gA[gname], gD[gname]
-        if not np.isfinite(A) or (ups_g and A < 50) or dams > a.max_dams or not U:
-            continue
-        F = features(U, wb, p, area, dams, dd)
-        for (gg, wy, s), q in sb.items():
-            if gg != gname or (wy, s) not in F.index:
+        def nearest_up(gname):
+            cand = [h for h in gU if h != gname and gU[h] < gU[gname]]
+            return [h for h in cand if not any(gU[h] < gU[k] for k in cand if k != h)]
+        excl = [x for x in a.exclude.split(",") if x]
+        rows, n_neg, n_inc = [], 0, 0
+        for r in g_all.itertuples():
+            gname = r.stationCode
+            if gname in reg or gname in excl:
                 continue
+            ups_g = nearest_up(gname) if a.increments else []
             if ups_g:
-                qu = [sb.get((h, wy, s)) for h in ups_g]
-                if any(v is None for v in qu):
+                U = gU[gname] - set().union(*[gU[h] for h in ups_g])
+                A = gA[gname] - sum(gA[h] for h in ups_g)
+                dams = float(np.clip((gD[gname] * gA[gname] - sum(gD[h] * gA[h] for h in ups_g)) / max(A, 1e-9), 0, 1))
+            else:
+                U, A, dams = gU[gname], gA[gname], gD[gname]
+            if not np.isfinite(A) or (ups_g and A < 50) or dams > a.max_dams or not U:
+                continue
+            F = features(U, wb, p, area, dams, dd)
+            for (gg, wy, s), q in sb.items():
+                if gg != gname or (wy, s) not in F.index:
                     continue
-                q = q - sum(qu)
-                n_inc += 1
-                if q <= 0:
-                    n_neg += 1
-                    if not a.losses:
+                if ups_g:
+                    qu = [sb.get((h, wy, s)) for h in ups_g]
+                    if any(v is None for v in qu):
                         continue
-            mmd = q * 86.4 / A
-            # with --losses an increment is kept in mm/day (it can be negative) for the reach-loss model below; the
-            # baseflow model itself is fitted on the whole-catchment gauges in log space, as without it
-            yv = np.log(max(mmd, 0.0) + EPS)
-            rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=yv, inc_mm=mmd,
-                             **F.loc[[(wy, s)]].iloc[0].to_dict()))
-    T = pd.DataFrame(rows)
-    T = T.dropna(subset=[c for c in T.columns if c not in ("dfr_net",)])
-    T["dfr_net"] = T.dfr_net.fillna(0) if "dfr_net" in T else 0.0
-    TI = None
-    if a.losses:
-        TI, T = T[T.kind == "increment"].copy(), T[T.kind == "whole"].copy()
-    if a.increments:
-        print(f"increments: {T[T.kind == 'increment'].gauge.nunique()} gauges trained on what their own catchment adds "
-              f"({(T.kind == 'increment').sum()} seasons); {n_neg} of {n_inc} gauge-seasons with an increment <= 0 "
-              f"{'kept (asinh target)' if a.losses else 'dropped'}", flush=True)
-    for k in range(3):
-        T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
-    feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
-    print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
-    X, y, gs = T[feats].values, T.y.values, T.gauge.values
-    # range of the water-balance and rain features over the training gauge-seasons (10% of the span allowed beyond)
-    RNG = {c: (T[c].min() - 0.1 * (T[c].max() - T[c].min()), T[c].max() + 0.1 * (T[c].max() - T[c].min()))
-           for c in ("wb0", "wb1", "wb2", "p0") if c in T}
-    # leave one gauge out, choosing alpha
-    best = None
-    for alpha in [0.1, 1.0, 3.0, 10.0, 30.0, 100.0]:
-        pred = np.empty(len(y))
+                    q = q - sum(qu)
+                    n_inc += 1
+                    if q <= 0:
+                        n_neg += 1
+                        if not a.losses:
+                            continue
+                mmd = q * 86.4 / A
+                # with --losses an increment is kept in mm/day (it can be negative) for the reach-loss model below; the
+                # baseflow model itself is fitted on the whole-catchment gauges in log space, as without it
+                yv = np.log(max(mmd, 0.0) + EPS)
+                rows.append(dict(gauge=gname, kind="increment" if ups_g else "whole", wy=wy, s=s, y=yv, inc_mm=mmd,
+                                 **F.loc[[(wy, s)]].iloc[0].to_dict()))
+        T = pd.DataFrame(rows)
+        T = T.dropna(subset=[c for c in T.columns if c not in ("dfr_net",)])
+        T["dfr_net"] = T.dfr_net.fillna(0) if "dfr_net" in T else 0.0
+        TI = None
+        if a.losses:
+            TI, T = T[T.kind == "increment"].copy(), T[T.kind == "whole"].copy()
+        if a.increments:
+            print(f"increments: {T[T.kind == 'increment'].gauge.nunique()} gauges trained on what their own catchment adds "
+                  f"({(T.kind == 'increment').sum()} seasons); {n_neg} of {n_inc} gauge-seasons with an increment <= 0 "
+                  f"{'kept (asinh target)' if a.losses else 'dropped'}", flush=True)
+        for k in range(3):
+            T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
+        feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
+        print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
+        X, y, gs = T[feats].values, T.y.values, T.gauge.values
+        # range of the water-balance and rain features over the training gauge-seasons (10% of the span allowed beyond)
+        RNG = {c: (T[c].min() - 0.1 * (T[c].max() - T[c].min()), T[c].max() + 0.1 * (T[c].max() - T[c].min()))
+               for c in ("wb0", "wb1", "wb2", "p0") if c in T}
+        # leave one gauge out, choosing alpha
+        best = None
+        for alpha in [0.1, 1.0, 3.0, 10.0, 30.0, 100.0]:
+            pred = np.empty(len(y))
+            for gname in np.unique(gs):
+                m = gs == gname
+                pred[m] = ridge_fit(X[~m], y[~m], alpha)(X[m])
+            rmse = np.sqrt(np.mean((pred - y) ** 2))
+            if best is None or rmse < best[0]:
+                best = (rmse, alpha, pred.copy())
+        rmse, alpha, pred = best
+        clim = np.empty(len(y))  # baseline: each season's mean over the other gauges
         for gname in np.unique(gs):
             m = gs == gname
-            pred[m] = ridge_fit(X[~m], y[~m], alpha)(X[m])
-        rmse = np.sqrt(np.mean((pred - y) ** 2))
-        if best is None or rmse < best[0]:
-            best = (rmse, alpha, pred.copy())
-    rmse, alpha, pred = best
-    clim = np.empty(len(y))  # baseline: each season's mean over the other gauges
-    for gname in np.unique(gs):
-        m = gs == gname
-        for k in range(3):
-            mk = m & (T.s.values == k)
-            clim[mk] = y[~m & (T.s.values == k)].mean()
-    T["pred_logo"] = pred
-    sig = {k: float(np.sqrt(np.mean((pred - y)[T.s.values == k] ** 2))) for k in range(3) if (T.s.values == k).any()}
-    r = np.corrcoef(pred, y)[0, 1]
-    skill = 1 - np.sum((pred - y) ** 2) / np.sum((clim - y) ** 2)
-    print(f"leave one gauge out: RMSE {rmse:.2f} (log), r {r:.2f}, skill against the seasonal mean of the other "
-          f"gauges {skill:.2f}; alpha {alpha}; sigma by season " + ", ".join(f"{SEAS[k]} {v:.2f}" for k, v in sig.items()))
-    T.groupby("gauge").apply(lambda x: pd.Series({"n": len(x), "rmse": np.sqrt(np.mean((x.pred_logo - x.y) ** 2)),
-                                                   "bias": (x.pred_logo - x.y).mean()})).round(3).to_csv(
-        I / f"stage1_scores{SFX}.csv")
-    # fit on all and predict at the nodes of the sub-basin
-    fit = ridge_fit(X, y, alpha)
-    if a.losses and TI is not None and len(TI):
-        # reach losses (A8): what a reach adds = natural gain of its own catchment (the baseflow model above, trained
-        # on whole catchments, applied to the area between the gauges) - losses (open-water evaporation from the
-        # network's water spread, its filling or drawing down, canal off-takes, dams). The loss part is a linear model
-        # in mm/day of the residual, scored leaving one gauge out; it tells how much of the losing reaches the
-        # waterbody data explain
-        for k in range(3):
-            TI[f"s_{SEAS[k]}"] = (TI.s == k).astype(float)
-        gain = np.exp(fit(TI[feats].values)) - EPS
-        res = TI.inc_mm.values - gain
-        lf = [c for c in ["evap", "dfr_net", "fr_canal", "dams"] if c in TI]
-        XL = np.column_stack([TI[lf].values, np.ones(len(TI))])
-        gi = TI.gauge.values
-        pl = np.empty(len(TI))
-        for gname in np.unique(gi):
-            m = gi == gname
-            b_, *_ = np.linalg.lstsq(XL[~m], res[~m], rcond=None)
-            pl[m] = XL[m] @ b_
-        bA, *_ = np.linalg.lstsq(XL, res, rcond=None)
-        obs = TI.inc_mm.values
-        r0 = np.corrcoef(gain, obs)[0, 1]
-        r1 = np.corrcoef(gain + pl, obs)[0, 1]
-        rm0, rm1 = np.sqrt(np.mean((gain - obs) ** 2)), np.sqrt(np.mean((gain + pl - obs) ** 2))
-        neg = obs < 0
-        print(f"reach losses: {TI.gauge.nunique()} gauges, {len(TI)} seasons ({neg.sum()} losing); increment from the "
-              f"natural gain alone: r {r0:.2f}, RMSE {rm0:.3f} mm/day; with the loss model (left-out gauge): r {r1:.2f}, "
-              f"RMSE {rm1:.3f} mm/day, losing seasons predicted losing {np.mean((gain + pl)[neg] < 0) if neg.any() else 0:.2f}; "
-              f"coefficients (all gauges, residual mm/day per unit): "
-              + ", ".join(f"{c} {v:.3f}" for c, v in zip(lf + ["const"], bA)), flush=True)
-        TI.assign(gain_mm=gain, loss_pred_mm=-pl).to_csv(I / f"stage1_reach_losses{SFX}.csv", index=False)
+            for k in range(3):
+                mk = m & (T.s.values == k)
+                clim[mk] = y[~m & (T.s.values == k)].mean()
+        T["pred_logo"] = pred
+        sig = {k: float(np.sqrt(np.mean((pred - y)[T.s.values == k] ** 2))) for k in range(3) if (T.s.values == k).any()}
+        r = np.corrcoef(pred, y)[0, 1]
+        skill = 1 - np.sum((pred - y) ** 2) / np.sum((clim - y) ** 2)
+        print(f"leave one gauge out: RMSE {rmse:.2f} (log), r {r:.2f}, skill against the seasonal mean of the other "
+              f"gauges {skill:.2f}; alpha {alpha}; sigma by season " + ", ".join(f"{SEAS[k]} {v:.2f}" for k, v in sig.items()))
+        T.groupby("gauge").apply(lambda x: pd.Series({"n": len(x), "rmse": np.sqrt(np.mean((x.pred_logo - x.y) ** 2)),
+                                                       "bias": (x.pred_logo - x.y).mean()})).round(3).to_csv(
+            I / f"stage1_scores{SFX}.csv")
+        # fit on all and predict at the nodes of the sub-basin
+        fit = ridge_fit(X, y, alpha)
+        if a.losses and TI is not None and len(TI):
+            # reach losses (A8): what a reach adds = natural gain of its own catchment (the baseflow model above, trained
+            # on whole catchments, applied to the area between the gauges) - losses (open-water evaporation from the
+            # network's water spread, its filling or drawing down, canal off-takes, dams). The loss part is a linear model
+            # in mm/day of the residual, scored leaving one gauge out; it tells how much of the losing reaches the
+            # waterbody data explain
+            for k in range(3):
+                TI[f"s_{SEAS[k]}"] = (TI.s == k).astype(float)
+            gain = np.exp(fit(TI[feats].values)) - EPS
+            res = TI.inc_mm.values - gain
+            lf = [c for c in ["evap", "dfr_net", "fr_canal", "dams"] if c in TI]
+            XL = np.column_stack([TI[lf].values, np.ones(len(TI))])
+            gi = TI.gauge.values
+            pl = np.empty(len(TI))
+            for gname in np.unique(gi):
+                m = gi == gname
+                b_, *_ = np.linalg.lstsq(XL[~m], res[~m], rcond=None)
+                pl[m] = XL[m] @ b_
+            bA, *_ = np.linalg.lstsq(XL, res, rcond=None)
+            obs = TI.inc_mm.values
+            r0 = np.corrcoef(gain, obs)[0, 1]
+            r1 = np.corrcoef(gain + pl, obs)[0, 1]
+            rm0, rm1 = np.sqrt(np.mean((gain - obs) ** 2)), np.sqrt(np.mean((gain + pl - obs) ** 2))
+            neg = obs < 0
+            print(f"reach losses: {TI.gauge.nunique()} gauges, {len(TI)} seasons ({neg.sum()} losing); increment from the "
+                  f"natural gain alone: r {r0:.2f}, RMSE {rm0:.3f} mm/day; with the loss model (left-out gauge): r {r1:.2f}, "
+                  f"RMSE {rm1:.3f} mm/day, losing seasons predicted losing {np.mean((gain + pl)[neg] < 0) if neg.any() else 0:.2f}; "
+                  f"coefficients (all gauges, residual mm/day per unit): "
+                  + ", ".join(f"{c} {v:.3f}" for c, v in zip(lf + ["const"], bA)), flush=True)
+            TI.assign(gain_mm=gain, loss_pred_mm=-pl).to_csv(I / f"stage1_reach_losses{SFX}.csv", index=False)
+        if a.save_model:
+            # the fitted prior, so that a basin without usable gauges can use it (--load-model): standardising
+            # means and spreads, coefficients, season sigmas and the training range of the features
+            _mu, _sd = X.mean(0), X.std(0) + 1e-9
+            _Z1 = np.column_stack([np.ones(len(X)), (X - _mu) / _sd])
+            _R = np.eye(_Z1.shape[1]) * alpha
+            _R[0, 0] = 0
+            _b = np.linalg.solve(_Z1.T @ _Z1 + _R, _Z1.T @ y)
+            json.dump(dict(feats=feats, mu=_mu.tolist(), sd=_sd.tolist(), b=_b.tolist(), alpha=alpha, rmse=float(rmse),
+                           sig={str(k): v for k, v in sig.items()}, rng={c: list(v) for c, v in RNG.items()},
+                           basin=a.basin, gauges=int(T.gauge.nunique()), gauge_seasons=int(len(T)), sfx=SFX + a.suffix),
+                      open(a.save_model, 'w'), indent=1)
+            print(f'model written: {a.save_model}', flush=True)
+    else:
+        M = json.load(open(a.load_model))
+        feats, rmse = M['feats'], M['rmse']
+        sig = {int(k): v for k, v in M['sig'].items()}
+        RNG = {c: tuple(v) for c, v in M['rng'].items()}
+        _mu, _sd, _b = np.array(M['mu']), np.array(M['sd']), np.array(M['b'])
+        fit = lambda Xn: np.column_stack([np.ones(len(Xn)), (Xn - _mu) / _sd]) @ _b  # noqa: E731
+        if 'ddens' in feats and dd is None:
+            raise SystemExit('the loaded model uses drainage density: pass --store')
+        print(f"prior model loaded from {a.load_model}: trained in basin {M['basin']} on {M['gauges']} gauges, "
+              f"{M['gauge_seasons']} gauge-seasons ({M['sfx']}); no gauges of basin {a.basin} are used", flush=True)
     uids_sub = set(pd.read_csv(I / "mws_fortnight_pilots.csv.gz", usecols=["uid"], dtype={"uid": str}).uid)
     nodes = []
     for u in uids_sub:

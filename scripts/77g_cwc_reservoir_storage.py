@@ -44,8 +44,9 @@ def main():
     B = Path(a.bulletins) if a.bulletins else root / "data/raw/reservoirs/cwc_bulletins"
     names, row = NAMES, ROW
     if a.reservoirs:
-        names = dict(x.split("=", 1) for x in a.reservoirs.split(","))
-        row = re.compile(r"(" + "|".join(re.escape(k) for k in names) + r")[^\d\n]{0,25}?" + NUM + r"\s*" + NUM +
+        # a name of several words is written with ++ between them (UPPER++TAPI=Upper_Tapi): the job runner takes no spaces
+        names = {k.replace("++", " ").upper(): v for k, v in (x.split("=", 1) for x in a.reservoirs.split(","))}
+        row = re.compile(r"(" + "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in names) + r")[^\d\n]{0,25}?" + NUM + r"\s*" + NUM +
                          r"\s*(\d\.\d{3})\s*(\d\.\d{3})\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})", re.I)
     import pdfplumber
     import logging
@@ -56,7 +57,7 @@ def main():
             txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)
         seen = set()
         for m in row.finditer(txt):
-            nm = names[m.group(1).upper()]
+            nm = names[re.sub(r"\s+", " ", m.group(1)).upper()]
             if nm in seen:
                 continue  # the first table only
             frl, lev, cap, sto = (float(m.group(k)) for k in (2, 3, 4, 5))
