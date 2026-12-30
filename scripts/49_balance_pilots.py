@@ -979,6 +979,7 @@ def load():
         m = D.cls == c
         d1[m & np.isnan(d1)] = np.nanmedian(d1[m]) if np.isfinite(d1[m]).any() else 6.0
     d2 = np.where(np.isnan(d2), d1 + np.where(D.cls == "hard_rock", 10.0, 0.0), d2)
+    d2 = np.where(D.single, d1, d2)  # one store: no separate deep level to start from
     D.d1_0, D.d2_0 = d1, d2
 
     # parameter layout: class base z (len NAMES each), then per region deltas (len USED[class])

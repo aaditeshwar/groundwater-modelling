@@ -622,7 +622,9 @@ def resid(z, D, ob, A):
     pen3 = list(np.asarray(zk[:nkc]) / 0.5) + list(np.asarray(zk[nkc:]) / K_RE_SD)
     pen4 = []
     if DEEP_TREND:
-        yr = dd2.sum(axis=2).mean(axis=1)
+        _sg = getattr(D, "single", None)  # one-store MWS (SINGLE_STORE): the deep wells' trend is held against the one store
+        _d = dd2 if _sg is None or not _sg.any() else np.where(_sg[:, None, None], dd1, dd2)
+        yr = _d.sum(axis=2).mean(axis=1)
         pen4 = [(np.median(yr[ix]) - obs) * w for _, obs, w, ix in D.deep_t]
     if SHALLOW_TREND:
         yr1 = dd1.sum(axis=2).mean(axis=1)
