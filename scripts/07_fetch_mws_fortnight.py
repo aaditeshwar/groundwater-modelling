@@ -47,6 +47,9 @@ _UF = settings._path("SUBBASIN_UIDS", "")
 KEEP_UIDS = set(Path(_UF).read_text().split()) if _UF and Path(_UF).exists() else set()
 
 
+GOOD = {}  # (district, tehsil) as listed -> the spelling get_mws_data accepted
+
+
 def tehsil_variants(te):
     """the name as listed, then for names with brackets: with a space before the bracket, without brackets, the
     part before the bracket"""
@@ -56,7 +59,17 @@ def tehsil_variants(te):
         nb = re.sub(r"[()]", " ", te)
         nb = re.sub(r"\s+", " ", nb).strip()
         out += [b, nb, te.split("(")[0].strip()]
+    out += hyphen_variants(te)
     return list(dict.fromkeys(out))
+
+
+def hyphen_variants(name):
+    """spellings of a name with a spaced hyphen (30 Dec 2026): 'Janjgir - Champa' and 'Katghora -1' are listed by the
+    API and their MWS lists come, but get_mws_data answered 404 for every MWS under them, while 'Katghora-2' works"""
+    if not re.search(r"\s-|-\s", name):
+        return []
+    tight = re.sub(r"\s*-\s*", "-", name)
+    return [tight, re.sub(r"\s*-\s*", " ", name), tight.replace("-", "_")]
 
 
 def get(route, params, key_file, tries=4):
@@ -223,11 +236,19 @@ def main():
                 done += 1
                 continue
             body, err = None, None
-            for te_ in tehsil_variants(te):
-                # some tehsil names with brackets, e.g. Atmakur(S), answer 404 as listed: try the usual variants
-                body, err = get("get_mws_data", {"state": st, "district": di, "tehsil": te_, "mws_id": m["uid"],
+            # some names answer 404 as listed (brackets: Atmakur(S); spaced hyphens: Janjgir - Champa): try the usual
+            # variants of the tehsil, and for a spaced hyphen in the district those of the district too; a spelling
+            # that worked for this tehsil is tried first for its next MWS
+            pairs = [(di, te_) for te_ in tehsil_variants(te)] + [(di_, te_) for di_ in hyphen_variants(di)
+                                                                 for te_ in tehsil_variants(te)]
+            if GOOD.get((di, te)) in pairs:
+                pairs = [GOOD[(di, te)]] + [x for x in pairs if x != GOOD[(di, te)]]
+            for di_, te_ in pairs:
+                body, err = get("get_mws_data", {"state": st, "district": di_, "tehsil": te_, "mws_id": m["uid"],
                                                  "fields": "et,runoff,precipitation"}, a.key_file)
                 if err != "HTTP 404":
+                    if not err:
+                        GOOD[(di, te)] = (di_, te_)
                     break
             if err or body.get("status") != "success":
                 fail += 1
