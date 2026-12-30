@@ -122,6 +122,15 @@ def draw(xy, cls, order, colors, title, path, panels):
     log(f"map written: {path}")
 
 
+
+def one_store(D):
+    """MWS of rock run with one store (SINGLE_STORE): open wells and borewells read the same water table there"""
+    return np.asarray(getattr(D, "single", np.zeros(len(D.uids), bool)), bool)
+
+
+def aquifer_label(D):
+    return np.where(one_store(D), "rock_one_store", D.cls)
+
 def bins(x, edges, labels):
     x = pd.Series(np.asarray(x, dtype=float))
     return pd.cut(x, edges, labels=labels, right=False).astype(object).where(np.isfinite(x), "no data").values
@@ -183,13 +192,14 @@ def layer_drought(D, p, xy):
         s95.year_arrays(D)[name][...] = v0
     hr = np.array([c == "hard_rock" for c in D.cls])
     d1 = (zz["drought"].dtw1 - zz["normal"].dtw1).values
-    d2 = np.where(hr, (zz["drought"].dtw2 - zz["normal"].dtw2).values, np.nan)
-    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls,
+    one = one_store(D)  # one-store rock: borewells read the same level as open wells
+    d2 = np.where(hr, (zz["drought"].dtw2 - zz["normal"].dtw2).values, np.where(one, d1, np.nan))
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=aquifer_label(D),
                             drought_year=[YEARS0[k] for k in dry_i] if LOCAL else YEARS0[dry],
                             normal_year=[YEARS0[k] for k in mid_i] if LOCAL else YEARS0[mid], may_dtw1_drought=zz["drought"].dtw1.values,
                             may_dtw1_normal=zz["normal"].dtw1.values, extra_drop_shallow_m=d1,
-                            may_dtw2_drought=np.where(hr, zz["drought"].dtw2.values, np.nan),
-                            may_dtw2_normal=np.where(hr, zz["normal"].dtw2.values, np.nan), extra_drop_deep_m=d2))
+                            may_dtw2_drought=np.where(hr, zz["drought"].dtw2.values, np.where(one, zz["drought"].dtw1.values, np.nan)),
+                            may_dtw2_normal=np.where(hr, zz["normal"].dtw2.values, np.where(one, zz["normal"].dtw1.values, np.nan)), extra_drop_deep_m=d2))
     edges, labels = [-np.inf, -0.1, 0.5, 1, 2, 4, np.inf], ["shallower", "< 0.5 m", "0.5-1 m", "1-2 m", "2-4 m", "> 4 m"]
     out["class_shallow"] = bins(d1, edges, labels)
     out["class_deep"] = bins(d2, edges, labels)
@@ -222,10 +232,10 @@ def layer_room(D, p, xy):
                             room1_p75_mm=g.room1.quantile(0.75), bucket1_mm=g.bucket1.median(),
                             share_years_full=g.room1.apply(lambda r: float((r < 10).mean()) if r.notna().any()
                                                            else np.nan))).reindex(D.uids)
-    out.insert(0, "aquifer", D.cls)
+    out.insert(0, "aquifer", aquifer_label(D))
     out.insert(0, "region", D.region)
     full, room = out.share_years_full.values, out.room1_median_mm.values
-    cls = np.full(len(out), "no data (alluvium)", dtype=object)
+    cls = np.where(one_store(D), "not estimated (one store)", "no data (alluvium)").astype(object)
     ok = np.isfinite(full)
     cls[ok & (full >= 0.5)] = "full most years: demand side"
     cls[ok & (full < 0.5) & (room < 50)] = "little room (< 50 mm)"
@@ -314,7 +324,7 @@ def layer_headroom(D, p, xy):
     ok = (res <= lim) & (dep <= dlim)
     first_bad = np.where((~ok).any(axis=1), (~ok).argmax(axis=1), len(tries))
     head = np.array([tries[f - 1] if f > 0 else 0 for f in first_bad])
-    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, area_ha=D.area, batch=col,
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=aquifer_label(D), area_ha=D.area, batch=col,
                             headroom_bores=head, headroom_bores_per_100ha=head / D.area * 100,
                             at_top=first_bad == len(tries),
                             **{f"extra_decline_{n}": res[:, k] for k, n in enumerate(tries)},
@@ -369,7 +379,7 @@ def layer_retain(D, p, xy):
         log(f"batch {c + 1}/{nc} ({mem.sum()} MWS) done")
     drained, rejected = np.clip(drained, 0, 1), np.clip(rejected, 0, 1)
     retained = np.clip(1 - drained - rejected, 0, 1)
-    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, area_ha=D.area, batch=col,
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=aquifer_label(D), area_ha=D.area, batch=col,
                             share_retained=retained, share_to_stream=drained, share_rejected=rejected,
                             may_rise_open_wells_m=rise1, may_rise_borewells_m=np.where(hr, rise2, np.nan)))
     labels = ["under a quarter stays", "a quarter to a half stays", "a half to three quarters stays",
@@ -416,8 +426,8 @@ def layer_depth(D, p, xy):
     t = s95.simulate_seq(D, p, list(range(len(YEARS0))))
     z = t[t.season == "Z"].groupby("uid")[["dtw1", "dtw2"]].median().reindex(D.uids)
     hr = np.array([c == "hard_rock" for c in D.cls])
-    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=D.cls, may_depth_open_wells_m=z.dtw1.values,
-                            may_depth_borewells_m=np.where(hr, z.dtw2.values, np.nan)))
+    out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=aquifer_label(D), may_depth_open_wells_m=z.dtw1.values,
+                            may_depth_borewells_m=np.where(hr, z.dtw2.values, np.where(one_store(D), z.dtw1.values, np.nan))))
     edges, labels = [-np.inf, 2, 5, 10, 20, np.inf], ["< 2 m", "2-5 m", "5-10 m", "10-20 m", "> 20 m"]
     out["class_open"] = bins(out.may_depth_open_wells_m, edges, labels)
     out["class_bore"] = bins(out.may_depth_borewells_m, edges, labels)

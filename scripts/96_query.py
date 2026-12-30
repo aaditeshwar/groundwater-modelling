@@ -96,7 +96,7 @@ def main(p_over=None):
     area_m2 = D.area[i] * 1e4
     mm = lambda m3: m3 / area_m2 * 1000  # noqa: E731  m3 over the MWS as mm
     print(f"MWS {u}: {D.region[i]}, {D.area[i]:.0f} ha, tehsil {D.tehsil[i]}; "
-          f"{'hard rock: draws come from the deep store' if hr else 'alluvium: single store'}", flush=True)
+          f"{'hard rock: draws come from the deep store' if hr else ('rock run with one store: open wells and borewells share it' if getattr(D, 'single', np.zeros(len(D.uids), bool))[i] else 'alluvium: single store')}", flush=True)
     once = list(range(len(YEARS0)))
     cyc = once * int(ARGS.get("cycles", "3"))
     if "years" in ARGS:

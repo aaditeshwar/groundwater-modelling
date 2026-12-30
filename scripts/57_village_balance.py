@@ -167,8 +167,24 @@ def main():
     vl = pd.read_csv(vdir / "villages.csv").drop_duplicates("vill_id")  # Patan lists Bhilai Nagar 140 times
     ov = ov[ov.vill_id > 0].drop_duplicates(["uid", "vill_id"])
     T = mws_terms(run)
+    # rock run with one store (SINGLE_STORE in the run's switches.json): all pumping there is booked on the one store,
+    # so "shallow" and "deep" are not separate sources in those MWS; one_store_share says how much of a village's
+    # groundwater irrigation comes from such MWS, and a figure or card must then speak of groundwater, not of well type
+    T["gw_one"] = 0.0
+    try:
+        import json as _json
+        _sw = _json.loads((run.parents[1] / "switches.json").read_text())
+        _ss = [x for x in str(_sw.get("SINGLE_STORE") or "").split(",") if x]
+        if _ss:
+            _reg = pd.read_csv(I / (_sw.get("REGIONS_FILE") or "mws_regions_pilots.csv"), dtype={"uid": str}) \
+                .drop_duplicates("uid").set_index("uid").subtype
+            _one = T.uid.map(_reg).isin(_ss)
+            T.loc[_one, "gw_one"] = (T.W1 + T.W2)[_one]
+            print(f"one-store rock ({', '.join(_ss)}): {int(T[_one].uid.nunique())} of {T.uid.nunique()} MWS in this table")
+    except Exception as e:  # noqa: BLE001
+        print("one-store flag not set:", e)
     vol = ["P", "Q", "recharge", "green_et", "blue_shallow", "blue_deep", "blue_sw", "W1", "W2", "other_recharge",
-           "channel", "return", "discharge", "lateral", "dS1", "dS2", "seepage", "tree_gw", "industry", "homes_animals"]
+           "channel", "return", "discharge", "lateral", "dS1", "dS2", "seepage", "tree_gw", "industry", "homes_animals", "gw_one"]
     BY_COVER = "soil_crops" in T.columns
     if BY_COVER:
         vol += ["soil_crops", "soil_orchards", "soil_trees", "soil_other", "e_open"]
@@ -270,6 +286,7 @@ def main():
     # where the model already took homes and animals out at MWS level (HOMES=1), swap that MWS-level amount for the
     # village's own; otherwise take the village's amount out here
     V["gw_change"] = V.dS1 + V.dS2 + V.homes_animals - V.homes_animals_gw
+    V["one_store_share"] = (V.gw_one / gw_pumped.where(gw_pumped > 0)).fillna(0).clip(0, 1).round(3)
     out = P / f"village_balance_{tehsil}.csv"
     V.to_csv(out, index=False)
     print(f"{V.vill_id.nunique()} villages, {len(V)} rows -> {out.name}")

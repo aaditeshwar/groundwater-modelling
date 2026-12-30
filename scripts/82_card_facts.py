@@ -152,6 +152,17 @@ def facts():
     j = json.loads((DIR / f"query_{Q}_u1.json").read_text())
     F["mws"], F["tehsil"], F["region"], F["run"] = MWS, j.get("tehsil"), j.get("region"), RUNNAME
     F["area_ha"] = round(j["area_ha"])
+    # rock run with one store (SINGLE_STORE): open wells and borewells read one water table in this MWS, so the
+    # borewell answers below repeat the open-well ones; the page must say so instead of showing two findings
+    try:
+        _sw = json.loads(((RUN.parents[1] if RUN.name == "processed" else RUN) / "switches.json").read_text())
+        _ss = [x for x in str(_sw.get("SINGLE_STORE") or "").split(",") if x]
+    except Exception:  # noqa: BLE001
+        _ss = []
+    F["one_store"] = bool(_ss) and str(F.get("region") or "").split("|")[0] in _ss
+    if F["one_store"]:
+        P["one_store"] = ("In this kind of rock the model keeps one body of groundwater, so open wells and borewells "
+                          "are given the same water level and the same answers.")
     P["area"] = f"about {round(j['area_ha'], -2):,.0f} hectares"
     if ARGS.get("later_rmse"):
         F["later_rmse_m"] = float(ARGS["later_rmse"])
