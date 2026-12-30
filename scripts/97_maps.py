@@ -217,7 +217,7 @@ def layer_drought(D, p, xy):
               "micro-watershed's own driest of 2017-24, against two as its own most normal year" if LOCAL else
               f"U3.1 drought sensitivity: extra fall of the May water table after two kharifs as dry as "
               f"{YEARS0[dry]} against two as {YEARS0[mid]} (rest of the year as {YEARS0[mid]})"), FIG / f"map_drought{TAG}.png",
-             [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Deep store (borewells, hard rock)")])
+             [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Borewells (deep store; in one-store rock the same water table as open wells)" if one_store(D).any() else "Deep store (borewells, hard rock)")])
 
 
 def layer_room(D, p, xy):
@@ -253,7 +253,7 @@ def layer_room(D, p, xy):
     if xy is not None:
         draw(xy, out.set_index("uid"), labels, ["#7f2704", "#e6550d", "#6baed6", "#08519c"],
              "Room left in the weathered zone at the end of the monsoon (median 2017-24) and how often it is full",
-             FIG / f"map_room{TAG}.png", [("class", "Hard-rock MWS (alluvium grey)")])
+             FIG / f"map_room{TAG}.png", [("class", "Hard-rock MWS (alluvium and one-store rock grey)")])
 
 
 def colour_batches(D):
@@ -381,7 +381,7 @@ def layer_retain(D, p, xy):
     retained = np.clip(1 - drained - rejected, 0, 1)
     out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=aquifer_label(D), area_ha=D.area, batch=col,
                             share_retained=retained, share_to_stream=drained, share_rejected=rejected,
-                            may_rise_open_wells_m=rise1, may_rise_borewells_m=np.where(hr, rise2, np.nan)))
+                            may_rise_open_wells_m=rise1, may_rise_borewells_m=np.where(hr, rise2, np.where(one_store(D), rise1, np.nan))))
     labels = ["under a quarter stays", "a quarter to a half stays", "a half to three quarters stays",
               "over three quarters stays"]
     out["class"] = pd.cut(out.share_retained, [-0.01, 0.25, 0.5, 0.75, 1.01], labels=labels).astype(str)
