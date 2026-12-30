@@ -217,7 +217,7 @@ def layer_drought(D, p, xy):
               "micro-watershed's own driest of 2017-24, against two as its own most normal year" if LOCAL else
               f"U3.1 drought sensitivity: extra fall of the May water table after two kharifs as dry as "
               f"{YEARS0[dry]} against two as {YEARS0[mid]} (rest of the year as {YEARS0[mid]})"), FIG / f"map_drought{TAG}.png",
-             [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Borewells (deep store; in one-store rock the same water table as open wells)" if one_store(D).any() else "Deep store (borewells, hard rock)")])
+             [("class_shallow", "Shallow store (dug wells)"), ("class_deep", "Borewells (one-store rock: as open wells)" if one_store(D).any() else "Deep store (borewells, hard rock)")])
 
 
 def layer_room(D, p, xy):
