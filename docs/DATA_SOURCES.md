@@ -1,8 +1,40 @@
 # Which data source serves which purpose, by sub-basin
 
-Kept up to date with every adoption (last change: 30 December 2026). The aim is one source per purpose in every
+Kept up to date with every adoption (last change: 30 December 2026). The same tables are printed in Appendix B of the methodology report. The aim is one source per purpose in every
 sub-basin. Where a sub-basin differs, the cell says so and why. KRU = upper Krishna, BHU = upper Bhima, TUU = upper
 Tungabhadra. "Target" = something the fit is asked to match; "check" = compared afterwards, not fitted.
+
+## Rain: the order of choices, and what each sub-basin uses
+
+Rule (30 December 2026). For any sub-basin the rain source is tried in this order, and the first that holds up is used for every use of rain in that sub-basin (the model's rain, the soil and plant-water run, the rainfall classes of the regions, the drainage prior, and the scaling of runoff):
+
+1. IMD gridded rain (0.25°), read at each MWS centre by interpolating between the four surrounding grid points.
+2. Other ways of reading the same IMD grid: the nearest grid point instead of interpolating, and grid points judged faulty left out (script 79, `method=nearest`, `mask=`).
+3. CoRE Stack rain (JAXA satellite product).
+
+Why an order is needed: IMD's grid is built from rain gauges and is right in the Western Ghats, where CoRE rain is two to three times too low. But east of the Ghats in southern Karnataka the IMD grid is too wet: at Channarayapatna it gives 1,265 mm a year over 2018 to 2024 against a normal of 693 mm (CGWB taluk report) and 813 mm from CoRE, and the grid points nearest Hassan and Channarayapatna are wet in IMD's product itself, so choice 2 does not remove it.
+
+| Sub-basin | Choice in use | Tried and why it was or was not kept |
+|---|---|---|
+| Upper Krishna (KRU) | 1, IMD interpolated | IMD and CoRE agree east of 75°E (ratio 0.9 to 1.06); IMD far higher only in the Ghats belt, as gauges show. Choice 2 changes little outside the crest. |
+| Upper Bhima (BHU) | 1, IMD interpolated | No Ghats belt of weight; IMD and CoRE close. |
+| Upper Tungabhadra (TUU) | 1, IMD interpolated (**under check**) | IMD is 1.2 to 1.35 times CoRE around Davangere, well east of the Ghats; not yet checked against measured taluk rain. Choice 2 leaves this unchanged. |
+| Upper Tapi (TAU) | 1, IMD interpolated | Median yearly rain 875 mm (IMD) against 839 (CoRE); no steep gradient. |
+| Upper Cauvery (CAU) | **3, CoRE rain (test running)** | Choice 1: IMD 1.4 to 1.8 times CoRE across the plateau, a wet island at 12.75°N 76.5–76.75°E. Choice 2 (nearest point, those two points left out) fixes the eastern edge (ratio 1.81 to 1.15) but Hassan and Channarayapatna get wetter (1,731 and 1,310 mm). With CoRE rain the runoff is not scaled and the Krishna prior trained on CoRE rain is loaded. Known cost: CoRE rain is too low in the Ghats part. |
+| Upper Mahanadi (MAU) | 1, IMD interpolated (to be checked when its setup ends) | |
+
+## Upper Tapi (first sub-basin outside the Krishna)
+
+| Purpose | Upper Tapi (TAU) |
+|---|---|
+| Rain, runoff, ET, regions | as the rule: IMD rain (choice 1), CoRE runoff scaled, CoRE ET, regions on IMD rain |
+| CGWB recharge and extraction | block volumes; the table has no area for Madhya Pradesh blocks, so the block area of the assessment-unit layer is used there (`AREA_FILL=1`; 14 of 52 blocks) |
+| Wells (target) | 168 open wells; none read in November 2023 or 2024 |
+| River baseflow | GUARDIAN, 7 stations matched; **none usable** (two impossible flows; Burhanpur 98% above dams); no gauge fitted |
+| Drainage prior | the Krishna model (18 gauges, IMD rain, scaled runoff) loaded; all 682 node-seasons inside its training range |
+| Yearly storage change | GRACE less soil water (GLDAS): +4.0 mm/yr (ERA5 −4.3); no reservoir taken out (Hatnur lies outside); limit an absolute band, target ± 15 mm/yr |
+| Borewell test set | 11 telemetric stations, 32 changes; no skill, cards withheld |
+| November open-well median, share under 1 m | 5.8 m, 4.7% |
 
 ## Forcing and structure
 
