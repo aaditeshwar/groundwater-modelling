@@ -736,6 +736,10 @@ def load():
             fill = A_.sum(axis=1) / np.maximum((mrow > 0).sum(axis=1), 1)[:, None]
             A_[mrow == 0] = np.repeat(fill[:, None, :], ny, axis=1)[mrow == 0]
         print(f"homes and animals: median {np.median(D.pa1.sum(axis=2).mean(axis=1) + D.pa2.sum(axis=2).mean(axis=1)):.1f} mm/yr from groundwater")
+    if D.single.any():
+        # one-store MWS: the deep part of the homes and animals draw comes from the one store too
+        D.pa1[D.single] += D.pa2[D.single]
+        D.pa2[D.single] = 0.0
     if CLOSED:
         suf = "" if float(ROOT_SCALE) == 1 else "_rs%g" % float(ROOT_SCALE)
         suf += os.environ.get("ET_TAG", "")  # ET_TAG=_v2: the table rebuilt with all months and one blue-water row
@@ -1448,7 +1452,8 @@ def simulate(D, p, keep=False):
                 a1 = -dS1 / (p["sy1"] * 1000)
                 sy_surf = p["sy1"] * 1000  # yield at the surface, for the spill terms below
                 if SY_TOP > 0:
-                    syv, mt_ = p["sy1"] * 1000, np.where(hr, SY_TOP_MULT, 1.0)
+                    # the top zone also acts in one-store rock (SINGLE_STORE), which is weathered at the top like other hard rock
+                    syv, mt_ = p["sy1"] * 1000, np.where(hr | D.single, SY_TOP_MULT, 1.0)
                     sy_surf = syv * mt_
                     # water missing below the surface down to depth z (mm): top zone at syv x mt_, below at syv
                     def1 = syv * mt_ * np.minimum(d1, SY_TOP) + syv * np.maximum(d1 - SY_TOP, 0.0) - dS1
