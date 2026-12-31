@@ -367,7 +367,42 @@ for a, b in RK:
 for w in ('e30a3', 'E30a3', 'Being corrected', '440 mm'):
     if w in kru: print('LEFT KRU', w, kru.count(w))
 facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_E34a3_18_44157.json')), separators=(',', ':')) + '</script>'
-BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all), ('mau', 'Upper Mahanadi (first draft)', '442686', mau + facts_mau)]
+DW = '/mnt/user-data/uploads/z/gw-wei/final/data/processed/'
+wei_all = mk_withheld('wei',
+ [('_e30a3.png', '_wei_a2_2.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_wei.png'), ('_kru.png', '_wei.png'), ('locator_18_44157', 'locator_4_105500')],
+ DW + 'village_mws_view_Parasia.json',
+ {0: "First draft for the Wainganga, drawn on 31 December 2026. The pictures have not yet been reviewed",
+  1: "The pictures are for one small area near Gaigohan, Parasia tehsil, Chhindwara district, Madhya Pradesh, and for the Wainganga basin as a whole.",
+  2: "one micro-watershed near Gaigohan. These maps",
+  3: "Map of India with the Godavari river basin shaded and the Wainganga darker.",
+  4: "The Godavari river basin, with the Wainganga in dark blue.",
+  5: "Map of the Godavari basin with the Wainganga part shaded dark",
+  6: "The Wainganga is the part studied here: about 51,000 km² in Maharashtra, Madhya Pradesh and Chhattisgarh.",
+  8: "<b>Wainganga.</b> It is divided into 4,291 micro-watersheds.",
+  9: "Near Gaigohan, Chhindwara district: about 1,100 hectares, touching Gaigohan, Sonapipari, Satnoor, Siregaon Kalan, Kosmi and Sahpani.",
+  11: "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 710 and 1,860 millimetres. The monsoon of 2018 was the driest of 2018 to 2024, more than a third below the average monsoon of about 1,230 millimetres.",
+  12: "A usual monsoon (June to October) brings about 1,230 mm here. The monsoon of 2018 was the driest of 2018 to 2024, more than a third below usual, and is the drought year on all the cards. The year 2017 is left out because its June rain is missing from the data the model runs on.",
+  13: "Two maps of the Wainganga with this micro-watershed ringed. Left: the rock that holds groundwater: granite and gneiss over more than half of the area, basalt over about a fifth, and schist, sandstone and a little alluvium. Right: usual yearly rain in classes.",
+  14: "<b>Rock and rain across the Wainganga.</b> More than half of the Wainganga lies on granite and gneiss and about a fifth on basalt, hard rocks which hold little water; the rest is schist, sandstone and a little alluvium. This micro-watershed (ringed) lies on granite and gneiss and gets about 1,370 mm of rain in a usual year. The rain map is from the rain-gauge record the model uses.",
+  15: "The account can be seen for the six villages that touch this micro-watershed"},
+ {"which is all of the upper Bhima": "The picture above is for hard rock, which is nearly all of the Wainganga. About 3 in 100 micro-watersheds lie on alluvium, which the model keeps as a single store.",
+  "About 355 government observation wells": "About 290 government observation wells in the Wainganga",
+  "Open wells are off by about 3 metres and borewells by about 7 metres for the change": "Open wells are off by about 3.5 metres and borewells by about 7 metres for the change over a season.",
+  "November levels in open wells come out at about 3.0": "November levels in open wells come out at about 5.0 metres at the middle, against 3.4 metres measured: about a metre and a half too deep. No river gauge was used to fit the model here, so how much groundwater drains to rivers rests on what the Krishna's rivers taught the model. Canal water is not counted in the Maharashtra part, and two large reservoirs (Gosikhurd and Itiadoh) are missing from the storage records used.",
+  "Borewell numbers are withheld for the upper Bhima": "Borewell numbers are withheld for the Wainganga: checked against 28 borewell stations it had not seen, the model did worse than assuming no change. Only 13 deep wells were there to fit it.",
+  "do not use the borewell line for the upper Bhima": "<li>Borewells: do not use the borewell line for the upper Wainganga. The model showed no skill on borewells it had not seen.</li>",
+  "The example is Bavi in Ashti tehsil": "The example is Gaigohan in Parasia tehsil, all of which lies inside",
+  "Two charts for Bavi village": "Two charts for Gaigohan village",
+  "model version BHU_B10_3": "groundwater balance for the Wainganga basin (model version WEI_A2_2, 31 December 2026)",
+  "Open-well depths were off by about 3 metres, and borewell depths by about 7 metres": "Open-well depths were off by about 3.5 metres, and borewell depths by about 7 metres, at wells in districts the model had not seen."},
+ "<b>Do not use the borewell numbers on this card.</b> In the Wainganga the model was checked against 28 borewell stations it had not seen and did worse than assuming no change. Read the open-well part only.",
+ "<b>Do not use this picture for the upper Wainganga yet.</b> It is drawn for borewells, where the model did worse than assuming no change: at this micro-watershed it even shows borewells slightly shallower after droughts, which cannot be right.",
+ "In this example the sugarcane lowers open wells by about a metre and a half over the years, and the works raise the level by about ten centimetres. Works of this size do not make up for a crop change of this size.",
+ 'Wainganga', 'about 1,100 hectares', DW + 'card_facts_WEI_A2_2_4_105500.json')
+for _a, _b in [('<b>Wainganga basin.</b>', '<b>Godavari basin.</b>'), ('</i>Wainganga basin</span>', '</i>Godavari basin</span>')]:
+    if wei_all.count(_a) != 1: print('MISS wei basin name', wei_all.count(_a), _a)
+    wei_all = wei_all.replace(_a, _b)
+BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all), ('mau', 'Upper Mahanadi (first draft)', '442686', mau + facts_mau), ('wei', 'Wainganga (first draft)', '494834', wei_all)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
@@ -378,6 +413,7 @@ WEAK = {
  'bhu': "Borewell answers are not shown: on borewells the model had never seen, its levels moved the wrong way. No river-flow records could be used here, so how much groundwater drains to streams rests on what was learnt in the upper Krishna.",
  'tuu': "Drainage of groundwater to streams in the Western Ghats comes out at about half of what river gauges show. Borewell numbers are a typical change for an area of this kind, not for a place.",
  'tau': "Borewell answers are not shown: on the 11 borewell stations the model had never seen it did no better than assuming no change. River flows here are held by dams, so no river-flow records could be used.",
+ 'wei': "Borewell answers are not shown: on borewells the model had never seen it did worse than assuming no change, and only 13 deep wells were there to fit it. After the monsoon its open-well level is about a metre and a half too deep at the middle. The water it says the ground gained over the years rests almost wholly on one very wet year, 2019. Canal water is not counted in the Maharashtra part, and two large reservoirs (Gosikhurd and Itiadoh) are missing from the records used. The two sister models that give the ranges sit just outside the limits set for them.",
  'cau': "Borewell answers are not shown: on borewells the model had never seen, the direction of change was wrong. Drainage to streams in the Western Ghats is about a third of what river gauges show. The rain record used is too wet around Hassan and Channarayapatna, where the example lies.",
  'mau': "After the monsoon the model's open-well level is about 1.3 metres too deep at the middle. At borewells it had never seen it got the direction of the seasonal change right but only about a fifth of its size. In the schist along the western edge its deep groundwater rises faster than is believable. 44 micro-watersheds in Janjgir-Champa are left out because their data are missing.",
 }
@@ -511,7 +547,7 @@ import os, pandas as pd
 # (observed swing m, modelled swing m, r of changes, error m, error if no change were assumed m) for open wells, borewells
 SWING = {'kru': ((5.3, 4.5, 0.63, 3.21, 4.11), (8.1, 5.1, 0.45, 6.21, 7.06)), 'bhu': ((7.6, 6.8, 0.80, 2.97, 4.87), (10.9, 4.0, 0.43, 7.13, 8.64)),
          'tuu': ((4.6, 4.1, 0.64, 2.90, 3.78), (9.7, 7.2, 0.30, 8.83, 7.46)), 'tau': ((7.5, 5.8, 0.63, 4.00, 5.39), (5.3, 0.3, 0.12, 5.35, 5.34)),
-         'cau': ((5.3, 4.7, 0.66, 3.08, 4.14), (8.4, 3.8, 0.24, 7.20, 7.47)), 'mau': ((6.7, 5.0, 0.61, 3.76, 4.69), (14.2, 7.0, 0.44, 8.09, 9.64))}
+         'cau': ((5.3, 4.7, 0.66, 3.08, 4.14), (8.4, 3.8, 0.24, 7.20, 7.47)), 'mau': ((6.7, 5.0, 0.61, 3.76, 4.69), (14.2, 7.0, 0.44, 8.09, 9.64)), 'wei': ((7.3, 5.4, 0.68, 3.62, 4.92), (9.0, -0.1, -0.13, 7.09, 7.05))}
 def swing(k, h):
     (o, p, r, e, z), (o2, p2, r2, e2, z2) = SWING[k]
     how = 'closely' if r >= 0.75 else 'fairly well' if r >= 0.55 else 'loosely'
@@ -537,12 +573,12 @@ def twographs(k, run, h, hide):
         h, c = re.subn(r'<img src="fig_uc_%s_%s\.png"([^>]*)>' % (re.escape(u), re.escape(run)), f, h); n += c
     print('two pictures', k, n)
     return h
-_TWO = {'kru': ('e34a3', False), 'tuu': ('tuu_t10_1', False), 'bhu': ('bhu_b10_3', True), 'tau': ('tau_u4_3', True), 'cau': ('cau_e2_2', True)}
-_RUN = {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2'}
+_TWO = {'kru': ('e34a3', False), 'tuu': ('tuu_t10_1', False), 'bhu': ('bhu_b10_3', True), 'tau': ('tau_u4_3', True), 'cau': ('cau_e2_2', True), 'wei': ('wei_a2_2', True)}
+_RUN = {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2', 'wei': 'wei_a2_2'}
 def years_text(k, h):
     """31 Dec: the drought and the normal year of each basin's example, as the replays use them after 2017 was barred
     (it lacks June rain in the model's inputs). The sentence was inherited from the Krishna page with Krishna's years."""
-    DN = {'kru': (2018, 2021), 'bhu': (2018, 2019), 'tuu': (2018, 2020), 'tau': (2018, 2023), 'cau': (2023, 2024)}
+    DN = {'kru': (2018, 2021), 'bhu': (2018, 2019), 'tuu': (2018, 2020), 'tau': (2018, 2023), 'cau': (2023, 2024), 'wei': (2018, 2024)}
     if k not in DN: return h
     h, n = re.subn(r'A failed monsoon here means one like \d{4}, the driest here of the years on record, and it is compared with a monsoon like \d{4}, the nearest to usual\.',
                    'A failed monsoon here means one like %d, the driest here of 2018 to 2024, and it is compared with a monsoon like %d, the nearest to usual.' % DN[k], h)
@@ -589,4 +625,5 @@ out = smaller(out[:i]) + out[i:]
 out, _nd = re.subn(r'<p class="draft">.*?</p>\s*', '', out, flags=re.S); print('draft banners removed', _nd)
 # 31 Dec: 2017 is no longer a candidate drought year (its June rain is missing from the model's inputs)
 out = out.replace('had in 2017 to 2024', 'had in 2018 to 2024')
+out = out.replace('upper Wainganga', 'Wainganga').replace('Upper Wainganga', 'Wainganga')   # the sub-basin is the whole Wainganga
 open('index.html', 'w').write(out); print(len(out))
