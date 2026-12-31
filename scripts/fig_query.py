@@ -216,8 +216,15 @@ elif UC in ("U4", "U6"):
                          34 if len(NAMES) > 1 else 70), loc="left", fontsize=9 if len(NAMES) > 1 else 10)
         a.set_xticks(list(range(1, len(tk) + 1, max(1, len(tk) // 8))) if seq
                      else [1] + list(range(per, len(tk) + 1, per)))
+        if not seq and "water_year" in tk and ncyc > 1:
+            # 31 Dec 2026 (user): the effect follows the real year whose weather stands at each position (the record
+            # is replayed), so the ticks name that year under the position
+            tks = [1] + list(range(per, len(tk) + 1, per))
+            a.set_xticks(tks, [f"{i}\n({int(tk.water_year.iloc[i - 1])})" if i < len(tk) else str(i) for i in tks])
+            REAL_YEARS = True
         if k // NCOL == NROW - 1:
-            a.set_xlabel("years after it starts")
+            a.set_xlabel("years after it starts (in brackets: the real year whose weather is used there)" if (not seq and "water_year" in tk and ncyc > 1) and NCOL == 1
+                         else "years after it starts")
         if k % NCOL == 0:
             a.set_ylabel("change of the water level\nin May (m; down = lower)")
     for k in range(len(NAMES), NROW * NCOL):
@@ -229,7 +236,8 @@ elif UC in ("U4", "U6"):
             " with the same years without it." +
             (f" Shaded years: a monsoon like {DRY_YEAR}'s, the driest on record; the others like a normal one."
              if SEQ_ANY else
-             f" The rain of the {per} years on record is used {ncyc} times over (dotted lines) to see the long run.")
+             f" The rain of the {per} years on record is used {ncyc} times over (dotted lines) to see the long run;"
+             " the year in brackets is the real year at that position, and the effect rises and falls with it.")
             + (" Line: middle of 40 equally good model settings; shaded: their range (10th-90th percentile)."
                if banded else ""))
 elif UC == "U5":

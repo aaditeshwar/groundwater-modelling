@@ -420,6 +420,36 @@ def breakeven(k, h):
     m = re.search(r'To weigh supply against demand\..*?</span>', h, flags=re.S)
     return h[:m.end()] + ' Put another way, these works make up for %s of sugarcane, if the effect of each grows in step with its size.' % t + h[m.end():]
 BAS = [(k, n, v, breakeven(k, h)) for k, n, v, h in BAS]
+def mau_step(k, h):
+    """Mahanadi (user, 31 Dec): say on the factory and crop cards why the effect jumps between years"""
+    if k != 'mau': return h
+    t = ('<li>The effect is about four times larger in the years when the May level is below about 5 metres (2017, 2018 and 2024 here) than in the wetter years between. '
+         'Part of that is real: once the crumbly top layer has drained, the same draw lowers the level more. But the model makes the change too abruptly at one depth, so do not read much into the size of the jump.</li>')
+    for cid in ('u4', 'u6'):
+        i = h.index('<article class="card" id="%s">' % cid); j = h.index('<section class="care">', i); j = h.index('<ul>', j) + 4
+        h = h[:j] + t + h[j:]
+    return h
+BAS = [(k, n, v, mau_step(k, h)) for k, n, v, h in BAS]
+# U6 break-even where borewell answers are withheld: from the open-well series of the same queries (works rise and
+# sugarcane fall, largest over the replay), read from the staged query tables
+def breakeven_open(k, run, h):
+    d = '/mnt/user-data/uploads/z/gw-%s/final/data/processed/' % k
+    nm = {x.lower(): x for x in os.listdir(d)}
+    cane = pd.read_csv(d + nm['query_%s_u6_cane.csv' % run]).dtw1.max(); works = -pd.read_csv(d + nm['query_%s_u6_works.csv' % run]).dtw1.min()
+    n = 20 * works / cane
+    t = ('about %d hectares' % round(n)) if n >= 1.5 else 'about one hectare' if n >= 0.75 else 'about half a hectare' if n >= 0.4 else 'about a third of a hectare'
+    print('U6 break-even (open wells)', k, round(works, 3), round(cane, 2), round(n, 2), t)
+    m = re.search(r'To weigh supply against demand\..*?</p>', h, flags=re.S)
+    return h[:m.end() - 4] + ' Put another way, for open wells these works make up for %s of sugarcane, if the effect of each grows in step with its size.' % t + h[m.end() - 4:]
+# per-well-type tag (user, 31 Dec): where borewell answers are withheld the card label speaks for open wells only
+def bwtag(h):
+    def f(m):
+        return ('<span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' + m.group(0) +
+                '<span class="chip" style="background:#eceff1;color:#37474f;border:1px solid #b0bec5" title="Tested on borewells the model had never seen, its borewell levels could not be trusted here. The label above is for open wells.">Borewells: do not use here</span></span>')
+    h, n = re.subn(r'<span class="chip [a-z]+" data-card="U(?:1|3|4|5|6)">[^<]*</span>', f, h); print('borewell tags', n)
+    return h
+import os, pandas as pd
+BAS = [(k, n, v, bwtag(breakeven_open(k, {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2'}[k], h)) if k in ('bhu', 'tau', 'cau') else h) for k, n, v, h in BAS]
 
 
 for k, n, v, h in BAS:
