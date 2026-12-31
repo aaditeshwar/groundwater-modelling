@@ -23,20 +23,28 @@ from matplotlib.lines import Line2D
 STYLE = {"prior": ("Taught the model how fast groundwater drains to rivers", "#0072B2", "o"),
          "reg": ("Left out: its flow pattern shows regulation by dams", "#D55E00", "s"),
          "dams": ("Left out: over 80% of its catchment lies above dams", "#E69F00", "^"),
+         "cmp": ("Passed the checks: compared with the model, not used to fit it", "#009E73", "D"),
          "other": ("Left out: too little usable data, or a poor match", "#7f7f7f", "X")}
 
 
-def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=None, label_at=(-1.3, 1.5)):
+def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=None, label_at=(-1.3, 1.5), compared_only=False):
     G = str(folder).rstrip("/") + "/"
     g = pd.read_csv(G + f"basin_{code}_gauges_mws.csv")
-    prior = set(pd.read_csv(prior_scores or G + "stage1_scores_closed_imd_ros.csv").gauge)
+    # compared_only: the fit gave the gauges no weight (basins outside the Krishna): they are a category of their own,
+    # not a ring. A basin without a stage-1 score file trained no prior of its own (it uses the Krishna's).
+    import os
+    ps = prior_scores or G + "stage1_scores_closed_imd_ros.csv"
+    prior = set(pd.read_csv(ps).gauge) if os.path.exists(ps) else set()
     m = re.search(r"dropped as regulated (\[.*?\])", open(G + "run_gauge_lines.txt").read())
     reg = set(ast.literal_eval(m.group(1))) if m else set()
     try:
         fit = set(pd.read_csv(G + "jointw_streamflow.csv").gauge)
     except (FileNotFoundError, pd.errors.EmptyDataError):
         fit = set()
-    g["cat"] = [("prior" if c in prior else "reg" if c in reg else "dams" if s > 0.8 else "other") for c, s in zip(g.stationCode, g.share_above_dams)]
+    g["cat"] = [("prior" if c in prior else "cmp" if (compared_only and c in fit) else "reg" if c in reg else "dams" if s > 0.8 else "other")
+                for c, s in zip(g.stationCode, g.share_above_dams)]
+    if compared_only:
+        fit = set()
     o = gpd.read_file(G + "outline.geojson"); riv = gpd.read_file(G + "rivers.geojson")
     sub, bas = o[o.layer == "sub"], o[o.layer == "basin"]
     x, y = g.river_lon.fillna(g.longitude), g.river_lat.fillna(g.latitude)
