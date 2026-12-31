@@ -440,6 +440,16 @@ def block(k, h):
          'mau': ('Matang', 'soil and one body of groundwater in sandstone, limestone and shale',
                  'rain 1,189; held in the soil and used by plants 907; runoff 217; rain sinking to groundwater 65; seepage from stream beds, ponds, tanks and fields 118; wells for irrigation 92; '
                  'homes, animals and industry 7; drainage to the stream 79; sideways flow to neighbours 8; drying up from ponds and streams 48. Groundwater loses 4')}
+    import json as _j
+    for kk, f in _j.load(open('village_block_flows.json')).items():
+        n0 = lambda v: ('%.0f' % v) if v >= 9.5 else ('%.1f' % v)
+        d = lambda v: ('gains ' if v >= 0 else 'loses ') + n0(abs(v))
+        side = ('sideways flow from neighbours ' if f['lateral'] >= 0 else 'sideways flow to neighbours ') + n0(abs(f['lateral']))
+        A[kk] = (f['name'], 'soil, weathered rock holding shallow groundwater and hard rock holding deep groundwater',
+                 'rain %s; held in the soil and used by plants %s; runoff %s; rain sinking to groundwater %s; seepage from stream beds, ponds, tanks and fields %s; %s; '
+                 'leakage from shallow to deep groundwater %s to %s; open wells %s; borewells %s; homes, animals and industry %s; drainage to the stream %s; drying up from ponds and streams %s. '
+                 'Shallow groundwater %s and deep groundwater %s' % (n0(f['P']), n0(f['soil_held']), n0(f['Q']), n0(f['recharge']), n0(f['seep_in']), side, n0(f['leak'][0]), n0(f['leak'][1]),
+                 n0(f['W1']), n0(f['W2']), n0(f['hai']), n0(f['discharge']), n0(f['ponds_evaporation']), d(f['dS1']), d(f['dS2'])))
     if k not in A: return h
     v_, g_, t_ = A[k]
     i = h.index('<article class="card" id="u11">'); j = h.index('<div class="vm" id="vm"', i)
