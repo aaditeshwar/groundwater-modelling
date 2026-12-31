@@ -37,12 +37,12 @@ def flows(csv, vill):
 
 
 def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", one_name="sandstone, limestone\nand shale", check=None):
-    fig, ax = plt.subplots(figsize=(13.0, 6.9))
-    ax.set_xlim(-8.6, 27.4); ax.set_ylim(-1.6, 12.6); ax.axis("off")
-    W, H, dx, dy = 16.0, 6.4, 2.0, 1.2
+    fig, ax = plt.subplots(figsize=(13.8, 6.9))
+    ax.set_xlim(-8.6, 29.6); ax.set_ylim(-1.6, 12.6); ax.axis("off")
+    W, H, dx, dy = 18.2, 6.4, 2.0, 1.2   # widened 31 Dec: room between the homes arrow and the stream
     ys = [0, 3.0, 5.7, H] if two else [0, 5.7, H]
     cols = ["#b9b3ac", "#e3d3b5", "#9c7a54"] if two else ["#e3d3b5", "#9c7a54"]
-    sx0, sx1, sb = 14.6, 15.8, 5.0
+    sx0, sx1, sb = 16.4, 17.6, 5.0
     WAT = "#6aaed6"
     top = lambda xb, t: (xb + t * dx, H + t * dy)     # a point on the top face: base position xb, depth t from front (0) to back (1)
     for (y0, y1), c in zip(zip(ys[:-1], ys[1:]), cols):
@@ -84,7 +84,7 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
         ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color="#6B6B6B", lw=0.7, zorder=4)
 
     BL, GR, OR, DB = "#2171b5", "#3a8f3a", "#c0601a", "#08519c"
-    LX, RX = -0.6, 19.6
+    LX, RX = -0.6, 21.8
     # ---- what comes in: left column
     arrow((0.9, 12.0), (0.9, 7.2), f["P"], BL); lab(LX, 10.4, "Rain", f["P"], ha="right", va="center")
     arrow((0.8, 6.3), (0.8, wt + 0.45), f["recharge"], DB); lab(LX, 7.5, "Rain that sinks\nto groundwater", f["recharge"], ha="right", va="center"); lead((LX + 0.1, 7.2), (0.65, 6.15))
@@ -111,13 +111,14 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
     else:
         ax.add_patch(Rectangle((12.1, 1.2), 0.3, H - 1.2, fc="white", ec="#333", lw=0.9))
         arrow((12.25, 3.6), (12.25, 7.9), f["W1"] + f["W2"], OR); lab(12.9, 8.7, "Wells,\nirrigation", f["W1"] + f["W2"], ha="left", va="center")
-    arrow((13.95, 5.05), (13.95, 6.3), f["hai"], OR)
+    arrow((14.6, 5.05), (14.6, 6.3), f["hai"], OR)
     # ---- right column: the stream and what leaves
     arrow((sx1 + dx - 0.2, H + dy), (RX - 0.3, 8.35), 30.0, BL); lab(RX, 8.35, "The stream flows on to those below", None, ha="left", va="center")
-    arrow((13.3, wt + 0.2), (sx0 + 0.25, sb + 0.2), f["discharge"], BL)
-    lab(RX, 6.7, "Groundwater drains to the stream", f["discharge"], ha="left", va="center"); lead((RX - 0.1, 6.6), (14.5, sb + 0.35))
+    arrow((15.2, wt + 0.2), (sx0 + 0.25, sb + 0.2), f["discharge"], BL)
+    # label order follows the height of what each points to, so that no two leader lines cross
+    lab(RX, 6.7, "Pumped for homes, animals and industry", f["hai"], ha="left", va="center"); lead((RX - 0.1, 6.6), (14.85, 6.0))
     lab(RX, 5.1, "Taken from streams and ponds to fields", f["src_surface"], ha="left", va="center"); lead((RX - 0.1, 5.1), (sx1 - 0.35, H - 0.75))
-    lab(RX, 3.5, "Pumped for homes, animals and industry", f["hai"], ha="left", va="center"); lead((RX - 0.1, 3.5), (14.1, 5.4))
+    lab(RX, 3.5, "Groundwater drains to the stream", f["discharge"], ha="left", va="center"); lead((RX - 0.1, 3.6), (sx0 + 0.3, sb - 0.05))
     if lat < 0:
         arrow((W + dx - 0.6, 1.3 + dy), (RX - 0.3, 1.3 + dy), -lat, DB); lab(RX, 1.3 + dy - 0.6, "Sideways through the ground\nto neighbours (net)", -lat, ha="left", va="center")
     # ---- what is held
@@ -134,5 +135,5 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
              fontsize=9, color="#6B6B6B", ha="left", va="bottom")
     fig.savefig(out)
     if check is not None:
-        check(fig, out, final_width_in=13.0, min_pt=8)
+        check(fig, out, final_width_in=13.8, min_pt=8)
     plt.close(fig)
