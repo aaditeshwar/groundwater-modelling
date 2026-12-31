@@ -283,9 +283,9 @@ RM = [
  ("Near Ramdurg, Belagavi district: about 1,700 hectares, touching Dodamangadi, Turanur, Rankalkoppa, Chinchakhandi and Ramdurg town.", "Near Matang, Durg district: about 1,700 hectares, touching Matang, Santra, Fekari, Marra and three more villages."),
  ("</i>Upper Krishna</span>", "</i>Upper Mahanadi</span>"),
  ("Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 410 and 870 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 440 millimetres.",
-  "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 800 and 1,500 millimetres. The monsoon of 2017 was the driest, about 30 per cent below the average monsoon of about 1,020 millimetres."),
+  "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 800 and 1,500 millimetres. The monsoon of 2021 was the driest of 2018 to 2024, about 19 per cent below the average monsoon of about 1,060 millimetres."),
  ("A usual monsoon (June to October) brings about 440 mm here. The monsoons of 2018 and 2023 fell more than a quarter short: 2018 was the driest here and is the drought year on all the cards. 2023 was the driest monsoon for the upper Krishna as a whole.",
-  "A usual monsoon (June to October) brings about 1,020 mm here. The monsoon of 2017 was the driest here, about 30 per cent below usual, and is the drought year on all the cards. It was also the driest monsoon of these years for the upper Mahanadi as a whole."),
+  "A usual monsoon (June to October) brings about 1,060 mm here. The monsoon of 2021 was the driest of 2018 to 2024, about 19 per cent below usual, and is the drought year on all the cards: a mild drought. The year 2017 is left out because its June rain is missing from the data the model runs on."),
  ("Two maps of the upper Krishna with this micro-watershed ringed. Left: the rock that holds groundwater: basalt over the north and west, granite and gneiss in the south-east, bands of schist and of sandstone and limestone between. Right: usual yearly rain: highest in the hills along the western edge, lowest in the middle, 650 to 750 millimetres over most of the area.",
   "Two maps of the upper Mahanadi with this micro-watershed ringed. Left: the rock that holds groundwater: sandstone, limestone and shale over the middle, granite and gneiss in the north and the south-west, a band of schist along the western edge. Right: usual yearly rain, over 1,000 millimetres everywhere."),
  ("<b>Rock and rain across the upper Krishna.</b> This micro-watershed (ringed) lies on basalt, close to where granite begins, in the drier middle of the basin. All of it is hard rock, which holds little water. The rain map is from the rainfall record the model uses; in the hills at the far western edge the true rain is much higher than it shows.",
@@ -323,9 +323,9 @@ mau = mau.replace('Krishna basin', 'Mahanadi basin')
 for _a, _b, _n in [("Blue is open wells, red is borewells.", "The line is the one water level that open wells and borewells share here.", 1),
                    ("becomes over the years, for open wells and for borewells.", "becomes over the years.", 1),
                    (" Left, open wells; right, borewells.", "", 3),
-                   ("then the monsoon of 2018, the driest here, is put in once", "then the monsoon of 2017, the driest here, is put in once", 1),
-                   ("Then this area's own driest monsoon on record, 2018, is put in once", "Then this area's own driest monsoon on record, 2017, is put in once more", 1),
-                   ("A failed monsoon here means one like 2018, the driest here of the years on record, and it is compared with a monsoon like 2017, the nearest to usual.", "A failed monsoon here means one like 2017, the driest here of the years on record, and it is compared with a monsoon like 2020, the nearest to usual.", 1),
+                   ("then the monsoon of 2018, the driest here, is put in once", "then the monsoon of 2021, the driest here, is put in once", 1),
+                   ("Then this area's own driest monsoon on record, 2018, is put in once", "Then this area's own driest monsoon on record, 2021, is put in once more", 1),
+                   ("A failed monsoon here means one like 2018, the driest here of the years on record, and it is compared with a monsoon like 2017, the nearest to usual.", "A failed monsoon here means one like 2021, the driest here of 2018 to 2024, and it is compared with a monsoon like 2020, the nearest to usual.", 1),
                    ("one line for open wells and one for borewells, each with a shaded range.", "one line for the water level that open wells and borewells share, with a shaded range.", 1),
                    ("lowers the borewell level", "lowers the water level", None),
                    ("The slow fall of the borewell level over many years", "The slow fall of the water level over many years", 1)]:
@@ -573,4 +573,6 @@ i = out.index('<script>\nconst BAR=')
 out = smaller(out[:i]) + out[i:]
 # 31 Dec 2026 (user): the 'Draft for discussion' banner is removed from every basin
 out, _nd = re.subn(r'<p class="draft">.*?</p>\s*', '', out, flags=re.S); print('draft banners removed', _nd)
+# 31 Dec: 2017 is no longer a candidate drought year (its June rain is missing from the model's inputs)
+out = out.replace('had in 2017 to 2024', 'had in 2018 to 2024')
 open('index.html', 'w').write(out); print(len(out))
