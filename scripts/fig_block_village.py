@@ -77,10 +77,12 @@ def region_params(final_dir, run, uid, sy_top, mult):
 def params_lines(p, two):
     g = lambda v: f"{v:.0f}" if v >= 9.5 else f"{v:.1f}"
     sy = p["sy1"] * 1000
-    L = [f"{'Shallow ground' if two else 'The ground'} holds about {g(sy)} mm of water for each metre the water level rises or falls,",
-         f"   and about {g(sy * p['mult'])} mm for each metre in the top {p['sy_top']:g} m below the surface.",
+    L = [f"{'Shallow ground' if two else 'The ground'} holds about {g(sy)} mm of water for each metre the water level rises or falls" + ("," if p["mult"] > 1 else ".")]
+    if p["mult"] > 1:   # alluvium has no top zone in the model (49: the multiplier applies to hard rock and one-store rock only)
+        L += [f"   and about {g(sy * p['mult'])} mm for each metre in the top {p['sy_top']:g} m below the surface."]
+    L += [
          f"Groundwater drains to streams only while it stands shallower than {g(p['d0'])} m; each season about {100 * p['k']:.0f}% of the water above that level drains.",
-         f"Rain recharge is {p['a']:.1f} times the official (CGWB) estimate for the block{' (the most the fit was allowed)' if p['a'] >= 1.19 else ''}, spread over seasons by the rain left after runoff and plant use."]
+         f"Rain recharge is {p['a']:.1f} times the official (CGWB) estimate for the block{' (the most the fit was allowed)' if 1.19 <= p['a'] < 1.21 else ''}, spread over seasons by the rain left after runoff and plant use."]
     if two:
         L += [f"Leakage to the deep rock: about {g(p['c'])} mm a season for each metre the deep water level lies below the shallow one.",
               f"Deep rock holds about {g(p['sy2'] * 1000)} mm of water for each metre of level change."]
@@ -105,18 +107,20 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
         ax.text(BX, -2.35, "\n".join(rows), fontsize=10, color="#1b1b1b", va="top", linespacing=1.35)
         # depth strip, to scale (31 Dec 2026): the top zone, the depth above which groundwater drains to streams, and
         # where the model puts the water after the monsoon and at the end of summer, on one ruler of metres below ground
-        deep = max(params["d0"], params["sy_top"], params.get("may", (0, 0))[1]) * 1.12
+        deep = max(params["d0"], params["sy_top"] if params["mult"] > 1 else 0, params.get("may", (0, 0))[1]) * 1.12
         X0, X1, Y0, Y1 = -7.2, -5.8, -2.6, -6.3
         yy = lambda m: Y0 + (Y1 - Y0) * m / deep
         ax.text(X0 - 1.0, -1.2, "Depths below ground,\nto scale", fontsize=10, fontweight="bold", color="#1b1b1b", va="top", linespacing=1.2)
         ax.add_patch(Rectangle((X0, Y1), X1 - X0, Y0 - Y1, fc="#e3d3b5", ec="#5a5148", lw=0.8))
-        ax.add_patch(Rectangle((X0, yy(params["sy_top"])), X1 - X0, Y0 - yy(params["sy_top"]), fc="#c9b48a", ec="none"))
+        if params["mult"] > 1:
+            ax.add_patch(Rectangle((X0, yy(params["sy_top"])), X1 - X0, Y0 - yy(params["sy_top"]), fc="#c9b48a", ec="none"))
         ax.plot([X0, X1], [yy(params["d0"])] * 2, color="#2171b5", lw=1.6, ls="--")
         step = 5 if deep > 12 else 2
         for m in range(0, int(deep) + 1, step):
             ax.plot([X0 - 0.25, X0], [yy(m)] * 2, color="#5a5148", lw=0.8)
             ax.text(X0 - 0.4, yy(m), f"{m} m", fontsize=9, ha="right", va="center", color="#1b1b1b")
-        ax.text(X1 + 0.3, yy(params["sy_top"] / 2), f"top zone: holds\n{params['mult']:g} times as much", fontsize=9, va="center", color="#1b1b1b", linespacing=1.1)
+        if params["mult"] > 1:
+            ax.text(X1 + 0.3, yy(params["sy_top"] / 2), f"top zone: holds\n{params['mult']:g} times as much", fontsize=9, va="center", color="#1b1b1b", linespacing=1.1)
         ax.text(X1 + 0.3, yy(params["d0"]), f"drains to streams\nabove {params['d0']:.0f} m", fontsize=9, va="center", color="#08519c", linespacing=1.1)
         for key, xc, col in (("nov", X0 + 0.45, "#2171b5"), ("may", X0 + 0.95, "#c0601a")):
             if key in params:

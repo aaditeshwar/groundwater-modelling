@@ -336,6 +336,77 @@ for w in ('upper Krishna', 'Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,5
     if left: print('LEFT MAU', w, len(left), left[:6])
 facts_mau = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DM + 'card_facts_MAU_S9_3_5_42048.json')), separators=(',', ':')) + '</script>'
 
+# ---- Gomti (Ganga basin; 1 Jan 2027): alluvium, one groundwater store everywhere; adopted fit GOM_A4_1 under the
+# absolute storage band with two stated caveats (user, 31 Dec 23:21). Built like the Mahanadi from `base`.
+DG = '/mnt/user-data/uploads/z/gw-gom/final/data/processed/'
+VG = json.load(open(DG + 'village_mws_view_Hardoi.json'))
+for _v in VG['villages'].values(): _v['name'] = _v['name'].title()
+gom = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
+             lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VG, separators=(',', ':')) + '</script>', base, flags=re.S)
+for a, b in [('_e30a3.png', '_gom_a4_1.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_gom.png'), ('_kru.png', '_gom.png'), ('locator_18_44157', 'locator_12_275880')]:
+    gom = rep(gom, a, b)
+ONEG = "In alluvium (river-laid sand, silt and clay) the model keeps one body of groundwater, so open wells and borewells get one answer. "
+GM = dict([
+ (RM[0][0], "First draft for the Gomti, drawn on 1 January 2027. The pictures have not yet been reviewed"),
+ (RM[1][0], "The pictures are for one small area near Gonda Rao, Hardoi tehsil, Hardoi district, Uttar Pradesh, and for the Gomti basin as a whole."),
+ (RM[2][0], "one micro-watershed near Gonda Rao. These maps"),
+ (RM[3][0], "Map of India with the Ganga river basin shaded and the Gomti darker."),
+ (RM[4][0], "The Ganga river basin, with the Gomti in dark blue."),
+ (RM[5][0], "Map of the Ganga basin with the Gomti part shaded dark"),
+ (RM[6][0], "The Gomti is the part studied here: about 28,800 km² in Uttar Pradesh."),
+ (RM[7][0], "Map of the Gomti basin with one small micro-watershed marked in orange."),
+ (RM[8][0], "<b>Gomti.</b> It is divided into 2,343 micro-watersheds; 43 more in Pratapgarh are left out because their data are missing."),
+ (RM[9][0], "Near Gonda Rao, Hardoi district: about 980 hectares, touching Gonda Rao, Katka, Hunsepur, Dighiya and six more villages."),
+ (RM[10][0], "</i>Gomti</span>"),
+ (RM[11][0], "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 570 and 1,010 millimetres. The monsoon of 2024 was the driest of 2018 to 2024, about a quarter below the average monsoon of about 720 millimetres."),
+ (RM[12][0], "A usual monsoon (June to October) brings about 720 mm here. The monsoon of 2024 was the driest of 2018 to 2024, about a quarter below usual, and is the drought year on all the cards. The year 2017 is left out because its June rain is missing from the data the model runs on."),
+ (RM[13][0], "Two maps of the Gomti with this micro-watershed ringed. Left: the rock that holds groundwater: alluvium everywhere. Right: usual yearly rain, between about 660 and 910 millimetres, about 750 over most of the area."),
+ (RM[14][0], "<b>Rock and rain across the Gomti.</b> All of the Gomti lies on alluvium: sand, silt and clay laid down by rivers, which holds far more water than hard rock. This micro-watershed (ringed) gets about 740 mm of rain in a usual year, close to the middle for the basin. The rain map is from the rain-gauge record of the India Meteorological Department, which the model uses."),
+ (RM[15][0], "The account can be seen for ten villages that touch this micro-watershed"),
+ (RM[16][0], ""),
+ (RM[17][0], "Two maps of the Gomti basin coloured by how much lower"),
+ (RM[18][0], "A map of the whole Gomti basin."),
+ (RM[19][0], "falling quickly with distance. The stream brings about 360 thousand cubic metres less each year to the next micro-watershed below, and less than that further down."),
+ (RM[20][0], RM[20][1]),
+ (RM[21][0], "almost unchanged beyond next door. The stream brings about 950 thousand cubic metres less each year"),
+ (RM[22][0], RM[22][1]),
+ (RM[23][0], "Map of the Gomti basin coloured in four classes"),
+ (RM[24][0], "water here about 1 centimetre higher, neighbours unchanged, and about 16 thousand cubic metres less each year in the stream"),
+ (RM[25][0], "Map of the Gomti basin coloured by the share of added recharge"),
+ (RM[26][0], "The Gomti is divided into 2,343 micro-watersheds"),
+ (RM[27][0], "The picture above is for hard rock. All of the Gomti lies on alluvium, where the model keeps one body of groundwater that open wells and borewells share."),
+ (RM[28][0], "About 170 government observation wells in the Gomti"),
+ (RM[29][0], "Open wells are off by about 1.5 metres for the change over a season. Only 7 deep wells were there, too few to judge borewells apart."),
+ (RM[30][0], "November levels in open wells come out at about 3.7 metres at the middle, against 3.6 metres measured. Two things do not fit. Satellites show the ground gaining a little water over 2019 to 2024, while the model has it losing some. And to match the wells the model needs almost twice the official estimate of recharge from rain; where that extra water comes from is not known (more seepage from canals was tested and does not explain it). Well readings here stop in 2022."),
+ (RM[31][0], "The example is Gonda Rao in Hardoi tehsil, which touches"),
+ (RM[32][0], "Two charts for Gonda Rao village"),
+ (RM[33][0], "groundwater balance for the Gomti basin (model version GOM_A4_1, 1 January 2027)"),
+ (RM[34][0], "Open-well depths were off by about 1.5 metres at wells in districts the model had not seen."),
+])
+assert len(RM) == 35, len(RM)
+for a, b in GM.items():
+    if gom.count(a) != 1: print('MISS GOM', gom.count(a), a[:90]); continue
+    gom = gom.replace(a, b)
+print('GOM borewell caveats', gom.count(_bw))
+gom = gom.replace(_bw, ONEG + "On the 12 borewell stations it had never seen, the model did little better than assuming no change. Do not read the number as the level in your own well.")
+gom = gom.replace('about 1,700 hectares', 'about 980 hectares').replace('Krishna basin', 'Ganga basin')
+for _a, _b, _n in [("Blue is open wells, red is borewells.", "The line is the one water level that open wells and borewells share here.", 1),
+                   ("becomes over the years, for open wells and for borewells.", "becomes over the years.", 1),
+                   (" Left, open wells; right, borewells.", "", 3),
+                   ("then the monsoon of 2018, the driest here, is put in once", "then the monsoon of 2024, the driest here, is put in once", 1),
+                   ("Then this area's own driest monsoon on record, 2018, is put in once", "Then this area's own driest monsoon on record, 2024, is put in once more", 1),
+                   ("A failed monsoon here means one like 2018, the driest here of the years on record, and it is compared with a monsoon like 2017, the nearest to usual.", "A failed monsoon here means one like 2024, the driest here of 2018 to 2024, and it is compared with a monsoon like 2020, the nearest to usual.", 1),
+                   ("one line for open wells and one for borewells, each with a shaded range.", "one line for the water level that open wells and borewells share, with a shaded range.", 1),
+                   ("lowers the borewell level", "lowers the water level", None),
+                   ("The slow fall of the borewell level over many years", "The slow fall of the water level over many years", 1)]:
+    if _n is not None and gom.count(_a) != _n: print('MISS GOM one-store', gom.count(_a), _a)
+    gom = gom.replace(_a, _b)
+for w in ('upper Krishna', 'Krishna', 'Ramdurg', 'Dodamangadi', 'Belagavi', '4,515', 'e30a3', 'E30a3', '18_44157', 'Mahanadi', 'Matang'):
+    left = [gom[max(0, m.start()-70):m.start()+50] for m in re.finditer(w, re.sub(r'<script type="application/json" id="vm-data">.*?</script>', '', gom, flags=re.S))]
+    if left: print('LEFT GOM', w, len(left), left[:6])
+_fg = json.load(open(DG + 'card_facts_GOM_A4_1_12_275880.json')); _fg['facts']['one_store'] = True   # alluvium: one store (the facts script flags only one-store rock)
+facts_gom = '<script type="application/json" id="facts">' + json.dumps(_fg, separators=(',', ':')) + '</script>'
+
 # ---- Upper Krishna on the final fit E34a3 (30 Dec 2026); built last, the other basins are made from `base`
 DK = '/mnt/user-data/uploads/z/gw-kru/final/data/processed/'
 VK = json.load(open(DK + 'village_mws_view_Ramdurg.json'))
@@ -402,7 +473,7 @@ wei_all = mk_withheld('wei',
 for _a, _b in [('<b>Wainganga basin.</b>', '<b>Godavari basin.</b>'), ('</i>Wainganga basin</span>', '</i>Godavari basin</span>')]:
     if wei_all.count(_a) != 1: print('MISS wei basin name', wei_all.count(_a), _a)
     wei_all = wei_all.replace(_a, _b)
-BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all), ('mau', 'Upper Mahanadi (first draft)', '442686', mau + facts_mau), ('wei', 'Wainganga (first draft)', '494834', wei_all)]
+BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima (first draft)', '558786', bhu + facts_bhu), ('tuu', 'Upper Tungabhadra (first draft)', '606683', tuu + facts_tuu), ('tau', 'Upper Tapi (first draft)', '506221', tau + facts_tau), ('cau', 'Upper Cauvery (first draft)', '617186', cau_all), ('mau', 'Upper Mahanadi (first draft)', '442686', mau + facts_mau), ('wei', 'Wainganga (first draft)', '494834', wei_all), ('gom', 'Gomti (first draft)', '140344', gom + facts_gom)]
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
@@ -415,6 +486,7 @@ WEAK = {
  'tau': "Borewell answers are not shown: on the 11 borewell stations the model had never seen it did no better than assuming no change. River flows here are held by dams, so no river-flow records could be used.",
  'wei': "Borewell answers are not shown: on borewells the model had never seen it did worse than assuming no change, and only 13 deep wells were there to fit it. After the monsoon its open-well level is about a metre and a half too deep at the middle. The water it says the ground gained over the years rests almost wholly on one very wet year, 2019. Canal water is not counted in the Maharashtra part, and two large reservoirs (Gosikhurd and Itiadoh) are missing from the records used. The two sister models that give the ranges sit just outside the limits set for them.",
  'cau': "Borewell answers are not shown: on borewells the model had never seen, the direction of change was wrong. Drainage to streams in the Western Ghats is about a third of what river gauges show. The rain record used is too wet around Hassan and Channarayapatna, where the example lies.",
+ 'gom': "Two things do not fit here. Satellites show the ground gaining a little water over 2019 to 2024; the model has it losing some. And to match the wells the model needs almost twice the official estimate of recharge from rain, and nobody yet knows where that extra water comes from; more seepage from canals was tested and does not explain it. Open wells and borewells get one answer, and on borewells the model showed almost no skill. Well readings stop in 2022. The sister models that give the ranges are nearly the same as the main one, so the ranges are narrower than the real doubt.",
  'mau': "After the monsoon the model's open-well level is about 1.3 metres too deep at the middle. At borewells it had never seen it got the direction of the seasonal change right but only about a fifth of its size. In the schist along the western edge its deep groundwater rises faster than is believable. 44 micro-watersheds in Janjgir-Champa are left out because their data are missing.",
 }
 def panel(h, pid='p-method'):
@@ -486,6 +558,13 @@ def block(k, h):
                  'leakage from shallow to deep groundwater %s to %s; open wells %s; borewells %s; homes, animals and industry %s; drainage to the stream %s; drying up from ponds and streams %s. '
                  'Shallow groundwater %s and deep groundwater %s' % (n0(f['P']), n0(f['soil_held']), n0(f['Q']), n0(f['recharge']), n0(f['seep_in']), side, n0(f['leak'][0]), n0(f['leak'][1]),
                  n0(f['W1']), n0(f['W2']), n0(f['hai']), n0(f['discharge']), n0(f['ponds_evaporation']), d(f['dS1']), d(f['dS2'])))
+    for kk, f in _j.load(open('one_store_flows.json')).items():
+        n0 = lambda v: ('%.0f' % v) if v >= 9.5 else ('%.1f' % v)
+        A[kk] = (f['name'], 'soil and one body of groundwater in alluvium',
+                 'rain %s; held in the soil and used by plants %s; runoff %s; rain sinking to groundwater %s; seepage from stream beds, ponds, tanks and fields %s; wells for irrigation %s; '
+                 'homes, animals and industry %s; drainage to the stream %s; sideways flow in %s and out %s; drying up from ponds and streams %s. Groundwater %s' % (
+                     n0(f['P']), n0(f['soil_held']), n0(f['Q']), n0(f['recharge']), n0(f['seep_in']), n0(f['W1'] + f['W2']), n0(f['hai']), n0(f['discharge']), n0(f['lat_in']), n0(f['lat_out']),
+                     n0(f['ponds_evaporation']), ('gains ' if f['dS1'] >= 0 else 'loses ') + n0(abs(f['dS1']))))
     if k not in A: return h
     v_, g_, t_ = A[k]
     i = h.index('<article class="card" id="u11">'); j = h.index('<div class="vm" id="vm"', i)
@@ -498,7 +577,7 @@ def block(k, h):
     if sf:
         st = sf['store']; r0 = lambda v: '%.0f' % v
         ch = lambda v: ('gains %s' if v >= 0 else 'loses %s') % r0(abs(v))
-        fig += ('<figure class="fig"><img src="fig_storage_depth_%s.png" alt="A line showing, for %s, the water missing from the shallow ground against the depth of the water level. '
+        if st['mult'] > 1: fig += ('<figure class="fig"><img src="fig_storage_depth_%s.png" alt="A line showing, for %s, the water missing from the shallow ground against the depth of the water level. '
                 'In the top %s metres one metre of level stands for %s millimetres of water, below that for %s. A dashed line at %s metres marks the depth above which groundwater drains to streams." loading="lazy">'
                 '<figcaption><b>What a metre of water level is worth.</b> The model lets the top %s metres of ground hold %s times as much water per metre as the ground below. '
                 'So a fall of one metre near the surface means about %s mm of water gone, and a fall of one metre lower down about %s mm. The bars show where the model puts the level in November and in May over the years. '
@@ -563,7 +642,7 @@ import os, pandas as pd
 # (observed swing m, modelled swing m, r of changes, error m, error if no change were assumed m) for open wells, borewells
 SWING = {'kru': ((5.3, 4.5, 0.63, 3.21, 4.11), (8.1, 5.1, 0.45, 6.21, 7.06)), 'bhu': ((7.6, 6.8, 0.80, 2.97, 4.87), (10.9, 4.0, 0.43, 7.13, 8.64)),
          'tuu': ((4.6, 4.1, 0.64, 2.90, 3.78), (9.7, 7.2, 0.30, 8.83, 7.46)), 'tau': ((7.5, 5.8, 0.63, 4.00, 5.39), (5.3, 0.3, 0.12, 5.35, 5.34)),
-         'cau': ((5.3, 4.7, 0.66, 3.08, 4.14), (8.4, 3.8, 0.24, 7.20, 7.47)), 'mau': ((6.7, 5.0, 0.61, 3.76, 4.69), (14.2, 7.0, 0.44, 8.09, 9.64)), 'wei': ((7.3, 5.4, 0.68, 3.62, 4.92), (9.0, -0.1, -0.13, 7.09, 7.05))}
+         'cau': ((5.3, 4.7, 0.66, 3.08, 4.14), (8.4, 3.8, 0.24, 7.20, 7.47)), 'mau': ((6.7, 5.0, 0.61, 3.76, 4.69), (14.2, 7.0, 0.44, 8.09, 9.64)), 'wei': ((7.3, 5.4, 0.68, 3.62, 4.92), (9.0, -0.1, -0.13, 7.09, 7.05)), 'gom': ((4.2, 3.2, 0.82, 1.49, 2.53), (0, 0, 0, 0, 0))}
 def swing(k, h):
     (o, p, r, e, z), (o2, p2, r2, e2, z2) = SWING[k]
     how = 'closely' if r >= 0.75 else 'fairly well' if r >= 0.55 else 'loosely'
@@ -670,3 +749,5 @@ out, _nd = re.subn(r'<p class="draft">.*?</p>\s*', '', out, flags=re.S); print('
 out = out.replace('had in 2017 to 2024', 'had in 2018 to 2024')
 out = out.replace('upper Wainganga', 'Wainganga').replace('Upper Wainganga', 'Wainganga')   # the sub-basin is the whole Wainganga
 open('index.html', 'w').write(out); print(len(out))
+# NOTE (1 Jan 2027): map_depth_gom_a4_1.png and map_drought_gom_a4_1.png are cropped to their left (open-well) panel
+# after copying from the figure set: the model has one store in alluvium and the right-hand panel is empty.
