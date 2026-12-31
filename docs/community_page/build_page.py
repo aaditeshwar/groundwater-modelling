@@ -444,10 +444,16 @@ def block(k, h):
     v_, g_, t_ = A[k]
     i = h.index('<article class="card" id="u11">'); j = h.index('<div class="vm" id="vm"', i)
     fig = ('<figure class="fig"><img src="fig_block_village_%s.png" alt="A cut-away block of ground under %s village with %s, and a stream cut in cross-section. '
-           'Arrows show an average year in millimetres: %s." loading="lazy">'
+           'A pond on the surface feeds the stream. Arrows show an average year in millimetres: %s." loading="lazy">'
            '<figcaption><b>The village\'s water in one picture.</b> An average year from 2017 to 2024, in millimetres over the village. What comes in is on the left, what leaves is above and on the right. '
            'Most of the rain is held in the soil and goes back to the air through crops, trees and grass. Water held in ponds, tanks and streams from one season to the next is not counted. '
-           'The arrows grow with the amount but are not in proportion.</figcaption></figure>\n') % (k, v_, g_, t_)
+           'The big flows are in bold. The arrows grow with the amount but are not in proportion.</figcaption></figure>\n') % (k, v_, g_, t_)
+    if k == 'kru':
+        fig += ('<figure class="fig"><img src="fig_surface_kru.png" alt="A three-dimensional view from the south-west of the ground of the micro-watershed that holds Dodamangadi, '
+                '3.6 by 7.9 kilometres, between 558 and 754 metres above sea level, coloured by land use in 2023-24: trees 42%, shrub and scrub 15%, orchards and plantations 5%, '
+                'crops in three seasons 13%, two seasons 11%, one season 3%, built-up 9%, water 1%, barren 1%." loading="lazy">'
+                '<figcaption><b>The ground above.</b> The real surface of the micro-watershed that holds the village, from the elevation and land-use maps of the CoRE Stack (land use of 2023-24). '
+                'Heights are drawn eight times taller than true so that the hills and the valley show.</figcaption></figure>\n')
     return h[:j] + fig + h[j:]
 BAS = [(k, n, v, block(k, h)) for k, n, v, h in BAS]
 def sharecap(k, h):
