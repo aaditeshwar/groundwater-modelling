@@ -35,6 +35,8 @@ def KINDS(g0, g1):
     called 'wells' where the place has one store, so that the two levels are the same series (31 Dec 2026)"""
     if ARGS.get("bore") == "0":
         return [("dtw1_may", SH, "open wells")]
+    if ARGS.get("bore") == "only":
+        return [("dtw2_may", DP, "borewells")]
     same = np.allclose(g0.dtw1_may.values, g0.dtw2_may.values, atol=1e-9) and \
         np.allclose(np.nan_to_num(g1.dtw1_may.values), np.nan_to_num(g1.dtw2_may.values), atol=1e-9)
     return [("dtw1_may", SH, "wells")] if same else [("dtw2_may", DP, "borewells"), ("dtw1_may", SH, "open wells")]

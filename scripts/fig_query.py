@@ -40,6 +40,7 @@ meta = json.loads((DIR / f"query_{NAME}.json").read_text())
 # this picture by default and the full one behind a switch
 NOBORE = dict(x.split("=", 1) for x in sys.argv[1:] if "=" in x).get("bore") == "0"
 HR_ORIG = bool(meta["hard_rock"])
+ONLYBORE = dict(x.split("=", 1) for x in sys.argv[1:] if "=" in x).get("bore") == "only"  # borewell series alone
 if NOBORE:
     meta["hard_rock"] = False
 UC = meta["usecase"]
@@ -88,7 +89,7 @@ def depth_axis(ax_):
 if UC == "U1":
     x = np.arange(len(t))
     for col, c, lab in (("dtw1", SH, "open wells (shallow)"), ("dtw2", DP, "borewells (deep)")):
-        if col == "dtw2" and not meta["hard_rock"]:
+        if (col == "dtw2" and not meta["hard_rock"]) or (col == "dtw1" and ONLYBORE):
             continue
         if f"{col}_p10" in t:
             ax.fill_between(x, t[f"{col}_p10"], t[f"{col}_p90"], color=c, alpha=0.15, linewidth=0)
@@ -118,7 +119,7 @@ elif UC == "NOW":
         both = pd.concat([past, cur], ignore_index=True)
         x = np.arange(len(both))
         for col, c, lab, dx in (("dtw1", SH, "open wells (shallow)", -0.08), ("dtw2", DP, "borewells (deep)", 0.08)):
-            if col == "dtw2" and not meta["hard_rock"]:
+            if (col == "dtw2" and not meta["hard_rock"]) or (col == "dtw1" and ONLYBORE):
                 continue
             mid = both[f"{col}_p50"] if f"{col}_p50" in both else both[col]
             if f"{col}_p10" in both:
@@ -215,13 +216,15 @@ elif UC in ("U4", "U6"):
                 a.axvspan(i + 0.5, i + 1.5, color="#f0e0c0", alpha=0.6, linewidth=0, zorder=0)
         a.axhline(0, color=GREY, lw=0.8)
         if "dtw1_p10" in tk:
-            a.fill_between(yr, -tk.dtw1_p90.values, -tk.dtw1_p10.values, color=SH, alpha=0.18, linewidth=0)
+            if not ONLYBORE:
+                a.fill_between(yr, -tk.dtw1_p90.values, -tk.dtw1_p10.values, color=SH, alpha=0.18, linewidth=0)
             if mk["hard_rock"]:
                 a.fill_between(yr, -tk.dtw2_p90.values, -tk.dtw2_p10.values, color=DP, alpha=0.18, linewidth=0)
             banded = True
         y1 = tk.dtw1_p50.values if "dtw1_p50" in tk else tk.dtw1.values  # the middle of the settings, as in U1
         y2 = tk.dtw2_p50.values if "dtw2_p50" in tk else tk.dtw2.values
-        a.plot(yr, -y1, "-o", ms=2.5, lw=1.4, color=SH, label="open wells" if k == 0 else None)
+        if not ONLYBORE:
+            a.plot(yr, -y1, "-o", ms=2.5, lw=1.4, color=SH, label="open wells" if k == 0 else None)
         if mk["hard_rock"]:
             a.plot(yr, -y2, "-s", ms=2.5, lw=1.4, color=DP, label="borewells" if k == 0 else None)
         a.set_title(wrap(ptitles[k] if ptitles and k < len(ptitles) else scenario_title(mk),
