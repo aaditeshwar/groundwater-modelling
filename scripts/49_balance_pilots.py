@@ -256,6 +256,37 @@ SY_LAYERS = os.environ.get("SY_LAYERS", "0") == "1"
 SY_TOP = float(os.environ.get("SY_TOP", "0") or 0)
 RECH_MIX = float(os.environ.get("RECH_MIX", "0") or 0)  # see load(): recharge timing between soil spill and rain
 SY_TOP_MULT = float(os.environ.get("SY_TOP_MULT", "4") or 4)
+# SY_TOP_GRADE=<m> (2026-12-31; default 0 = the step): the yield falls from SY_TOP_MULT x sy1 to sy1 linearly over
+#   <m> metres centred on SY_TOP, in place of a step at SY_TOP. WHY: with a step, the same draw lowers the level
+#   SY_TOP_MULT times more once the May level is below SY_TOP than above it, so a what-if effect jumps between years
+#   whose levels sit on either side of the line (Mahanadi example: a textile unit lowers the level 0.7 m in years
+#   with a May level of 4.0-4.4 m and 2.6 m in years at 6.5-6.8 m). Weathered rock grades into fresh rock; the total
+#   water held down to the bottom of the graded zone is the same as with the step.
+SY_TOP_GRADE = float(os.environ.get("SY_TOP_GRADE", "0") or 0)
+
+
+def top_deficit(z, syv, mt):
+    """water missing (mm) between the surface and depth z (m) with the top zone; syv = sy1 x 1000 (mm per m)"""
+    if SY_TOP_GRADE <= 0:
+        return syv * (mt * np.minimum(z, SY_TOP) + np.maximum(z - SY_TOP, 0.0))
+    g = SY_TOP_GRADE
+    z0 = max(SY_TOP - g / 2, 0.0)
+    x = np.clip(z - z0, 0.0, g)
+    return syv * (mt * np.minimum(z, z0) + mt * x - (mt - 1) * x * x / (2 * g) + np.maximum(z - z0 - g, 0.0))
+
+
+def top_depth(deficit, syv, mt):
+    """inverse of top_deficit: the depth (m) at which that much water (mm) is missing; negative above the surface"""
+    c = deficit / syv
+    if SY_TOP_GRADE <= 0:
+        return np.where(c <= mt * SY_TOP, c / mt, SY_TOP + c - mt * SY_TOP)
+    g = SY_TOP_GRADE
+    z0 = max(SY_TOP - g / 2, 0.0)
+    c1 = mt * z0
+    c2 = c1 + g * (mt + 1) / 2
+    k = np.maximum(mt - 1, 1e-9) / g
+    x = np.where(mt > 1, (mt - np.sqrt(np.maximum(mt * mt - 2 * k * np.clip(c - c1, 0.0, c2 - c1), 0.0))) / k, np.clip(c - c1, 0.0, None))
+    return np.where(c <= c1, c / mt, np.where(c <= c2, z0 + x, z0 + g + (c - c2)))
 # POND_STORE=1 (2026-12-28; default off): ponds and tanks get a volume. WHY: the surface store was only a water-spread
 # share; seepage from water bodies was drawn from it without a check that the water was there, and all runoff went to
 # streams although part of it fills ponds. With the switch, in MWS that hold no reservoir or river polygon: (a) the
@@ -1456,8 +1487,8 @@ def simulate(D, p, keep=False):
                     syv, mt_ = p["sy1"] * 1000, np.where(hr | D.single, SY_TOP_MULT, 1.0)
                     sy_surf = syv * mt_
                     # water missing below the surface down to depth z (mm): top zone at syv x mt_, below at syv
-                    def1 = syv * mt_ * np.minimum(d1, SY_TOP) + syv * np.maximum(d1 - SY_TOP, 0.0) - dS1
-                    a1 = np.where(def1 <= syv * mt_ * SY_TOP, def1 / (syv * mt_), SY_TOP + (def1 - syv * mt_ * SY_TOP) / syv) - d1
+                    def1 = top_deficit(d1, syv, mt_) - dS1
+                    a1 = top_depth(def1, syv, mt_) - d1
                 room1 = bucket1 = None
                 if SHALLOW_BOTTOM or SY_LAYERS:
                     # layered storage in the hard-rock shallow store, in model depth (anchored depth = model + off1)

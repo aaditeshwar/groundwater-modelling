@@ -537,7 +537,7 @@ def grace_resid(D, p, dd1, dd2):
         mt = np.where(hr | getattr(D, "single", np.zeros(len(hr), bool)), b49.SY_TOP_MULT, 1.0)[:, None]
 
         def missing(z):  # water missing below the surface down to depth z, mm
-            return p["sy1"][:, None] * 1000 * (mt * np.minimum(z, b49.SY_TOP) + np.maximum(z - b49.SY_TOP, 0.0))
+            return b49.top_deficit(z, p["sy1"][:, None] * 1000, mt)
         dS1 = -(missing(end) - missing(start))
     dS = dS1 - np.where(hr[:, None], dd2.sum(axis=2) * sy2[:, None], 0.0) * 1000
     w = D.area / D.area.sum()
