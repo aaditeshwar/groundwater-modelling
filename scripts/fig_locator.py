@@ -57,7 +57,25 @@ def outlines():
                                             dtype=str).uid.unique()),
                       ("sub", pd.read_csv(I / "mws_centroids_pilots.csv", usecols=["uid"], dtype=str).uid.unique())):
         log(f"reading {len(uids)} MWS polygons for the {key}")
-        m = gisutil.read_in(mf, uids, columns=["uid"]).to_crs(4326)
+        # read_in asks the country-wide file once per 400 uids, and each ask scans it: 164 scans for the Ganga. Where the
+        # basin's MWS centres are known, one read by bounding box (the file has a spatial index) and a filter by uid
+        # give the same polygons much faster.
+        cen = I / f"mws_centres_basin{BASIN}.csv"
+        m = None
+        if key == "basin" and cen.exists() and len(uids) > 5000:
+            try:
+                c = pd.read_csv(cen, dtype={"uid": str})
+                box = (c.lon.min() - 0.3, c.lat.min() - 0.3, c.lon.max() + 0.3, c.lat.max() + 0.3)
+                m = gpd.read_file(mf, bbox=box, columns=["uid"])
+                m = m[m.uid.astype(str).isin(set(uids))].to_crs(4326)
+                log(f"  one read by bounding box: {len(m)} of {len(uids)} polygons")
+                if len(m) < 0.98 * len(uids):
+                    m = None
+            except Exception as e:  # noqa: BLE001
+                log(f"  bounding-box read failed ({type(e).__name__}: {e}); reading by uid")
+                m = None
+        if m is None:
+            m = gisutil.read_in(mf, uids, columns=["uid"]).to_crs(4326)
         m["geometry"] = m.geometry.buffer(0)
         # MWS polygons tile the basin without overlap, so the coverage union (edges shared by two polygons are dropped)
         # gives the outline in seconds where the general union took over 40 minutes for the 65,436 polygons of the
