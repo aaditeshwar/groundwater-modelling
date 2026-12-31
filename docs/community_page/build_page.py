@@ -494,6 +494,22 @@ def block(k, h):
            '<figcaption><b>The village\'s water in one picture.</b> An average year from 2017 to 2024, in millimetres over the village. What comes in is on the left, what leaves is above and on the right. '
            'Most of the rain is held in the soil and goes back to the air through crops, trees and grass. Water held in ponds, tanks and streams from one season to the next is not counted. '
            'The big flows are in bold. The arrows grow with the amount but are not in proportion. The list under the picture gives what the model has worked out for this kind of ground from the wells: how much water the ground holds for each metre of level, when and how fast it drains to streams, how much leaks to the deep rock. These values are shared by all places with the same rock and rain, not fitted for this village alone. The strip on the left is drawn to scale: the top zone, the depth above which groundwater drains to streams, and where the model puts the water level in November and in May over the years.</figcaption></figure>\n') % (k, v_, g_, t_)
+    sf = _j.load(open('season_flows.json')).get(k)
+    if sf:
+        st = sf['store']; r0 = lambda v: '%.0f' % v
+        ch = lambda v: ('gains %s' if v >= 0 else 'loses %s') % r0(abs(v))
+        fig += ('<figure class="fig"><img src="fig_storage_depth_%s.png" alt="A line showing, for %s, the water missing from the shallow ground against the depth of the water level. '
+                'In the top %s metres one metre of level stands for %s millimetres of water, below that for %s. A dashed line at %s metres marks the depth above which groundwater drains to streams." loading="lazy">'
+                '<figcaption><b>What a metre of water level is worth.</b> The model lets the top %s metres of ground hold %s times as much water per metre as the ground below. '
+                'So a fall of one metre near the surface means about %s mm of water gone, and a fall of one metre lower down about %s mm. The bars show where the model puts the level in November and in May over the years. '
+                'This is the model\'s rule for this kind of ground, not a measurement at this village.</figcaption></figure>\n') % (
+                    k, st['name'], st['top'], r0(st['sy'] * st['mult']), r0(st['sy']), '%.1f' % st['d0'], st['top'], st['mult'], r0(st['sy'] * st['mult']), r0(st['sy']))
+        nm = {'K': 'monsoon (June to October)', 'R': 'winter (November to February)', 'Z': 'summer (March to May)'}
+        tx = '; '.join('%s: rain %s, rain sinking to groundwater %s, pumped %s, drained to the stream %s, groundwater %s' % (
+            nm[q], r0(sf[q]['P']), r0(sf[q]['recharge']), r0(sf[q]['pumped']), r0(sf[q]['drains']), ch(sf[q]['change'])) for q in 'KRZ')
+        fig += ('<details class="more"><summary>The same picture season by season</summary><figure class="fig"><img src="fig_block_seasons_%s.png" alt="Three block diagrams of %s, one for each season, in millimetres over the village. %s." loading="lazy">'
+                '<figcaption><b>Three seasons, three accounts.</b> In the monsoon the rain fills the soil and the ground. In winter and summer little rain sinks in, wells are pumped and groundwater keeps draining to the stream, so the store usually falls. '
+                'In millimetres: %s. Arrow sizes cannot be compared between the three pictures.</figcaption></figure></details>\n') % (k, st['name'], tx, tx)
     si = _j.load(open('surface_info.json')).get(k)
     if si:
         sh = ', '.join('%s %s%%' % (a.lower(), ('%.0f' % b) if b >= 0.5 else 'under 1') for a, b in si['share'].items())

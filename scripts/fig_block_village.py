@@ -21,10 +21,16 @@ COLS = ["P", "Q", "recharge", "W1", "W2", "other_recharge", "channel", "return",
         "tree_gw", "soil_held", "ponds_evaporation", "src_surface", "homes_animals_gw", "gw_out_industry", "gw_out_lateral"]
 
 
-def flows(csv, vill):
+SEASON = {"K": "Monsoon season (June to October)", "R": "Winter season (November to February)", "Z": "Summer season (March to May)"}
+
+
+def flows(csv, vill, season=None):
+    """season: K, R or Z for one season's account (mean over the years) in place of the whole year's (31 Dec 2026)"""
     v = pd.read_csv(csv)
     x = v[v.vill_id == vill]
     area = x.area_ha.iloc[0]
+    if season:
+        x = x[x.season == season]
     cols = COLS + [c for c in ("lateral_in", "lateral2") if c in x.columns]
     a = x.groupby("year")[cols].sum().mean() / area / 10
     f = {k: float(v_) for k, v_ in a.items()}
@@ -32,6 +38,8 @@ def flows(csv, vill):
         f["lateral"] = f["lateral"] + f.get("lateral2", 0.0)
         f["lat_in"], f["lat_out"] = f["lateral_in"], f["lateral_in"] - f["lateral"]
     f["area"] = float(area)
+    if season:
+        f["period"] = SEASON[season]
     f["name"] = str(x.vill_name.iloc[0]).title()
     f["seep_in"] = f["channel"] + f["seepage"] + f["other_recharge"] + f["return"]
     f["hai"] = f["homes_animals_gw"] + f["gw_out_industry"]
@@ -203,14 +211,14 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
     if lat < 0:
         arrow((W + dx - 0.6, 1.3 + dy), (RX - 0.3, 1.3 + dy), -lat, DB); lab(RX, 1.3 + dy - 0.6, "Sideways through the ground,\nfrom and to neighbours" if sums else "Sideways through the ground\nto neighbours (net)", sums or -lat, big=-lat >= BIG, ha="left", va="center")
     # ---- what is held
-    word = lambda d: f"{'gains' if d >= 0 else 'loses'} {abs(d):.0f} mm a year"
+    word = lambda d: f"{'gains' if d >= 0 else 'loses'} {abs(d):.0f} mm {'this season' if 'period' in f else 'a year'}"
     if two:
         ax.text(5.9, ys[2] - 0.2, f"Shallow groundwater\nin {rock1}\n{word(f['dS1'])}", fontsize=10, va="top", color="#1b1b1b", linespacing=1.2)
         ax.text(5.9, 2.5, f"Deep groundwater\nin {rock2}\n{word(f['dS2'])}", fontsize=10, va="top", color="#1b1b1b", linespacing=1.2)
     else:
         ax.text(1.0, 2.9, f"Groundwater: one body of water\nin {one_name}\n{word(f['dS1'] + f['dS2'])}", fontsize=10, va="top", color="#1b1b1b", linespacing=1.2)
     ax.text(7.6, H - 0.35, "Soil", fontsize=10, va="center", color="white")
-    ax.set_title(f"Where the water of {f['name']} comes from and where it goes\nAverage year, 2017 to 2024, in millimetres over the village ({f['area']:,.0f} hectares)", loc="left", fontsize=11)
+    ax.set_title(f"Where the water of {f['name']} comes from and where it goes\n{f.get('period', 'Average year')}, 2017 to 2024, in millimetres over the village ({f['area']:,.0f} hectares)", loc="left", fontsize=11)
     fig.text(0.01, 0.01, "Water held in ponds, tanks and streams from one season to the next is not counted: what does not dry up, seep in or get used flows on downstream.\n"
              "Bold: flows of at least 5% of the rain. Arrows grow with the amount but are not in proportion. Layers, wells, pond and stream are not to scale. Amounts are the model's estimates.",
              fontsize=9, color="#6B6B6B", ha="left", va="bottom")
@@ -219,3 +227,22 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
         check(fig, out, final_width_in=13.8, min_pt=8)
     plt.close(fig)
     return params
+
+
+def seasons(csv, vill, out, two=True, **kw):
+    """the three seasons' accounts stacked in one picture (user, 31 Dec 2026: pictorial ways to explain the model)"""
+    import tempfile
+    from PIL import Image
+    ims = []
+    for se in "KRZ":
+        t = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
+        draw(flows(csv, vill, se), t, two=two, **kw)
+        ims.append(Image.open(t).convert("RGB"))
+    w = max(i.width for i in ims)
+    im = Image.new("RGB", (w, sum(i.height for i in ims)), "white")
+    y = 0
+    for i in ims:
+        im.paste(i, (0, y)); y += i.height
+    im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)   # three diagrams at full size are too heavy for the page
+    im.save(out, optimize=True)
+    return [flows(csv, vill, se) for se in "KRZ"]
