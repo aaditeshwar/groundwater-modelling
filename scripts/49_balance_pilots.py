@@ -184,6 +184,12 @@ NSUB = int(os.environ.get("SUBSTEPS", "1") or 1)
 SUB_SHAPE = os.environ.get("SUB_SHAPE", "0") == "1"  # A7a part 2: substep shares from CoRE's fortnights (see load)  # A7a: substeps per season (8-10 = about fortnightly)  # leakage from mid-season heads (see simulate)
 FRAC_YEAR = np.cumsum(np.array([153.0, 120.0, 92.0])) / 365.0
 CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
+# CANAL_MULT=<x> (31 Dec 2026; default 1 = off): CGWB's other-source recharge is multiplied by x in the MWS crossed by a
+# canal, block totals NOT kept. WHY: in the Gomti (alluvium, 15% of MWS crossed by canals) the fit raised rain recharge
+# to 1.9 times CGWB's figure when allowed to, everywhere; if the water that is missing is canal seepage, it belongs
+# along the canals and in the canal-running seasons, not in the rain recharge of every MWS. A trial value, not an
+# estimate: the canal layer has no discharge or command area for Uttar Pradesh.
+CANAL_MULT = float(os.environ.get("CANAL_MULT", "1") or 1)
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
 # where < 20 % of both-level pairs fall over the monsoon by > 1 m; never scored in validation
 JALDOOT = float(os.environ.get("JALDOOT", "0"))
@@ -564,6 +570,13 @@ def cgwb_other_recharge(uids):
         wm = (w * area.reindex(out.index)).groupby(b).transform("sum") / area.reindex(out.index).groupby(b).transform("sum")
         out = out.mul(w / wm, axis=0)
         print(f"CANAL_RO={CANAL_RO}: {int(cv.reindex(out.index).fillna(0).sum())} canal MWS weighted")
+    if CANAL_MULT != 1:
+        cv = pd.read_csv(I / "mws_covariates_pilots.csv", dtype={"uid": str}).set_index("uid").canal
+        cm = cv.reindex(out.index).fillna(0) > 0
+        before = float(out.sum(axis=1).mean())
+        out = out.mul(np.where(cm, CANAL_MULT, 1.0), axis=0)
+        print(f"CANAL_MULT={CANAL_MULT}: {int(cm.sum())} canal MWS; mean other-source recharge {before:.0f} -> "
+              f"{float(out.sum(axis=1).mean()):.0f} mm a year over all MWS, {float(out[cm].sum(axis=1).mean()):.0f} in canal MWS")
     return out.reindex(uids)
 
 
