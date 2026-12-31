@@ -442,14 +442,50 @@ def breakeven_open(k, run, h):
     m = re.search(r'To weigh supply against demand\..*?</p>', h, flags=re.S)
     return h[:m.end() - 4] + ' Put another way, for open wells these works make up for %s of sugarcane, if the effect of each grows in step with its size.' % t + h[m.end() - 4:]
 # per-well-type tag (user, 31 Dec): where borewell answers are withheld the card label speaks for open wells only
-def bwtag(h):
+def bwtag(h, run):
+    """Borewell switch (user, 31 Dec): the pictures show open wells only by default; a button on each card shows the
+    borewell series too, with the warning. Files <name>_ow.png are the open-wells-only versions."""
     def f(m):
         return ('<span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' + m.group(0) +
-                '<span class="chip" style="background:#eceff1;color:#37474f;border:1px solid #b0bec5" title="Tested on borewells the model had never seen, its borewell levels could not be trusted here. The label above is for open wells.">Borewells: do not use here</span></span>')
-    h, n = re.subn(r'<span class="chip [a-z]+" data-card="U(?:1|3|4|5|6)">[^<]*</span>', f, h); print('borewell tags', n)
+                '<button type="button" class="chip" data-bwt aria-pressed="false" style="background:#eceff1;color:#37474f;border:1px solid #b0bec5;cursor:pointer" '
+                'title="Tested on borewells the model had never seen, its borewell levels could not be trusted here. The label above is for open wells.">Borewells hidden: show</button></span>')
+    h, n = re.subn(r'<span class="chip [a-z]+" data-card="U(?:1|3|4|5|6)">[^<]*</span>', f, h)
+    k = 0
+    for u in ('u1', 'now', 'u3', 'u4', 'u6', 'u4_reach', 'u5_reach', 'u6_reach', 'u4_drought', 'u5_drought', 'u6_drought'):
+        a_ = 'src="fig_uc_%s_%s.png"' % (u, run)
+        if not os.path.exists('fig_uc_%s_%s_ow.png' % (u, run)): print('NO OW FILE', u, run); continue
+        k += h.count(a_)
+        h = h.replace(a_, 'src="fig_uc_%s_%s_ow.png" data-ow="fig_uc_%s_%s_ow.png" data-full="fig_uc_%s_%s.png"' % (u, run, u, run, u, run))
+    # the words follow the pictures: open wells by default, borewells behind the switch
+    h, n1 = re.subn(r'<b>Do not use this picture for the upper (\w+) yet\.</b> It is drawn for borewells, (.*?)</li>',
+                    lambda m: '<b>The picture shows open wells</b>, as the model\'s best estimate without a range. The borewell version is behind the button above. Do not rely on it: for borewells, ' + m.group(2) + '</li>', h, flags=re.S)
+    h, n2 = re.subn(r'<b>Do not use the borewell numbers on this card\.</b> (.*?) Read the open-well part only\.',
+                    lambda m: '<b>The pictures show open wells only.</b> The button above adds the borewell series; do not rely on it. ' + m.group(1), h, flags=re.S)
+    h, n3 = re.subn(r'(?:<b>)?Borewells:(?:</b>)? do not use the borewell line for the upper \w+\. ',
+                    '<b>Borewells</b> are hidden in the picture; the button above shows them. Do not rely on them. ', h)
+    print('borewell texts', n1, n2, n3)
+    print('borewell switches', n, 'pictures with two versions', k)
     return h
 import os, pandas as pd
-BAS = [(k, n, v, bwtag(breakeven_open(k, {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2'}[k], h)) if k in ('bhu', 'tau', 'cau') else h) for k, n, v, h in BAS]
+# U1 (user, 31 Dec): how well the rise and fall between seasons is predicted, beside the depth. From each main fit's
+# <run>_perf_by_region.csv (wells in districts left out in turn), regions weighted by their number of changes:
+# (observed swing m, modelled swing m, r of changes, error m, error if no change were assumed m) for open wells, borewells
+SWING = {'kru': ((5.3, 4.5, 0.63, 3.21, 4.11), (8.1, 5.1, 0.45, 6.21, 7.06)), 'bhu': ((7.6, 6.8, 0.80, 2.97, 4.87), (10.9, 4.0, 0.43, 7.13, 8.64)),
+         'tuu': ((4.6, 4.1, 0.64, 2.90, 3.78), (9.7, 7.2, 0.30, 8.83, 7.46)), 'tau': ((7.5, 5.8, 0.63, 4.00, 5.39), (5.3, 0.3, 0.12, 5.35, 5.34)),
+         'cau': ((5.3, 4.7, 0.66, 3.08, 4.14), (8.4, 3.8, 0.24, 7.20, 7.47)), 'mau': ((6.7, 5.0, 0.61, 3.76, 4.69), (14.2, 7.0, 0.44, 8.09, 9.64))}
+def swing(k, h):
+    (o, p, r, e, z), (o2, p2, r2, e2, z2) = SWING[k]
+    how = 'closely' if r >= 0.75 else 'fairly well' if r >= 0.55 else 'loosely'
+    t = ('<li><b>Rise and fall are caught better than depth.</b> At open wells in districts the model had not seen, the level moves about %s metres between seasons and the model gives about %s, '
+         'following the wells %s. It is off by about %s metres, against %s if one assumed no change at all. ' % (('%g' % round(o, 1)), ('%g' % round(p, 1)), how, ('%g' % round(e, 1)), ('%g' % round(z, 1))))
+    if k in ('kru', 'tuu', 'mau'):
+        t += ('At borewells the level moves about %g metres and the model gives about %g, off by about %g metres (%g with no change assumed). ' % (round(o2), round(p2), round(e2, 1), round(z2, 1)))
+    t += 'The depth itself is less sure than these changes: the model was fitted on changes, and a well stands deeper or shallower than its micro-watershed\'s average.</li>'
+    i = h.index('<article class="card" id="u1">'); j = h.index('<section class="care">', i); j = h.index('<ul>', j) + 4
+    return h[:j] + t + h[j:]
+BAS = [(k, n, v, swing(k, h)) for k, n, v, h in BAS]
+_RUN = {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2'}
+BAS = [(k, n, v, bwtag(breakeven_open(k, _RUN[k], h), _RUN[k]) if k in _RUN else h) for k, n, v, h in BAS]
 
 
 for k, n, v, h in BAS:
@@ -461,6 +497,9 @@ function setBasin(k){const t=document.getElementById('basin-'+k)||document.getEl
 window.__VILL=t.dataset.vill;const m=document.getElementById('main');m.innerHTML=BAR+t.innerHTML;
 m.querySelectorAll('[data-basin]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.basin===k);b.addEventListener('click',()=>{try{sessionStorage.setItem('gwq-basin',b.dataset.basin)}catch(e){}setBasin(b.dataset.basin);scrollTo(0,0)})});
 initPage();}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bwt]');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';
+document.querySelectorAll('#main img[data-full]').forEach(i=>{i.src=on?i.dataset.full:i.dataset.ow});
+document.querySelectorAll('#main [data-bwt]').forEach(x=>{x.setAttribute('aria-pressed',on);x.textContent=on?'Borewells shown, do not rely on them: hide':'Borewells hidden: show'})});
 let b0='kru';try{b0=sessionStorage.getItem('gwq-basin')||'kru'}catch(e){}
 setBasin(b0);
 </script>
