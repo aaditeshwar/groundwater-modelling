@@ -139,6 +139,17 @@ COMBINE_OUT = ROOT / "data" / "interim" / "mws_fortnight_pilots.csv.gz"
 REUSE = None
 
 
+def has_series(x):
+    """True if a reply (a path or a parsed body) holds at least one date. The API can answer "success" with an empty
+    series (found 31 Dec 2026, Pratapgarh tehsil, UP: all 106 replies empty while the same MWS asked under the
+    neighbouring tehsils had data); such a reply is not data: it is not saved, not reused, and not combined."""
+    try:
+        b = json.loads(Path(x).read_text()) if not isinstance(x, dict) else x
+        return len(b["data"]["fortnight"]["time"]) > 0
+    except (KeyError, TypeError, ValueError, OSError):
+        return False
+
+
 def combine():
     out = COMBINE_OUT
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -154,7 +165,7 @@ def combine():
             for f in sorted(d.glob("*.json")):
                 if f.name.startswith("_"):
                     continue
-                if f.stem in seen:
+                if f.stem in seen or not has_series(f):   # an empty reply must not hide a good one from another tehsil
                     continue
                 seen.add(f.stem)
                 fn = json.loads(f.read_text())["data"]["fortnight"]
@@ -174,8 +185,8 @@ def main():
     ap.add_argument("--pilots", help="tehsil list (overrides PILOTS_FILE)")
     ap.add_argument("--uids", help="file of MWS uids to fetch (overrides SUBBASIN_UIDS)")
     ap.add_argument("--fields", default="et,runoff,precipitation",
-                    help="fields asked of get_mws_data (the API also serves ndvi_crop, ndvi_shrub, ndvi_tree); use with "
-                         "--out-dir so that replies with other fields are kept apart from the fortnightly ones")
+                    help="fields asked of get_mws_data; the v2 API serves only et, runoff and precipitation there (other "
+                         "names answer HTTP 400; NDVI is a get_tehsil_data dataset held for few tehsils)")
     ap.add_argument("--out-dir", help="raw reply folder (default data/raw/core_stack/mws_fortnight)")
     ap.add_argument("--combine-out", help="combined table (default data/interim/mws_fortnight_pilots.csv.gz)")
     ap.add_argument("--reuse-from", help="another raw reply folder: a reply already there is copied, not fetched")
@@ -193,7 +204,7 @@ def main():
         # an MWS overlapping several tehsils is fetched once: replies already in --reuse-from or in this run's own
         # folder (another tehsil) are copied
         REUSE = {f.name: f for src in (ROOT / a.reuse_from, OUT) for f in src.glob("*/*__*/*.json")
-                 if not f.name.startswith("_")}
+                 if not f.name.startswith("_") and has_series(f)}
         print(f"reusable replies: {len(REUSE)}")
     if a.combine_only:
         return combine()
@@ -231,7 +242,7 @@ def main():
             if KEEP_UIDS and str(m["uid"]) not in KEEP_UIDS:
                 continue
             f = d / f"{m['uid']}.json"
-            if f.exists():
+            if f.exists() and has_series(f):
                 done += 1
                 continue
             if REUSE and f.name in REUSE:
@@ -253,6 +264,8 @@ def main():
                     if not err:
                         GOOD[(di, te)] = (di_, te_)
                     break
+            if not err and body.get("status") == "success" and not has_series(body):
+                err = "success with an empty series"
             if err or body.get("status") != "success":
                 fail += 1
                 lw.writerow([st, di, te, m["uid"], "get_mws_data", err or body.get("error_message")])
