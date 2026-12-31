@@ -458,12 +458,15 @@ def block(k, h):
            '<figcaption><b>The village\'s water in one picture.</b> An average year from 2017 to 2024, in millimetres over the village. What comes in is on the left, what leaves is above and on the right. '
            'Most of the rain is held in the soil and goes back to the air through crops, trees and grass. Water held in ponds, tanks and streams from one season to the next is not counted. '
            'The big flows are in bold. The arrows grow with the amount but are not in proportion.</figcaption></figure>\n') % (k, v_, g_, t_)
-    if k == 'kru':
-        fig += ('<figure class="fig"><img src="fig_surface_kru.png" alt="A three-dimensional view from the south-west of the ground of the micro-watershed that holds Dodamangadi, '
-                '3.6 by 7.9 kilometres, between 558 and 754 metres above sea level, coloured by land use in 2023-24: trees 42%, shrub and scrub 15%, orchards and plantations 5%, '
-                'crops in three seasons 13%, two seasons 11%, one season 3%, built-up 9%, water 1%, barren 1%." loading="lazy">'
+    si = _j.load(open('surface_info.json')).get(k)
+    if si:
+        sh = ', '.join('%s %s%%' % (a.lower(), ('%.0f' % b) if b >= 0.5 else 'under 1') for a, b in si['share'].items())
+        ent = {0: 'No other micro-watershed drains into this one.', 1: 'A second marker shows where water enters from the micro-watershed above.'}.get(si['entries'], 'Further markers show where water enters from the micro-watersheds above.')
+        fig += ('<figure class="fig"><img src="fig_surface_%s.png" alt="A three-dimensional view from the %s of the ground of the micro-watershed that holds %s, '
+                '%s by %s kilometres, between %s and %s metres above sea level, coloured by land use in 2023-24: %s. A marker at the front shows where water leaves." loading="lazy">'
                 '<figcaption><b>The ground above.</b> The real surface of the micro-watershed that holds the village, from the elevation and land-use maps of the CoRE Stack (land use of 2023-24). '
-                'Heights are drawn eight times taller than true so that the hills and the valley show.</figcaption></figure>\n')
+                'It is turned so that the point where water leaves faces you. %s Heights are drawn %s times taller than true so that the slopes show.</figcaption></figure>\n'
+                % (k, si['seen'], v_, si['km'][0], si['km'][1], si['zmin'], si['zmax'], sh, ent, si['ex']))
     return h[:j] + fig + h[j:]
 BAS = [(k, n, v, block(k, h)) for k, n, v, h in BAS]
 def sharecap(k, h):
