@@ -78,8 +78,8 @@ def outlines():
             m = gisutil.read_in(mf, uids, columns=["uid"]).to_crs(4326)
         m["geometry"] = m.geometry.buffer(0)
         # MWS polygons tile the basin without overlap, so the coverage union (edges shared by two polygons are dropped)
-        # gives the outline in seconds where the general union took over 40 minutes for the 65,436 polygons of the
-        # Ganga (31 Dec 2026); slivers and small overlaps are closed by the buffer step below either way
+        # gives the outline faster than the general union; slivers and small overlaps are closed by the buffer step
+        # below either way
         try:
             import shapely
             u = shapely.coverage_union_all(m.geometry.values)
@@ -90,7 +90,9 @@ def outlines():
             log(f"  coverage union failed ({type(e).__name__}); general union instead")
             u = m.geometry.union_all() if hasattr(m.geometry, "union_all") else m.geometry.unary_union
         g = gpd.GeoDataFrame(geometry=[u], crs=4326)
-        g["geometry"] = g.geometry.buffer(0.004).buffer(-0.004).simplify(0.004)  # closes slivers between MWS
+        # closes slivers between MWS. The outline is simplified first (0.001 deg, about 100 m): on the Ganga's 65,436
+        # polygons the buffer of the unsimplified outline ran for over 30 minutes (31 Dec 2026); read and union took 10.
+        g["geometry"] = g.geometry.simplify(0.001).buffer(0.004).buffer(-0.004).simplify(0.004)
         out[key] = g
     for k, g in out.items():
         g.to_file(f, layer=k, driver="GPKG")
