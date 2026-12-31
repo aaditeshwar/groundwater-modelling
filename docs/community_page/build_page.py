@@ -431,14 +431,23 @@ def mau_step(k, h):
     return h
 BAS = [(k, n, v, mau_step(k, h)) for k, n, v, h in BAS]
 def block(k, h):
-    """U1.1 (user, 31 Dec): a block diagram of the stores and flows of the example village; drawn for the Krishna first"""
-    if k != 'kru': return h
+    """U1.1 (user, 31 Dec): a block diagram of the stores and flows of the example village; Krishna (two stores) and
+    Mahanadi (one store) so far"""
+    A = {'kru': ('Dodamangadi', 'soil, weathered rock holding shallow groundwater and hard rock holding deep groundwater',
+                 'rain 686; held in the soil and used by plants 601; runoff 45; rain sinking to groundwater 40; seepage from stream beds, ponds, tanks and fields 13; sideways flow from neighbours 2; '
+                 'leakage from shallow to deep groundwater 24 to 29; open wells 1; borewells 8; homes, animals and industry 5; drainage to the stream 21; drying up from ponds and streams 11. '
+                 'Shallow groundwater gains 3 and deep groundwater 17'),
+         'mau': ('Matang', 'soil and one body of groundwater in sandstone, limestone and shale',
+                 'rain 1,189; held in the soil and used by plants 907; runoff 217; rain sinking to groundwater 65; seepage from stream beds, ponds, tanks and fields 118; wells for irrigation 92; '
+                 'homes, animals and industry 7; drainage to the stream 79; sideways flow to neighbours 8; drying up from ponds and streams 48. Groundwater loses 4')}
+    if k not in A: return h
+    v_, g_, t_ = A[k]
     i = h.index('<article class="card" id="u11">'); j = h.index('<div class="vm" id="vm"', i)
-    fig = ('<figure class="fig"><img src="fig_block_village_kru.png" alt="A cut-away block of ground under Dodamangadi village with soil, weathered rock holding shallow groundwater and hard rock holding deep groundwater. '
-           'Arrows show an average year in millimetres: rain 689; held in the soil and used by plants 604; runoff 45; rain sinking to groundwater 40; seepage from ponds, stream beds and fields 15; '
-           'open wells 5; borewells 8; drainage to streams 21. Shallow groundwater gains 3 and deep groundwater 17." loading="lazy">'
-           '<figcaption><b>The village\'s water in one picture.</b> An average year from 2017 to 2024, in millimetres over the village. Most of the rain is held in the soil and goes back to the air through crops, trees and grass. '
-           'A small part reaches the groundwater, and wells take a small part of that. The arrows grow with the amount but are not in proportion.</figcaption></figure>\n')
+    fig = ('<figure class="fig"><img src="fig_block_village_%s.png" alt="A cut-away block of ground under %s village with %s, and a stream cut in cross-section. '
+           'Arrows show an average year in millimetres: %s." loading="lazy">'
+           '<figcaption><b>The village\'s water in one picture.</b> An average year from 2017 to 2024, in millimetres over the village. What comes in is on the left, what leaves is above and on the right. '
+           'Most of the rain is held in the soil and goes back to the air through crops, trees and grass. Water held in ponds, tanks and streams from one season to the next is not counted. '
+           'The arrows grow with the amount but are not in proportion.</figcaption></figure>\n') % (k, v_, g_, t_)
     return h[:j] + fig + h[j:]
 BAS = [(k, n, v, block(k, h)) for k, n, v, h in BAS]
 def sharecap(k, h):
