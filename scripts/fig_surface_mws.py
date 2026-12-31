@@ -81,6 +81,20 @@ def surface(npz, out, place, season="2023-24", check=None):
     ax.computed_zorder = False
     ax.add_collection3d(Poly3DCollection(quads, facecolors="#a8875f", edgecolors="none", zorder=1))
     ax.plot_surface(x[sl], y[sl], zz[sl], facecolors=rgb[sl], rstride=1, cstride=1, linewidth=0, antialiased=False, shade=False, zorder=2)
+    # drainage lines (user, 31 Dec): cells whose catchment is at least 30 hectares, from the catchment-area raster
+    # (values in hectares), drawn on the surface; thicker where the catchment is larger. Cells on the rim of the MWS
+    # are left out and values above the pour point's are ignored: on the rim a cell can catch a neighbour's stream.
+    if "ca" in z.files:
+        ca = np.array(z["ca"], dtype=float)
+        core = ins.copy()
+        core[1:, :] &= ins[:-1, :]; core[:-1, :] &= ins[1:, :]; core[:, 1:] &= ins[:, :-1]; core[:, :-1] &= ins[:, 1:]
+        ip = np.where(ins, (x - pour[0]) ** 2 + (y - pour[1]) ** 2, np.inf).argmin()
+        r_, c_ = np.unravel_index(ip, ins.shape)
+        cap = float(ca[max(r_ - 1, 0):r_ + 2, max(c_ - 1, 0):c_ + 2].max()) * 1.05
+        st = core & (ca >= 30) & (ca <= cap)
+        if st.any():
+            w = np.clip(np.log10(ca[st] / 30) + 0.6, 0.6, 3.0)
+            ax.scatter(x[st], y[st], dem[st] + 0.01 * (zmax - base), s=1.3 * w ** 2, color="#1f6fb5", zorder=3, depthshade=False, linewidths=0)
     def height(px, py):
         i = np.where(ins, (x - px) ** 2 + (y - py) ** 2, np.inf).argmin(); return float(dem.flat[i])
     lift = 0.06 * (zmax - base)
