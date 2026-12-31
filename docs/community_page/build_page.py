@@ -371,6 +371,57 @@ BAS = [('kru', 'Upper Krishna', '598379', kru + facts_kru), ('bhu', 'Upper Bhima
 css = ".basins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;font:700 15px/1.2 var(--body);color:var(--muted)}.basins button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}.basins button[aria-pressed=\"true\"]{background:var(--water);border-color:var(--water);color:#fff}.basins button:focus-visible{outline:2px solid var(--water);outline-offset:2px}"
 head = head.replace('</style>', css + '</style>', 1)
 out = head + '<body><main id="main"></main>\n'
+# ---- 31 Dec 2026 (user): no '(first draft)' on the tabs; each basin's main weaknesses stand under the title; the
+# 'How it works' tab is one common text for all basins (method only), built from the Krishna text
+WEAK = {
+ 'kru': "Borewell numbers are a typical change for an area of this kind: the model could not tell which borewell or which year changes more. In basalt with middling rainfall the open-well levels come out too shallow, and about one micro-watershed in fifteen fills to the surface in wet years.",
+ 'bhu': "Borewell answers are not shown: on borewells the model had never seen, its levels moved the wrong way. No river-flow records could be used here, so how much groundwater drains to streams rests on what was learnt in the upper Krishna.",
+ 'tuu': "Drainage of groundwater to streams in the Western Ghats comes out at about half of what river gauges show. Borewell numbers are a typical change for an area of this kind, not for a place.",
+ 'tau': "Borewell answers are not shown: on the 11 borewell stations the model had never seen it did no better than assuming no change. River flows here are held by dams, so no river-flow records could be used.",
+ 'cau': "Borewell answers are not shown: on borewells the model had never seen, the direction of change was wrong. Drainage to streams in the Western Ghats is about a third of what river gauges show. The rain record used is too wet around Hassan and Channarayapatna, where the example lies.",
+ 'mau': "After the monsoon the model's open-well level is about 1.3 metres too deep at the middle. At borewells it had never seen it got the direction of the seasonal change right but only about a fifth of its size. In the schist along the western edge its deep groundwater rises faster than is believable. 44 micro-watersheds in Janjgir-Champa are left out because their data are missing.",
+}
+def panel(h, pid='p-method'):
+    i = h.index('<section class="stack" id="%s"' % pid); j, d = i, 0
+    for m in re.finditer(r'<section\b|</section>', h[i:]):
+        d += 1 if m.group(0) == '<section' else -1
+        if d == 0: j = i + m.end(); break
+    return i, j
+_i, _j = panel(kru); METHOD = kru[_i:_j]
+for a_, b_ in [
+ ("The upper Krishna is divided into 4,515 micro-watersheds, small catchments of roughly 1,000 to 2,000 hectares.", "Each river basin is divided into micro-watersheds, small catchments of roughly 1,000 to 2,000 hectares."),
+ ("The picture above is for hard rock, which is almost all of the upper Krishna (all but 3 of its 4,515 micro-watersheds).", "The picture above is for hard rock (basalt, granite, gneiss, schist), which is most of the ground in the basins on this page."),
+ ("Everything above the ground is counted the same way.", "Everything above the ground is counted the same way. Thick beds of sandstone, limestone and shale, as in much of the upper Mahanadi, are also counted with one groundwater store."),
+ ("About 450 government observation wells in the upper Krishna", "Government observation wells of the Central Ground Water Board and the states, a few hundred in each basin"),
+ ("Open wells are off by about 3 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 3 to 4 metres and borewells by about 5 to 8 metres, depending on the basin."),
+ ("It is fitted on 2017 to 2021 and asked to predict 2022 and 2023. It is off by about 3 metres.", "It is fitted on 2017 to 2021 and asked to predict 2022 and 2023. It is off by about 3 to 3.5 metres."),
+ ("<li>November levels now match what is measured in open wells at the middle (about 3.3 metres), but about one micro-watershed in fifteen still fills to the surface in most wet years. There, depths after a good monsoon are too shallow.</li>", "<li>The main weaknesses found in each basin are listed under the title at the top of the page.</li>"),
+ ("The example is Dodamangadi in Ramdurg tehsil, which lies almost wholly inside the micro-watershed shown on the Questions tab.", "The example is Dodamangadi village in the upper Krishna, which lies almost wholly inside one micro-watershed."),
+ ("CoRE Stack, from satellites and weather data, every fortnight", "Rain from the rain gauges of the India Meteorological Department; runoff and plant water use from CoRE Stack, from satellites and weather data, every fortnight"),
+]:
+    if METHOD.count(a_) != 1: print('MISS METHOD', METHOD.count(a_), a_[:80])
+    METHOD = METHOD.replace(a_, b_)
+for w_ in ('4,515', 'Ramdurg'):
+    if w_ in re.sub(r'<[^>]+>', ' ', METHOD): print('LEFT METHOD', w_, [METHOD[max(0, m.start()-60):m.start()+40] for m in re.finditer(w_, METHOD)][:4])
+def finish(k, h):
+    i, j = panel(h); h = h[:i] + METHOD + h[j:]
+    m = re.search(r'<p class="lede">.*?</p>', h, flags=re.S)
+    return h[:m.end()] + '\n<p class="lede" style="font-size:16px"><b>Main weaknesses here.</b> ' + WEAK[k] + '</p>' + h[m.end():]
+BAS = [(k, n.replace(' (first draft)', ''), v, finish(k, h)) for k, n, v, h in BAS]
+def breakeven(k, h):
+    """U6 (user, 31 Dec): how many hectares of sugarcane the works make up for = 20 ha x rise from the works / fall from
+    20 ha of cane, taking the effect as proportional to area. Only where borewell answers are shown (the cane fall in
+    the card facts is the borewell one)."""
+    if k not in ('kru', 'tuu', 'mau'): return h
+    u = json.loads(re.search(r'<script type="application/json" id="facts">(.*?)</script>', h, flags=re.S).group(1))['facts']['u6']
+    n = 20 * u['works_rise_m'] / u['cane_bore_fall_m']
+    t = ('about %d hectares' % round(n)) if n >= 1.5 else 'about one hectare' if n >= 0.75 else 'about half a hectare' if n >= 0.4 else 'about a third of a hectare' if n >= 0.25 else 'well under a third of a hectare'
+    print('U6 break-even', k, round(n, 2), t)
+    m = re.search(r'To weigh supply against demand\..*?</span>', h, flags=re.S)
+    return h[:m.end()] + ' Put another way, these works make up for %s of sugarcane, if the effect of each grows in step with its size.' % t + h[m.end():]
+BAS = [(k, n, v, breakeven(k, h)) for k, n, v, h in BAS]
+
+
 for k, n, v, h in BAS:
     assert '</template>' not in h
     out += f'<template id="basin-{k}" data-vill="{v}">{h}</template>\n'
