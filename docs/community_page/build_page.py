@@ -589,6 +589,24 @@ def years_text(k, h):
             h = h.replace(old, old.replace('2018', str(DN[k][0])))
     return h
 BAS = [(k, n, v, years_text(k, h)) for k, n, v, h in BAS]
+def gaugemap(k, h):
+    """Area tab (user, 31 Dec): the river gauges of the basin and what the model did with each. Krishna so far."""
+    T = {'kru': ('Krishna', 59, 18, 12, 23, 6,
+                 'Two gauges inside the upper Krishna (ringed) were also used directly when the model was fitted. Their winter and summer readings are zero flow; '
+                 'both are seasonal stations, and it is not yet confirmed that they record through the dry season.')}
+    if k not in T: return h
+    nm, n, a, b, c, d, extra = T[k]
+    anchor = '</figure></div></div>\n</section>\n<section class="stack" id="p-questions">'
+    if h.count(anchor) != 1: print('MISS gaugemap', k, h.count(anchor)); return h
+    fig = ('</figure></div></div>\n<div class="panel"><h2>The river gauges behind the model</h2><div class="row wide"><figure class="step"><img class="zoom" src="fig_gauges_%s.png" '
+           'alt="Map of the %s basin with its main rivers and %d river gauges. %d gauges, drawn as blue circles, taught the model how fast groundwater drains to rivers. '
+           '%d, orange squares, were left out because their flow pattern shows regulation by dams; %d, yellow triangles, because over 80 per cent of their catchment lies above dams; '
+           '%d, grey crosses, for too little usable data or a poor match." loading="lazy">'
+           '<figcaption><b>Which river gauges taught the model.</b> How fast groundwater drains to rivers cannot be seen in wells; the model learns it from river gauges. '
+           'Most gauges sit below dams, where the flow is set by releases and not by the ground, so only %d of %d could be used. %s</figcaption></figure></div></div>\n'
+           '</section>\n<section class="stack" id="p-questions">') % (k, nm, n, a, b, c, d, a, n, extra)
+    return h.replace(anchor, fig)
+BAS = [(k, n, v, gaugemap(k, h)) for k, n, v, h in BAS]
 BAS = [(k, n, v, bwtag(breakeven_open(k, _RUN[k], h), _RUN[k]) if k in _RUN else h) for k, n, v, h in BAS]
 BAS = [(k, n, v, twographs(k, _TWO[k][0], h, _TWO[k][1]) if k in _TWO else h) for k, n, v, h in BAS]
 
