@@ -36,9 +36,47 @@ def flows(csv, vill):
     return f
 
 
-def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", one_name="sandstone, limestone\nand shale", check=None):
-    fig, ax = plt.subplots(figsize=(13.8, 6.9))
-    ax.set_xlim(-8.6, 29.6); ax.set_ylim(-1.6, 12.6); ax.axis("off")
+ROCK = {"granite_gneiss": "granite and gneiss", "basalt": "basalt", "schist_quartzite": "schist and quartzite", "sedimentary": "sandstone, limestone and shale",
+        "alluvium": "alluvium"}
+
+
+def region_params(final_dir, run, uid, sy_top, mult):
+    """The fitted values of the kind of ground (rock x rain band) the MWS belongs to, for the panel under the diagram
+    (user, 31 Dec 2026: show the inferred parameters beside the picture). From the main fit's jointw_params.csv and
+    map_depth.csv. Meanings as in 49: R = a x CGWB block recharge; D = k x Sy1 x max(d0 - depth, 0) a season;
+    L = c x (deep depth - shallow depth), mm a season; above sy_top metres the yield is mult times Sy1."""
+    from pathlib import Path
+    d = Path(final_dir) / "gw-var" / run / "data" / "processed"
+    reg = pd.read_csv(d / "map_depth.csv", dtype={"uid": str}).set_index("uid").loc[uid, "region"]
+    p = pd.read_csv(d / "jointw_params.csv").set_index("region").loc[reg].to_dict()
+    rock, band = reg.split("|")
+    band = {"P<750": "rain under 750 mm a year", "P750-1000": "rain 750 to 1,000 mm a year", "P>1000": "rain over 1,000 mm a year"}.get(band, band)
+    p.update(region=reg, rock=ROCK.get(rock, rock.replace("_", " ")), band=band, sy_top=sy_top, mult=mult)
+    return p
+
+
+def params_lines(p, two):
+    g = lambda v: f"{v:.0f}" if v >= 9.5 else f"{v:.1f}"
+    sy = p["sy1"] * 1000
+    L = [f"{'Shallow ground' if two else 'The ground'} holds about {g(sy)} mm of water for each metre the water level rises or falls,",
+         f"   and about {g(sy * p['mult'])} mm for each metre in the top {p['sy_top']:g} m below the surface.",
+         f"Groundwater drains to streams only while it stands shallower than {g(p['d0'])} m; each season about {100 * p['k']:.0f}% of the water above that level drains.",
+         f"Rain recharge is {p['a']:.1f} times the official (CGWB) estimate for the block{' (the most the fit was allowed)' if p['a'] >= 1.19 else ''}, spread over seasons by the rain left after runoff and plant use."]
+    if two:
+        L += [f"Leakage to the deep rock: about {g(p['c'])} mm a season for each metre the deep water level lies below the shallow one.",
+              f"Deep rock holds about {g(p['sy2'] * 1000)} mm of water for each metre of level change."]
+    L += [f"Sideways flow to neighbours: the ground passes about {g(p['T_m2_per_day'])} m\u00b2 of water a day through each metre of width, per unit slope of the water table."]
+    return L
+
+
+def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", one_name="sandstone, limestone\nand shale", check=None, params=None):
+    PH = 5.0 if params else 0.0     # room below the block for the panel of fitted values
+    fig, ax = plt.subplots(figsize=(13.8, 6.9 * (14.2 + PH) / 14.2))
+    ax.set_xlim(-8.6, 29.6); ax.set_ylim(-1.6 - PH, 12.6); ax.axis("off")
+    if params:
+        ax.text(-8.2, -1.2, f"What the model has worked out for this kind of ground ({params['rock']}, {params['band']}), from {int(params['n_changes']):,} well readings in such ground",
+                fontsize=10, fontweight="bold", color="#1b1b1b", va="top")
+        ax.text(-8.2, -1.95, "\n".join(("" if l.startswith("   ") else "\u2022 ") + l for l in params_lines(params, two)), fontsize=10, color="#1b1b1b", va="top", linespacing=1.35)
     W, H, dx, dy = 18.2, 6.4, 2.0, 1.2   # widened 31 Dec: room between the homes arrow and the stream
     ys = [0, 3.0, 5.7, H] if two else [0, 5.7, H]
     cols = ["#b9b3ac", "#e3d3b5", "#9c7a54"] if two else ["#e3d3b5", "#9c7a54"]
@@ -137,3 +175,4 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
     if check is not None:
         check(fig, out, final_width_in=13.8, min_pt=8)
     plt.close(fig)
+    return params
