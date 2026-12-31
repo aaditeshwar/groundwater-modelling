@@ -11,12 +11,17 @@ Inputs : <ACT4D_ROOT>/base_layers/dem/dem.tif (about 30 m),
 Outputs: data/interim/surface_<uid>.npz  dem (m), lulc (codes, on the elevation grid by nearest cell), inside
          (cells in the MWS), lon and lat of the cell centres, outline (lon, lat of the MWS boundary)
          and, printed, the share of each land-use code inside the MWS, to hold against the CoRE API's land-use areas.
-Usage  : python scripts/98s_surface_clip.py <root> uid=18_44157 year=2023 [pad=0.004]
+         With basin=<code> also: pour (lon, lat of the MWS's pour point, the cell of largest catchment area inside it,
+         from data/interim/basin_<code>_mws_outlets.csv) and entries (lon, lat, catchment km2 of the pour points of the
+         MWS that drain straight into this one, from basin_<code>_mws_links_rw.csv), so that the picture can be turned
+         with the pour point towards the viewer and the largest entry point on the far side (user, 31 Dec 2026).
+Usage  : python scripts/98s_surface_clip.py <root> uid=18_44157 year=2023 [pad=0.004] [basin=04]
 """
 import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import rasterio
 import rasterio.features
 import rasterio.warp
@@ -58,8 +63,19 @@ def main():
     xs, ys = rasterio.transform.xy(tr, rows - 0.5, cols - 0.5, offset="center")
     lon, lat = rasterio.warp.transform(crs, "EPSG:4326", np.ravel(xs), np.ravel(ys))
     out = root / "data" / "interim" / f"surface_{uid}.npz"
+    pour, entries = np.zeros((0,)), np.zeros((0, 3))
+    if "basin" in kw:
+        I = root / "data" / "interim"
+        o = pd.read_csv(I / f"basin_{kw['basin']}_mws_outlets.csv", dtype={"uid": str}).set_index("uid")
+        l = pd.read_csv(I / f"basin_{kw['basin']}_mws_links_rw.csv", dtype={"uid": str, "downstream": str})
+        if uid in o.index:
+            pour = o.loc[uid, ["outlet_lon", "outlet_lat"]].to_numpy(float)
+        up = [u for u in l.loc[l.downstream == uid, "uid"] if u in o.index]
+        entries = o.loc[up, ["outlet_lon", "outlet_lat", "raster_drainage_km2"]].to_numpy(float).reshape(-1, 3)
+        print(f"pour point {pour.round(5).tolist()}, catchment {o.loc[uid, 'raster_drainage_km2'] if uid in o.index else float('nan'):.1f} km2; "
+              f"{len(up)} MWS drain straight into it: {dict(zip(up, entries[:, 2].round(1)))}")
     np.savez_compressed(out, dem=dem, lulc=lulc, inside=inside, lon=np.reshape(lon, dem.shape).astype("float32"),
-                        lat=np.reshape(lat, dem.shape).astype("float32"), outline=np.array(geom.exterior.coords if geom.geom_type == "Polygon"
+                        lat=np.reshape(lat, dem.shape).astype("float32"), pour=pour, entries=entries, outline=np.array(geom.exterior.coords if geom.geom_type == "Polygon"
                                                                                            else max(geom.geoms, key=lambda q: q.area).exterior.coords))
     v = full[m]
     n = np.bincount(v, minlength=14)
