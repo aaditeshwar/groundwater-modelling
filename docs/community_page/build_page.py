@@ -430,6 +430,23 @@ def mau_step(k, h):
         h = h[:j] + t + h[j:]
     return h
 BAS = [(k, n, v, mau_step(k, h)) for k, n, v, h in BAS]
+def block(k, h):
+    """U1.1 (user, 31 Dec): a block diagram of the stores and flows of the example village; drawn for the Krishna first"""
+    if k != 'kru': return h
+    i = h.index('<article class="card" id="u11">'); j = h.index('<div class="vm" id="vm"', i)
+    fig = ('<figure class="fig"><img src="fig_block_village_kru.png" alt="A cut-away block of ground under Dodamangadi village with soil, weathered rock holding shallow groundwater and hard rock holding deep groundwater. '
+           'Arrows show an average year in millimetres: rain 689; held in the soil and used by plants 604; runoff 45; rain sinking to groundwater 40; seepage from ponds, stream beds and fields 15; '
+           'open wells 5; borewells 8; drainage to streams 21. Shallow groundwater gains 3 and deep groundwater 17." loading="lazy">'
+           '<figcaption><b>The village\'s water in one picture.</b> An average year from 2017 to 2024, in millimetres over the village. Most of the rain is held in the soil and goes back to the air through crops, trees and grass. '
+           'A small part reaches the groundwater, and wells take a small part of that. The arrows grow with the amount but are not in proportion.</figcaption></figure>\n')
+    return h[:j] + fig + h[j:]
+BAS = [(k, n, v, block(k, h)) for k, n, v, h in BAS]
+def sharecap(k, h):
+    a_ = "stream brings each year to each of the twelve micro-watersheds below."
+    n_ = h.count(a_)
+    if not n_: print('NO REACH CAPTION', k)
+    return h.replace(a_, a_ + " The labels give that loss as a share of all the water the stream brings there in a year.")
+BAS = [(k, n, v, sharecap(k, h)) for k, n, v, h in BAS]
 # U6 break-even where borewell answers are withheld: from the open-well series of the same queries (works rise and
 # sugarcane fall, largest over the replay), read from the staged query tables
 def breakeven_open(k, run, h):
@@ -448,23 +465,17 @@ def bwtag(h, run):
     def f(m):
         return ('<span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' + m.group(0) +
                 '<button type="button" class="chip" data-bwt aria-pressed="false" style="background:#eceff1;color:#37474f;border:1px solid #b0bec5;cursor:pointer" '
-                'title="Tested on borewells the model had never seen, its borewell levels could not be trusted here. The label above is for open wells.">Borewells hidden: show</button></span>')
+                'title="Tested on borewells the model had never seen, its borewell levels could not be trusted here. The label above is for open wells.">Borewell pictures hidden: show</button></span>')
     h, n = re.subn(r'<span class="chip [a-z]+" data-card="U(?:1|3|4|5|6)">[^<]*</span>', f, h)
-    k = 0
-    for u in ('u1', 'now', 'u3', 'u4', 'u6', 'u4_reach', 'u5_reach', 'u6_reach', 'u4_drought', 'u5_drought', 'u6_drought'):
-        a_ = 'src="fig_uc_%s_%s.png"' % (u, run)
-        if not os.path.exists('fig_uc_%s_%s_ow.png' % (u, run)): print('NO OW FILE', u, run); continue
-        k += h.count(a_)
-        h = h.replace(a_, 'src="fig_uc_%s_%s_ow.png" data-ow="fig_uc_%s_%s_ow.png" data-full="fig_uc_%s_%s.png"' % (u, run, u, run, u, run))
     # the words follow the pictures: open wells by default, borewells behind the switch
     h, n1 = re.subn(r'<b>Do not use this picture for the upper (\w+) yet\.</b> It is drawn for borewells, (.*?)</li>',
-                    lambda m: '<b>The picture shows open wells</b>, as the model\'s best estimate without a range. The borewell version is behind the button above. Do not rely on it: for borewells, ' + m.group(2) + '</li>', h, flags=re.S)
+                    lambda m: '<b>The picture shows open wells</b>, as the model\'s best estimate without a range. The borewell picture is behind the button above. Do not rely on it: for borewells, ' + m.group(2) + '</li>', h, flags=re.S)
     h, n2 = re.subn(r'<b>Do not use the borewell numbers on this card\.</b> (.*?) Read the open-well part only\.',
-                    lambda m: '<b>The pictures show open wells only.</b> The button above adds the borewell series; do not rely on it. ' + m.group(1), h, flags=re.S)
+                    lambda m: '<b>The pictures show open wells only.</b> The button above adds the borewell pictures; do not rely on them. ' + m.group(1), h, flags=re.S)
     h, n3 = re.subn(r'(?:<b>)?Borewells:(?:</b>)? do not use the borewell line for the upper \w+\. ',
                     '<b>Borewells</b> are hidden in the picture; the button above shows them. Do not rely on them. ', h)
     print('borewell texts', n1, n2, n3)
-    print('borewell switches', n, 'pictures with two versions', k)
+    print('borewell switches', n)
     return h
 import os, pandas as pd
 # U1 (user, 31 Dec): how well the rise and fall between seasons is predicted, beside the depth. From each main fit's
@@ -484,8 +495,24 @@ def swing(k, h):
     i = h.index('<article class="card" id="u1">'); j = h.index('<section class="care">', i); j = h.index('<ul>', j) + 4
     return h[:j] + t + h[j:]
 BAS = [(k, n, v, swing(k, h)) for k, n, v, h in BAS]
+def twographs(k, run, h, hide):
+    """Two pictures in place of one (user, 31 Dec): open wells, then borewells. Where the borewell answers failed their
+    test the borewell picture stays hidden until the button on a card is pressed."""
+    n = 0
+    for u in ('u1', 'now', 'u3', 'u4', 'u6', 'u4_reach', 'u5_reach', 'u6_reach', 'u4_drought', 'u5_drought', 'u6_drought'):
+        ow, bw = 'fig_uc_%s_%s_ow.png' % (u, run), 'fig_uc_%s_%s_bw.png' % (u, run)
+        if not (os.path.exists(ow) and os.path.exists(bw)): print('NO TWO FILES', u, run); continue
+        def f(m):
+            alt = re.sub(r' alt="[^"]*"', '', m.group(1))
+            return ('<img src="%s"%s>' % (ow, m.group(1)) +
+                    '<img src="%s" data-bw%s alt="The same picture for borewells."%s style="margin-top:10px">' % (bw, ' hidden' if hide else '', alt))
+        h, c = re.subn(r'<img src="fig_uc_%s_%s\.png"([^>]*)>' % (re.escape(u), re.escape(run)), f, h); n += c
+    print('two pictures', k, n)
+    return h
+_TWO = {'kru': ('e34a3', False), 'tuu': ('tuu_t10_1', False), 'bhu': ('bhu_b10_3', True), 'tau': ('tau_u4_3', True), 'cau': ('cau_e2_2', True)}
 _RUN = {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2'}
 BAS = [(k, n, v, bwtag(breakeven_open(k, _RUN[k], h), _RUN[k]) if k in _RUN else h) for k, n, v, h in BAS]
+BAS = [(k, n, v, twographs(k, _TWO[k][0], h, _TWO[k][1]) if k in _TWO else h) for k, n, v, h in BAS]
 
 
 for k, n, v, h in BAS:
@@ -498,8 +525,8 @@ window.__VILL=t.dataset.vill;const m=document.getElementById('main');m.innerHTML
 m.querySelectorAll('[data-basin]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.basin===k);b.addEventListener('click',()=>{try{sessionStorage.setItem('gwq-basin',b.dataset.basin)}catch(e){}setBasin(b.dataset.basin);scrollTo(0,0)})});
 initPage();}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bwt]');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';
-document.querySelectorAll('#main img[data-full]').forEach(i=>{i.src=on?i.dataset.full:i.dataset.ow});
-document.querySelectorAll('#main [data-bwt]').forEach(x=>{x.setAttribute('aria-pressed',on);x.textContent=on?'Borewells shown, do not rely on them: hide':'Borewells hidden: show'})});
+document.querySelectorAll('#main img[data-bw]').forEach(i=>{i.hidden=!on});
+document.querySelectorAll('#main [data-bwt]').forEach(x=>{x.setAttribute('aria-pressed',on);x.textContent=on?'Borewell pictures shown, do not rely on them: hide':'Borewell pictures hidden: show'})});
 let b0='kru';try{b0=sessionStorage.getItem('gwq-basin')||'kru'}catch(e){}
 setBasin(b0);
 </script>
