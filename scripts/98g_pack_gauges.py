@@ -7,7 +7,7 @@ Output: data/interim/_stage_<sub>_gauges.tgz with gauges/<the files below>. Read
 Holds : basin_<code>_gauges_mws.csv, basin_<code>_baseflow_years.csv, stage1_scores_closed_imd_ros.csv,
         jointw_streamflow.csv and jointw_k_effects.csv of the run, run_gauge_lines.txt (the lines of the run's log
         that name gauges: the screen, the fit targets), outline.geojson (sub-basin and basin from locator_<SUB>.gpkg),
-        rivers.geojson (HydroRIVERS reaches draining at least 500 km2 inside the basin's bounding box).
+        rivers.geojson (HydroRIVERS reaches draining at least 1,000 km2 inside the basin's bounding box).
 """
 import io
 import re
@@ -53,12 +53,12 @@ def main():
             add_text("outline.geojson", both.to_json())
             hr = root / "data" / "raw" / "external" / "hydrorivers" / "HydroRIVERS_v10_as_shp.zip"
             if hr.exists():
-                r = gpd.read_file(f"zip://{hr}", bbox=tuple(b.total_bounds))
-                r = r[r.UPLAND_SKM >= 500][["UPLAND_SKM", "ORD_STRA", "geometry"]]
+                r = gpd.read_file(f"zip://{hr}!HydroRIVERS_v10_as_shp/HydroRIVERS_v10_as.shp", bbox=tuple(b.total_bounds))   # the shapefile sits in a folder inside the zip
+                r = r[r.UPLAND_SKM >= 1000][["UPLAND_SKM", "ORD_STRA", "geometry"]]
                 r = r[r.intersects(b.union_all())]
                 r["geometry"] = r.geometry.simplify(0.003)
                 add_text("rivers.geojson", r.to_json())
-                print(f"rivers: {len(r)} reaches of 500 km2 and more")
+                print(f"rivers: {len(r)} reaches of 1,000 km2 and more")
             else:
                 print("missing", hr)
         else:
