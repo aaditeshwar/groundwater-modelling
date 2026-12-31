@@ -59,6 +59,21 @@ def main():
         m = rasterio.features.rasterize([(gl, 1)], out_shape=full.shape, transform=l.window_transform(wl), fill=0, dtype="uint8").astype(bool)
         px = abs(l.transform.a * l.transform.e)
         unit = "deg2" if l.crs.is_geographic else "m2"
+    # catchment area of every cell (the raster the pour points come from), on the elevation grid, to draw the drainage
+    # lines on the surface: the largest value of the source cells that fall in each elevation cell
+    ca = np.zeros(dem.shape, dtype="float32")
+    CA_DIR = "original/pan_india/drainage_layers/catchment_area_single_flow_maps_raster_catchment_area_singleflow"
+    bw, bs, be, bn = rasterio.warp.transform_bounds(crs, "EPSG:4326", *rasterio.transform.array_bounds(dem.shape[0], dem.shape[1], tr))
+    for f in sorted((src / CA_DIR).glob("*.tif")):
+        with rasterio.open(f) as c:
+            cb = rasterio.warp.transform_bounds(c.crs, "EPSG:4326", *c.bounds)
+            if cb[2] < bw or cb[0] > be or cb[3] < bs or cb[1] > bn:
+                continue
+            part = np.zeros(dem.shape, dtype="float32")
+            rasterio.warp.reproject(rasterio.band(c, 1), part, dst_transform=tr, dst_crs=crs, resampling=rasterio.warp.Resampling.max,
+                                    src_nodata=c.nodata, dst_nodata=0)
+            ca = np.maximum(ca, np.nan_to_num(part, nan=0))
+            print(f"catchment-area raster {f.name}: cell {abs(c.transform.a):.3g} {'deg' if c.crs.is_geographic else 'm'}, largest value inside the MWS {float(ca[inside].max()):.4g}")
     cols, rows = np.meshgrid(np.arange(dem.shape[1]) + 0.5, np.arange(dem.shape[0]) + 0.5)
     xs, ys = rasterio.transform.xy(tr, rows - 0.5, cols - 0.5, offset="center")
     lon, lat = rasterio.warp.transform(crs, "EPSG:4326", np.ravel(xs), np.ravel(ys))
@@ -75,7 +90,7 @@ def main():
         print(f"pour point {pour.round(5).tolist()}, catchment {o.loc[uid, 'raster_drainage_km2'] if uid in o.index else float('nan'):.1f} km2; "
               f"{len(up)} MWS drain straight into it: {dict(zip(up, entries[:, 2].round(1)))}")
     np.savez_compressed(out, dem=dem, lulc=lulc, inside=inside, lon=np.reshape(lon, dem.shape).astype("float32"),
-                        lat=np.reshape(lat, dem.shape).astype("float32"), pour=pour, entries=entries, outline=np.array(geom.exterior.coords if geom.geom_type == "Polygon"
+                        lat=np.reshape(lat, dem.shape).astype("float32"), pour=pour, entries=entries, ca=ca, outline=np.array(geom.exterior.coords if geom.geom_type == "Polygon"
                                                                                            else max(geom.geoms, key=lambda q: q.area).exterior.coords))
     v = full[m]
     n = np.bincount(v, minlength=14)
