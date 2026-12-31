@@ -112,6 +112,15 @@ for row, (name, lab) in enumerate(zip(NAMES, LABELS)):
     b.set_xlabel("Micro-watersheds below, along the stream (1 = the next one)")
     b.set_ylabel("Thousand m³ a year (below 0 = less)")
     b.set_title("\nWater the stream brings to those below", loc="left")
+    if "inflow_change_pct" in d0 and d0.inflow_change_pct.notna().any():
+        # the loss as a share of what the stream brings to that micro-watershed in a year (31 Dec 2026)
+        for k_, v_, p_ in zip(d0.k, d0.inflow_change_m3_yr / 1000, d0.inflow_change_pct):
+            if np.isfinite(p_) and (k_ in (1, int(d0.k.iloc[-1])) or k_ % 3 == 0):
+                b.annotate(f"{p_:+.1f}%" if abs(p_) < 10 else f"{p_:+.0f}%", (k_, v_), xytext=(0, 7 if v_ <= 0 else -12),
+                           textcoords="offset points", ha="center", fontsize=8.5, color="#16242b")
+        b.set_title("\nWater the stream brings to those below\n(labels: share of its yearly inflow)", loc="left")
+        print(f"{lab} | share of yearly inflow: next MWS {d0.inflow_change_pct.iloc[0]:+.2f}% of {d0.inflow_base_m3_yr.iloc[0]:,.0f} m3; "
+              f"MWS {int(d0.k.iloc[-1])} below {d0.inflow_change_pct.iloc[-1]:+.2f}% of {d0.inflow_base_m3_yr.iloc[-1]:,.0f} m3")
     lo = min(d0.inflow_change_m3_yr.min(), 0) / 1000
     hi = max(d0.inflow_change_m3_yr.max(), 0) / 1000
     b.set_ylim(lo * 1.15 - 1e-9, hi * 1.15 + abs(lo) * 0.08 + 1e-9)

@@ -165,7 +165,11 @@ def main(p_over=None):
             by_s = {f"inflow_{se}_m3": ss[ss.season == se].dqin.sum() / len(last) * D.area[j] * 10 for se in "KRZ"}
             by_c = {f"seepage_{se}_m3": (ss[ss.season == se].channel.sum() - bb[bb.season == se].channel.sum())
                     / len(last) * D.area[j] * 10 for se in "KRZ"}
-            rows.append(dict(case=label, k=k, uid=uj, region=D.region[j], **by_s, **by_c,
+            # the stream flow that comes into this MWS from upstream without the change (m3 a year, mean over the
+            # years of the last cycle), so that the loss can be read as a share of it (31 Dec 2026)
+            base_in = float(np.mean([D.qin[j, seq[t_], :].sum() for t_ in last])) * D.area[j] * 10
+            rows.append(dict(case=label, k=k, uid=uj, region=D.region[j], inflow_base_m3_yr=base_in,
+                             inflow_change_pct=(100 * dflow / base_in if base_in > 0 else np.nan), **by_s, **by_c,
                              dtw1_may=(sz.dtw1 - bz.dtw1).mean(),
                              dtw2_may=(sz.dtw2 - bz.dtw2).mean(), inflow_change_m3_yr=dflow,
                              channel_seepage_change_m3_yr=(ss.channel.sum() - bb.channel.sum()) / len(last) * D.area[j] * 10))
