@@ -140,8 +140,16 @@ PUMPING = {"W", "W1", "W2"}
 
 
 def layer_drought(D, p, xy):
+    # skip_years=2017 (31 Dec 2026, default off until the published basins are redone): years not to be chosen as
+    # the drought or the normal year. WHY: the fortnightly inputs start on 1 July 2017, so the 2017 kharif lacks
+    # June and its ratio to normal is too low; it was chosen as "driest" for 10-66% of MWS in five of six basins.
+    SKIP = [YEARS0.index(int(y)) for y in ARGS.get("skip_years", "").split(",") if y.strip() and int(y) in YEARS0]
+    if SKIP:
+        D.kratio = np.array(D.kratio, dtype=float)
+        D.kratio[:, SKIP] = np.nan
+        log(f"skip_years: {[YEARS0[k] for k in SKIP]} cannot be the drought or the normal year")
     kr = np.nanmedian(D.kratio, axis=0)
-    dry, mid = int(np.argmin(kr)), int(np.argmin(np.abs(kr - 1.0)))
+    dry, mid = int(np.nanargmin(kr)), int(np.nanargmin(np.abs(kr - 1.0)))
     before = [YEARS0.index(y) for y in (2017, 2018, 2019, 2020) if y in YEARS0]
     log(f"driest kharif {YEARS0[dry]} (basin median {kr[dry]:.2f} of normal), reference {YEARS0[mid]} "
         f"({kr[mid]:.2f}); replays of {len(before) + 2} years")

@@ -286,6 +286,12 @@ def main(p_over=None):
             print("water added to the ground by each monsoon, and the rabi area it could irrigate")
             print(t.round(0).to_string(index=False))
     elif UC == "U3":
+        # skip_years=2017 (31 Dec 2026, default off): as in 97, a year whose kharif inputs are incomplete (2017 lacks
+        # June) cannot be chosen as the drought or the normal year
+        SKIP = [YEARS0.index(int(y)) for y in ARGS.get("skip_years", "").split(",") if y.strip() and int(y) in YEARS0]
+        if SKIP:
+            D.kratio = np.array(D.kratio, dtype=float)
+            D.kratio[:, SKIP] = np.nan
         kr = np.nanmedian(D.kratio, axis=0)
         # local=1 (default, 2026-12-29): the drought and the normal year are this MWS's own driest and most normal
         # kharif, as on the drought map (97); local=0 gives the basin's (2023 and 2024 in the upper Krishna)
