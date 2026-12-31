@@ -539,6 +539,20 @@ def twographs(k, run, h, hide):
     return h
 _TWO = {'kru': ('e34a3', False), 'tuu': ('tuu_t10_1', False), 'bhu': ('bhu_b10_3', True), 'tau': ('tau_u4_3', True), 'cau': ('cau_e2_2', True)}
 _RUN = {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2'}
+def years_text(k, h):
+    """31 Dec: the drought and the normal year of each basin's example, as the replays use them after 2017 was barred
+    (it lacks June rain in the model's inputs). The sentence was inherited from the Krishna page with Krishna's years."""
+    DN = {'kru': (2018, 2021), 'bhu': (2018, 2019), 'tuu': (2018, 2020), 'tau': (2018, 2023), 'cau': (2023, 2024)}
+    if k not in DN: return h
+    h, n = re.subn(r'A failed monsoon here means one like \d{4}, the driest here of the years on record, and it is compared with a monsoon like \d{4}, the nearest to usual\.',
+                   'A failed monsoon here means one like %d, the driest here of 2018 to 2024, and it is compared with a monsoon like %d, the nearest to usual.' % DN[k], h)
+    if n != 1: print('MISS years_text', k, n)
+    for old in ("driest monsoon on record, 2018, is put in", "then the monsoon of 2018, the driest here, is put in"):
+        if DN[k][0] != 2018:
+            if h.count(old) != 1: print('MISS years_text dry', k, h.count(old))
+            h = h.replace(old, old.replace('2018', str(DN[k][0])))
+    return h
+BAS = [(k, n, v, years_text(k, h)) for k, n, v, h in BAS]
 BAS = [(k, n, v, bwtag(breakeven_open(k, _RUN[k], h), _RUN[k]) if k in _RUN else h) for k, n, v, h in BAS]
 BAS = [(k, n, v, twographs(k, _TWO[k][0], h, _TWO[k][1]) if k in _TWO else h) for k, n, v, h in BAS]
 
