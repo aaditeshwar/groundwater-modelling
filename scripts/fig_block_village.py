@@ -52,6 +52,13 @@ def region_params(final_dir, run, uid, sy_top, mult):
     rock, band = reg.split("|")
     band = {"P<750": "rain under 750 mm a year", "P750-1000": "rain 750 to 1,000 mm a year", "P>1000": "rain over 1,000 mm a year"}.get(band, band)
     p.update(region=reg, rock=ROCK.get(rock, rock.replace("_", " ")), band=band, sy_top=sy_top, mult=mult)
+    # the model's November and May open-well levels at the example MWS over the years, for the depth strip
+    import glob, json
+    cf = glob.glob(str(Path(final_dir) / "data" / "processed" / f"card_facts_{run}_{uid}.json"))
+    if cf:
+        u1 = json.load(open(cf[0]))["facts"].get("u1", {})
+        if "nov_open_min" in u1:
+            p["nov"] = (u1["nov_open_min"], u1["nov_open_max"]); p["may"] = (u1["may_open_min"], u1["may_open_max"])
     return p
 
 
@@ -70,13 +77,42 @@ def params_lines(p, two):
 
 
 def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", one_name="sandstone, limestone\nand shale", check=None, params=None):
-    PH = 5.0 if params else 0.0     # room below the block for the panel of fitted values
+    PH = 6.9 if params else 0.0     # room below the block for the panel of fitted values
     fig, ax = plt.subplots(figsize=(13.8, 6.9 * (14.2 + PH) / 14.2))
     ax.set_xlim(-8.6, 29.6); ax.set_ylim(-1.6 - PH, 12.6); ax.axis("off")
     if params:
-        ax.text(-8.2, -1.2, f"What the model has worked out for this kind of ground ({params['rock']}, {params['band']}), from {int(params['n_changes']):,} well readings in such ground",
-                fontsize=10, fontweight="bold", color="#1b1b1b", va="top")
-        ax.text(-8.2, -1.95, "\n".join(("" if l.startswith("   ") else "\u2022 ") + l for l in params_lines(params, two)), fontsize=10, color="#1b1b1b", va="top", linespacing=1.35)
+        import textwrap
+        BX = 0.4      # the list of fitted values starts here; the depth strip stands to its left
+        head = (f"What the model has worked out for this kind of ground ({params['rock']}, {params['band']}), "
+                f"from {int(params['n_changes']):,} well readings in such ground")
+        ax.text(BX, -1.2, "\n".join(textwrap.wrap(head, 105)), fontsize=10, fontweight="bold", color="#1b1b1b", va="top", linespacing=1.2)
+        rows = []
+        for l in params_lines(params, two):
+            w = textwrap.wrap(l.strip(), 112)
+            rows += [("   " if l.startswith("   ") else "\u2022 ") + w[0]] + ["   " + x for x in w[1:]]
+        ax.text(BX, -2.35, "\n".join(rows), fontsize=10, color="#1b1b1b", va="top", linespacing=1.35)
+        # depth strip, to scale (31 Dec 2026): the top zone, the depth above which groundwater drains to streams, and
+        # where the model puts the water after the monsoon and at the end of summer, on one ruler of metres below ground
+        deep = max(params["d0"], params["sy_top"], params.get("may", (0, 0))[1]) * 1.12
+        X0, X1, Y0, Y1 = -7.2, -5.8, -2.6, -6.3
+        yy = lambda m: Y0 + (Y1 - Y0) * m / deep
+        ax.text(X0 - 1.0, -1.2, "Depths below ground,\nto scale", fontsize=10, fontweight="bold", color="#1b1b1b", va="top", linespacing=1.2)
+        ax.add_patch(Rectangle((X0, Y1), X1 - X0, Y0 - Y1, fc="#e3d3b5", ec="#5a5148", lw=0.8))
+        ax.add_patch(Rectangle((X0, yy(params["sy_top"])), X1 - X0, Y0 - yy(params["sy_top"]), fc="#c9b48a", ec="none"))
+        ax.plot([X0, X1], [yy(params["d0"])] * 2, color="#2171b5", lw=1.6, ls="--")
+        step = 5 if deep > 12 else 2
+        for m in range(0, int(deep) + 1, step):
+            ax.plot([X0 - 0.25, X0], [yy(m)] * 2, color="#5a5148", lw=0.8)
+            ax.text(X0 - 0.4, yy(m), f"{m} m", fontsize=9, ha="right", va="center", color="#1b1b1b")
+        ax.text(X1 + 0.3, yy(params["sy_top"] / 2), f"top zone: holds\n{params['mult']:g} times as much", fontsize=9, va="center", color="#1b1b1b", linespacing=1.1)
+        ax.text(X1 + 0.3, yy(params["d0"]), f"drains to streams\nabove {params['d0']:.0f} m", fontsize=9, va="center", color="#08519c", linespacing=1.1)
+        for key, xc, col in (("nov", X0 + 0.45, "#2171b5"), ("may", X0 + 0.95, "#c0601a")):
+            if key in params:
+                a_, b_ = params[key]
+                ax.plot([xc, xc], [yy(a_), yy(b_)], color=col, lw=5, solid_capstyle="butt")
+        if "nov" in params:
+            ax.text(X0 - 1.0, Y1 - 0.3, f"Model's water level over the years:\nNovember {params['nov'][0]:.0f} to {params['nov'][1]:.0f} m (blue),\nMay {params['may'][0]:.0f} to {params['may'][1]:.0f} m (orange)",
+                    fontsize=9, va="top", color="#1b1b1b", linespacing=1.15)
     W, H, dx, dy = 18.2, 6.4, 2.0, 1.2   # widened 31 Dec: room between the homes arrow and the stream
     ys = [0, 3.0, 5.7, H] if two else [0, 5.7, H]
     cols = ["#b9b3ac", "#e3d3b5", "#9c7a54"] if two else ["#e3d3b5", "#9c7a54"]
@@ -139,7 +175,7 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
     arrow((2.7, 7.55), (2.7, 12.0), f["soil_held"], GR); lab(3.75, 11.5, "Held in the soil, used by crops, trees and grass", f["soil_held"], ha="left", va="center")
     arrow((9.3, 6.85), (7.35, 6.85), f["Q"], BL)
     lab(5.9, 10.05, "Runs off to ponds and streams", f["Q"], ha="left", va="center"); lead((8.3, 9.6), (8.3, 7.1))
-    arrow((4.9, 7.2), (4.9, 8.9), f["ponds_evaporation"], BL); lab(5.3, 8.5, "Dries up", f["ponds_evaporation"], ha="left", va="center")
+    arrow((4.9, 7.2), (4.9, 8.9), f["ponds_evaporation"], BL); lab(5.3, 8.5, "Dries up", f["ponds_evaporation"] if f["ponds_evaporation"] >= 0.05 else "under\n0.1 mm", ha="left", va="center")   # narrow, so it clears the well label
     if two:
         ax.add_patch(Rectangle((11.65, ys[1] + 0.5), 0.5, H - ys[1] - 0.5, fc="white", ec="#333", lw=0.9))
         ax.add_patch(Rectangle((11.65, ys[1] + 0.5), 0.5, 0.75, fc="#9fcbe8", ec="none"))
