@@ -185,6 +185,7 @@ def main():
         print("one-store flag not set:", e)
     vol = ["P", "Q", "recharge", "green_et", "blue_shallow", "blue_deep", "blue_sw", "W1", "W2", "other_recharge",
            "channel", "return", "discharge", "lateral", "dS1", "dS2", "seepage", "tree_gw", "industry", "homes_animals", "gw_one"]
+    vol += [c for c in ("lateral_in", "lateral2") if c in T.columns]  # 31 Dec 2026: sideways flow in and out, not only net
     BY_COVER = "soil_crops" in T.columns
     if BY_COVER:
         vol += ["soil_crops", "soil_orchards", "soil_trees", "soil_other", "e_open"]

@@ -25,8 +25,12 @@ def flows(csv, vill):
     v = pd.read_csv(csv)
     x = v[v.vill_id == vill]
     area = x.area_ha.iloc[0]
-    a = x.groupby("year")[COLS].sum().mean() / area / 10
+    cols = COLS + [c for c in ("lateral_in", "lateral2") if c in x.columns]
+    a = x.groupby("year")[cols].sum().mean() / area / 10
     f = {k: float(v_) for k, v_ in a.items()}
+    if "lateral_in" in f:   # sideways flow: in from higher neighbours, out to lower ones (user, 31 Dec 2026)
+        f["lateral"] = f["lateral"] + f.get("lateral2", 0.0)
+        f["lat_in"], f["lat_out"] = f["lateral_in"], f["lateral_in"] - f["lateral"]
     f["area"] = float(area)
     f["name"] = str(x.vill_name.iloc[0]).title()
     f["seep_in"] = f["channel"] + f["seepage"] + f["other_recharge"] + f["return"]
@@ -164,8 +168,11 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
     arrow((0.8, 6.3), (0.8, wt + 0.45), f["recharge"], DB); lab(LX, 7.5, "Rain that sinks\nto groundwater", f["recharge"], ha="right", va="center"); lead((LX + 0.1, 7.2), (0.65, 6.15))
     arrow((5.3, 6.75), (5.3, wt + 0.45), f["seep_in"], DB); lab(LX, 5.6, "Seeps in from stream beds,\nponds, tanks and fields", f["seep_in"], ha="right", va="center"); lead((LX + 0.1, 5.6), (5.05, wt + 1.3))
     lat = f["lateral"]; ymid = (base + wt) / 2 if two else 1.7
+    n1 = lambda v: f"{v:,.0f}" if v >= 9.5 else f"{v:.1f}"
+    sums = (f"in {n1(f['lat_in'])} \u2212 out {n1(f['lat_out'])} = net {n1(abs(lat))} mm {'in' if lat >= 0 else 'out'}") if "lat_in" in f else None
     if lat >= 0:
-        arrow((-2.4, ymid), (0.8, ymid), lat, DB); lab(-2.6, ymid, "Sideways through the ground\nfrom neighbours (net)", lat, ha="right", va="center")
+        arrow((-2.4, ymid), (0.8, ymid), lat, DB)
+        lab(-2.6, ymid, "Sideways through the ground,\nfrom and to neighbours" if sums else "Sideways through the ground\nfrom neighbours (net)", sums or lat, big=lat >= BIG, ha="right", va="center")
     if two:
         arrow((1.6, ys[1] + 0.75), (1.6, ys[1] - 0.95), max(sum(f["leak"]) / 2, 0.1), DB)
         lo, hi = max(f["leak"][0], 0), max(f["leak"][1], 0)
@@ -194,7 +201,7 @@ def draw(f, out, two=True, rock1="weathered rock", rock2="cracks of hard rock", 
     lab(RX, 5.1, "Taken from streams and ponds to fields", f["src_surface"], ha="left", va="center"); lead((RX - 0.1, 5.1), (sx1 - 0.35, H - 0.75))
     lab(RX, 3.5, "Groundwater drains to the stream", f["discharge"], ha="left", va="center"); lead((RX - 0.1, 3.6), (sx0 + 0.3, sb - 0.05))
     if lat < 0:
-        arrow((W + dx - 0.6, 1.3 + dy), (RX - 0.3, 1.3 + dy), -lat, DB); lab(RX, 1.3 + dy - 0.6, "Sideways through the ground\nto neighbours (net)", -lat, ha="left", va="center")
+        arrow((W + dx - 0.6, 1.3 + dy), (RX - 0.3, 1.3 + dy), -lat, DB); lab(RX, 1.3 + dy - 0.6, "Sideways through the ground,\nfrom and to neighbours" if sums else "Sideways through the ground\nto neighbours (net)", sums or -lat, big=-lat >= BIG, ha="left", va="center")
     # ---- what is held
     word = lambda d: f"{'gains' if d >= 0 else 'loses'} {abs(d):.0f} mm a year"
     if two:

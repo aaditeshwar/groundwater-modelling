@@ -1412,6 +1412,12 @@ def simulate(D, p, keep=False):
                 np.add.at(lat, D.ia, qv / A[D.ia] * 1000)
                 np.add.at(lat, D.ib, -qv / A[D.ib] * 1000)
                 lat = np.nan_to_num(lat)
+                # lateral_in (31 Dec 2026, an output only): the sideways flow that comes in from neighbours standing
+                # higher, shallow and deep together, so that pictures can show incoming - outgoing = net
+                # (outgoing = lateral_in - lateral - lateral2)
+                lin = np.zeros(n)
+                np.add.at(lin, D.ia, np.maximum(qv, 0) / A[D.ia] * 1000)
+                np.add.at(lin, D.ib, np.maximum(-qv, 0) / A[D.ib] * 1000)
                 lat2 = np.zeros(n)
                 if DEEP_LAT:
                     h2 = D.elev - d2
@@ -1425,6 +1431,9 @@ def simulate(D, p, keep=False):
                     np.add.at(lat2, D.ia, qv2 / A[D.ia] * 1000)
                     np.add.at(lat2, D.ib, -qv2 / A[D.ib] * 1000)
                     lat2 = np.nan_to_num(lat2)
+                    np.add.at(lin, D.ia, np.maximum(qv2, 0) / A[D.ia] * 1000)
+                    np.add.at(lin, D.ib, np.maximum(-qv2, 0) / A[D.ib] * 1000)
+                lin = np.nan_to_num(lin)
                 Dis = fr * p["k"] * p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0) ** p["b"]
                 if DIS_CAP and s > 0:
                     Dis = np.minimum(Dis, D.dis_cap * DAYS[s] * fr * (2.0 if RECESSION else 1.0))
@@ -1552,7 +1561,8 @@ def simulate(D, p, keep=False):
                 for k_, v_ in (("recharge", R), ("recharge2", R2), ("channel", chan), ("return", RET[s] * W), ("W1", W1),
                                ("W2", W2), ("discharge", Dis), ("leakage", L), ("lateral", lat), ("lateral2", lat2),
                                ("shortfall1", sf1), ("shortfall2", sf2), ("spill", spq), ("dS1", dS1), ("dS2", dS2),
-                               ("seepage", seep), ("tree_gw", tg), ("dqin", dqin), ("other_recharge", ro_)):
+                               ("seepage", seep), ("tree_gw", tg), ("dqin", dqin), ("other_recharge", ro_),
+                               ("lateral_in", lin)):
                     acc[k_] = acc.get(k_, 0.0) + v_
                 d1, d2 = nd1, nd2
             dd1[:, yi, s], dd2[:, yi, s] = d1 - d1s, d2 - d2s
@@ -1566,6 +1576,7 @@ def simulate(D, p, keep=False):
                                                                       "leakage", "lateral", "lateral2", "shortfall1",
                                                                       "shortfall2", "spill", "dS1", "dS2")},
                                            "dtw1": d1, "dtw2": d2, "seepage": acc["seepage"], "tree_gw": acc["tree_gw"],
+                                           "lateral_in": acc["lateral_in"],
                                            "industry": D.ind1[:, s] + D.ind2[:, s],
                                            "homes_animals": D.pa1[:, yi, s] + D.pa2[:, yi, s], "sy1": p["sy1"],
                                            "dqin": acc["dqin"],
