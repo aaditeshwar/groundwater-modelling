@@ -157,6 +157,17 @@ def main(p_over=None):
             return None
         last = set(range(max(len(seq) - len(YEARS0), 0), len(seq)))
         rows = []
+        # baseline stream flow into each MWS = upstream runoff (D.qin) + the groundwater drainage of the MWS above,
+        # less what seeps from their channels, carried down the graph as the scenario's change is (dqin); without
+        # the drainage part the base is too small and the share too large (NFS agent, 31 Dec 2026)
+        routed = None
+        try:
+            bl = b[b.step.isin(last)]
+            pv = bl.assign(net=bl.discharge - bl.channel).pivot_table(index="uid", columns=["step", "season"], values="net").reindex(D.uids)
+            if not pv.isna().any().any():
+                routed = sum(D.route_M @ D.route_lu.solve(pv[c_].values) for c_ in pv.columns) / len(last)
+        except Exception as e_:  # noqa: BLE001
+            print("baseline drainage not routed:", e_)
         for k, j in enumerate(chain, 1):
             uj = D.uids[j]
             bb, ss = b[(b.uid == uj) & b.step.isin(last)], s[(s.uid == uj) & s.step.isin(last)]
@@ -167,8 +178,10 @@ def main(p_over=None):
                     / len(last) * D.area[j] * 10 for se in "KRZ"}
             # the stream flow that comes into this MWS from upstream without the change (m3 a year, mean over the
             # years of the last cycle), so that the loss can be read as a share of it (31 Dec 2026)
-            base_in = float(np.mean([D.qin[j, seq[t_], :].sum() for t_ in last])) * D.area[j] * 10
+            base_in = (float(np.mean([D.qin[j, seq[t_], :].sum() for t_ in last])) +
+                       (float(routed[j]) if routed is not None else 0.0)) * D.area[j] * 10
             rows.append(dict(case=label, k=k, uid=uj, region=D.region[j], inflow_base_m3_yr=base_in,
+                             inflow_base_kind="runoff and drainage" if routed is not None else "runoff only",
                              inflow_change_pct=(100 * dflow / base_in if base_in > 0 else np.nan), **by_s, **by_c,
                              dtw1_may=(sz.dtw1 - bz.dtw1).mean(),
                              dtw2_may=(sz.dtw2 - bz.dtw2).mean(), inflow_change_m3_yr=dflow,
