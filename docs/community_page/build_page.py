@@ -590,21 +590,30 @@ def years_text(k, h):
     return h
 BAS = [(k, n, v, years_text(k, h)) for k, n, v, h in BAS]
 def gaugemap(k, h):
-    """Area tab (user, 31 Dec): the river gauges of the basin and what the model did with each. Krishna so far."""
-    T = {'kru': ('Krishna', 59, 18, 12, 23, 6,
-                 'Two gauges inside the upper Krishna (ringed) were also used directly when the model was fitted. Their winter and summer readings are zero flow; '
-                 'both are seasonal stations, and it is not yet confirmed that they record through the dry season.')}
+    """Area tab (user, 31 Dec): the river gauges of the basin and what the model did with each."""
+    KR = ('Map of the Krishna basin with its main rivers and 59 river gauges. 18 gauges, drawn as blue circles, taught the model how fast groundwater drains to rivers. '
+          '12, orange squares, were left out because their flow pattern shows regulation by dams; 23, yellow triangles, because over 80 per cent of their catchment lies above dams; '
+          '6, grey crosses, for too little usable data or a poor match.',
+          'How fast groundwater drains to rivers cannot be seen in wells; the model learns it from river gauges. Most gauges sit below dams, where the flow is set by releases and not by the ground, '
+          'so only 18 of 59 could be used. ')
+    def other(river, n, cmp_, dams, rest):
+        one = 'one passed' if cmp_ == 1 else '%d passed' % cmp_
+        return ('Map of the %s basin with its main rivers and %d river gauges: %s the checks and %s compared with the model (green diamonds), %d lie below dams (yellow triangles) and %d were not used (grey crosses).'
+                % (river, n, one, 'was' if cmp_ == 1 else 'were', dams, rest),
+                'How fast groundwater drains to rivers cannot be seen in wells; the model learnt it from 18 river gauges of the Krishna basin and uses that rule here. '
+                'Of the %d gauges of the %s basin, %s the checks; %s compared with the model afterwards but not used to fit it. %d lie below dams, where the flow is set by releases and not by the ground.'
+                % (n, river, one, 'it was' if cmp_ == 1 else 'they were', dams))
+    T = {'kru': (KR[0], KR[1] + 'Two gauges inside the upper Krishna (ringed) were also used directly when the model was fitted. Their winter and summer readings are zero flow; '
+                 'both are seasonal stations, and it is not yet confirmed that they record through the dry season.'),
+         'bhu': (KR[0], KR[1] + 'No gauge was used directly in fitting the upper Bhima.'),
+         'tuu': (KR[0], KR[1] + 'Three gauges on the Tungabhadra (ringed) were compared with the model afterwards, but not used to fit it.'),
+         'tau': other('Tapi', 7, 3, 3, 1), 'cau': other('Cauvery', 18, 4, 8, 6), 'mau': other('Mahanadi', 22, 1, 13, 8), 'wei': other('Godavari', 30, 1, 18, 11)}
     if k not in T: return h
-    nm, n, a, b, c, d, extra = T[k]
+    alt, cap = T[k]
     anchor = '</figure></div></div>\n</section>\n<section class="stack" id="p-questions">'
     if h.count(anchor) != 1: print('MISS gaugemap', k, h.count(anchor)); return h
-    fig = ('</figure></div></div>\n<div class="panel"><h2>The river gauges behind the model</h2><div class="row wide"><figure class="step"><img class="zoom" src="fig_gauges_%s.png" '
-           'alt="Map of the %s basin with its main rivers and %d river gauges. %d gauges, drawn as blue circles, taught the model how fast groundwater drains to rivers. '
-           '%d, orange squares, were left out because their flow pattern shows regulation by dams; %d, yellow triangles, because over 80 per cent of their catchment lies above dams; '
-           '%d, grey crosses, for too little usable data or a poor match." loading="lazy">'
-           '<figcaption><b>Which river gauges taught the model.</b> How fast groundwater drains to rivers cannot be seen in wells; the model learns it from river gauges. '
-           'Most gauges sit below dams, where the flow is set by releases and not by the ground, so only %d of %d could be used. %s</figcaption></figure></div></div>\n'
-           '</section>\n<section class="stack" id="p-questions">') % (k, nm, n, a, b, c, d, a, n, extra)
+    fig = ('</figure></div></div>\n<div class="panel"><h2>The river gauges behind the model</h2><div class="row wide"><figure class="step"><img class="zoom" src="fig_gauges_%s.png" alt="%s" loading="lazy">'
+           '<figcaption><b>Which river gauges taught the model.</b> %s</figcaption></figure></div></div>\n</section>\n<section class="stack" id="p-questions">') % (k, alt, cap)
     return h.replace(anchor, fig)
 BAS = [(k, n, v, gaugemap(k, h)) for k, n, v, h in BAS]
 BAS = [(k, n, v, bwtag(breakeven_open(k, _RUN[k], h), _RUN[k]) if k in _RUN else h) for k, n, v, h in BAS]
