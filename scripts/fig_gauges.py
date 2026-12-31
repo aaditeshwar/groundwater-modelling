@@ -27,7 +27,7 @@ STYLE = {"prior": ("Taught the model how fast groundwater drains to rivers", "#0
          "other": ("Left out: too little usable data, or a poor match", "#7f7f7f", "X")}
 
 
-def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=None, label_at=(-1.3, 1.5), compared_only=False):
+def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=None, label_at=(-1.3, 1.5), compared_only=False, ring_label="Also used directly in the fit"):
     G = str(folder).rstrip("/") + "/"
     g = pd.read_csv(G + f"basin_{code}_gauges_mws.csv")
     # compared_only: the fit gave the gauges no weight (basins outside the Krishna): they are a category of their own,
@@ -45,6 +45,9 @@ def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=Non
                 for c, s in zip(g.stationCode, g.share_above_dams)]
     if compared_only:
         fit = set()
+    ST = dict(STYLE)
+    if compared_only:   # outside the Krishna the gauges beyond the part studied were never judged one by one
+        ST["other"] = ("Not used: outside the part studied, too little usable data, or a poor match", "#7f7f7f", "X")
     o = gpd.read_file(G + "outline.geojson"); riv = gpd.read_file(G + "rivers.geojson")
     sub, bas = o[o.layer == "sub"], o[o.layer == "basin"]
     x, y = g.river_lon.fillna(g.longitude), g.river_lat.fillna(g.latitude)
@@ -55,7 +58,7 @@ def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=Non
         if len(r):
             r.plot(ax=ax, color="#5b9bd5", lw=lw, alpha=0.85)
     sz = 14 + 1.1 * np.sqrt(g.raster_catch_km2.clip(lower=50))
-    for c, (lab, col, mk) in STYLE.items():
+    for c, (lab, col, mk) in ST.items():
         k = g.cat == c
         ax.scatter(x[k], y[k], s=sz[k], marker=mk, fc=col, ec="white", lw=0.7, zorder=4)
     k = g.stationCode.isin(fit)
@@ -66,9 +69,9 @@ def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=Non
     b = sub.total_bounds
     ax.annotate(sub_name, ((b[0] + b[2]) / 2, b[3] - 0.15), xytext=(b[0] + label_at[0], b[3] + label_at[1] - 1.0), fontsize=10, color="#1f4e79", fontweight="bold",
                 arrowprops=dict(arrowstyle="-", color="#1f4e79", lw=0.8))
-    h = [Line2D([], [], marker=mk, ls="", mfc=col, mec="white", ms=9, label=f"{lab} ({int((g.cat == c).sum())})") for c, (lab, col, mk) in STYLE.items() if (g.cat == c).any()]
+    h = [Line2D([], [], marker=mk, ls="", mfc=col, mec="white", ms=9, label=f"{lab} ({int((g.cat == c).sum())})") for c, (lab, col, mk) in ST.items() if (g.cat == c).any()]
     if k.any():
-        h.append(Line2D([], [], marker="o", ls="", mfc="none", mec="#111", mew=1.6, ms=13, label=f"Also used directly in the fit ({int(k.sum())})"))
+        h.append(Line2D([], [], marker="o", ls="", mfc="none", mec="#111", mew=1.6, ms=13, label=f"{ring_label} ({int(k.sum())})"))
     h.append(Line2D([], [], ls="", label="A bigger marker means a bigger catchment."))
     fig.legend(handles=h, loc="outside lower center", ncols=1, frameon=False, fontsize=10)
     ax.set_title(f"River gauges of the {basin_name} basin, and what the model did with each", loc="left", fontsize=11)
