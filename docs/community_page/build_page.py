@@ -396,4 +396,6 @@ def smaller(t):
     return re.sub(r'clamp\(20px,3vw,26px\)', 'clamp(18px,2.6vw,23px)', t)
 i = out.index('<script>\nconst BAR=')
 out = smaller(out[:i]) + out[i:]
+# 31 Dec 2026 (user): the 'Draft for discussion' banner is removed from every basin
+out, _nd = re.subn(r'<p class="draft">.*?</p>\s*', '', out, flags=re.S); print('draft banners removed', _nd)
 open('index.html', 'w').write(out); print(len(out))
