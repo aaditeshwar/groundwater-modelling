@@ -39,6 +39,7 @@ meta = json.loads((DIR / f"query_{NAME}.json").read_text())
 # bore=0 (31 Dec 2026): draw open wells only; for places where the borewell answers failed their test, the page shows
 # this picture by default and the full one behind a switch
 NOBORE = dict(x.split("=", 1) for x in sys.argv[1:] if "=" in x).get("bore") == "0"
+HR_ORIG = bool(meta["hard_rock"])
 if NOBORE:
     meta["hard_rock"] = False
 UC = meta["usecase"]
@@ -164,12 +165,15 @@ elif UC == "U3":
     shades = ["#fc9272", "#ef3b2c", "#99000d"]
     for k, (dr, nm) in enumerate(pairs):
         n = dr.count(",") + 1
-        if "gap_p10" in t:
+        # the query's gap percentiles are for its own column (borewells in hard rock): with bore=0 in hard rock the
+        # open-well line is the best fit's difference, without a band
+        own = not (NOBORE and HR_ORIG)
+        if "gap_p10" in t and own:
             g = t[t.case == dr].set_index("step")
             ax.fill_between(g.index + 1, g.gap_p10, g.gap_p90, color=shades[min(k, 2)], alpha=0.18, linewidth=0)
         # the line is the middle of the settings where the query has them (as in U1): the best fit can sit at one
         # edge of a lopsided range and would read as the best case
-        yv = t[t.case == dr].set_index("step").gap_p50.reindex(w.index) if "gap_p50" in t else w[dr] - w[nm]
+        yv = t[t.case == dr].set_index("step").gap_p50.reindex(w.index) if ("gap_p50" in t and own) else w[dr] - w[nm]
         ax.plot(w.index + 1, yv, "-o", ms=3, lw=1.5, color=shades[min(k, 2)],
                 label=f"{n} drought year{'s' if n > 1 else ''} in a row")
     ax.axhline(0, color=GREY, lw=0.8)
@@ -179,7 +183,8 @@ elif UC == "U3":
     dyr = pairs[0][0].replace("droughts ", "").split(",")[0] if pairs else ""
     note = (f"Drought: the kharif of {dyr}, repeated; compared with the same years with a normal monsoon instead."
             + (f" Line: middle of {meta.get('sets', 40)} equally good model settings; shaded: their range "
-               f"(10th-90th percentile)." if "gap_p10" in t else ""))
+               f"(10th-90th percentile)." if ("gap_p10" in t and not (NOBORE and HR_ORIG)) else
+               " Best estimate only." if (NOBORE and HR_ORIG) else ""))
 elif UC in ("U4", "U6"):
     # One panel per scenario, the same scale in all. The level is drawn as a change (down = the water level falls),
     # against years counted from the start of the change: the rain of 2017-24 is replayed several times over to see
