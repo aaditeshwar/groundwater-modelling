@@ -289,13 +289,12 @@ def main(p_over=None):
         # skip_years=2017 (31 Dec 2026, default off): as in 97, a year whose kharif inputs are incomplete (2017 lacks
         # June) cannot be chosen as the drought or the normal year
         SKIP = [YEARS0.index(int(y)) for y in ARGS.get("skip_years", "").split(",") if y.strip() and int(y) in YEARS0]
-        if SKIP:
-            D.kratio = np.array(D.kratio, dtype=float)
-            D.kratio[:, SKIP] = np.nan
-        kr = np.nanmedian(D.kratio, axis=0)
+        KP = np.array(D.kratio, dtype=float)   # a copy used only to choose the years: D.kratio also sets each year's pumping
+        KP[:, SKIP] = np.nan
+        kr = np.nanmedian(KP, axis=0)
         # local=1 (default, 2026-12-29): the drought and the normal year are this MWS's own driest and most normal
         # kharif, as on the drought map (97); local=0 gives the basin's (2023 and 2024 in the upper Krishna)
-        kru = np.asarray(D.kratio[i], dtype=float)
+        kru = KP[i]
         if ARGS.get("local", "1") != "0" and np.isfinite(kru).sum() >= 3:
             kr = np.where(np.isfinite(kru), kru, np.nan)
         dry = int(np.nanargmin(kr))

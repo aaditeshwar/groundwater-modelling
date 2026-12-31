@@ -144,11 +144,11 @@ def layer_drought(D, p, xy):
     # the drought or the normal year. WHY: the fortnightly inputs start on 1 July 2017, so the 2017 kharif lacks
     # June and its ratio to normal is too low; it was chosen as "driest" for 10-66% of MWS in five of six basins.
     SKIP = [YEARS0.index(int(y)) for y in ARGS.get("skip_years", "").split(",") if y.strip() and int(y) in YEARS0]
+    KP = np.array(D.kratio, dtype=float)   # a copy used only to choose the years: D.kratio also sets each year's pumping (PUMP_YEAR)
     if SKIP:
-        D.kratio = np.array(D.kratio, dtype=float)
-        D.kratio[:, SKIP] = np.nan
+        KP[:, SKIP] = np.nan
         log(f"skip_years: {[YEARS0[k] for k in SKIP]} cannot be the drought or the normal year")
-    kr = np.nanmedian(D.kratio, axis=0)
+    kr = np.nanmedian(KP, axis=0)
     dry, mid = int(np.nanargmin(kr)), int(np.nanargmin(np.abs(kr - 1.0)))
     before = [YEARS0.index(y) for y in (2017, 2018, 2019, 2020) if y in YEARS0]
     log(f"driest kharif {YEARS0[dry]} (basin median {kr[dry]:.2f} of normal), reference {YEARS0[mid]} "
@@ -167,7 +167,7 @@ def layer_drought(D, p, xy):
     LOCAL = ARGS.get("local", "1") == "1"  # default since 2026-12-28 (local=0: one pair of years for the basin)
     saved_all, dry_i, mid_i = {}, None, None
     if LOCAL:
-        kra = np.where(np.isfinite(D.kratio), D.kratio, np.nan)
+        kra = np.where(np.isfinite(KP), KP, np.nan)
         dry_i = np.where(np.isfinite(kra).any(axis=1), np.nanargmin(np.where(np.isfinite(kra), kra, np.inf), axis=1), dry)
         mid_i = np.where(np.isfinite(kra).any(axis=1), np.nanargmin(np.where(np.isfinite(kra), np.abs(kra - 1.0), np.inf), axis=1), mid)
         rows = np.arange(D.n)
