@@ -36,6 +36,11 @@ ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
 DIR = Path(ARGS.get("dir", ROOT / "data" / "processed"))
 t = pd.read_csv(DIR / f"query_{NAME}.csv")
 meta = json.loads((DIR / f"query_{NAME}.json").read_text())
+# bore=0 (31 Dec 2026): draw open wells only; for places where the borewell answers failed their test, the page shows
+# this picture by default and the full one behind a switch
+NOBORE = dict(x.split("=", 1) for x in sys.argv[1:] if "=" in x).get("bore") == "0"
+if NOBORE:
+    meta["hard_rock"] = False
 UC = meta["usecase"]
 OUT = Path(ARGS.get("out", ROOT / "docs" / "figures" / f"fig_query_{NAME}.png"))
 MULTI = UC in ("U4", "U6") and len(NAMES) >= 1
@@ -188,6 +193,8 @@ elif UC in ("U4", "U6"):
         a = axs[k // NCOL, k % NCOL]
         tk = pd.read_csv(DIR / f"query_{nm}.csv")
         mk = json.loads((DIR / f"query_{nm}.json").read_text())
+        if NOBORE:
+            mk["hard_rock"] = False
         tk = tk[tk["where"] == "MWS"] if "where" in tk else tk
         yr = np.arange(1, len(tk) + 1)
         # years=...: a chosen sequence of water years (a drought run, say), not the record replayed; then the years

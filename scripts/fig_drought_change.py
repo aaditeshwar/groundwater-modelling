@@ -45,6 +45,9 @@ ONE = all(abs(alone[n]["dtw1"] - alone[n]["dtw2"]) < 1e-6 for n in range(4)) and
     all(abs(ADD[k][n]["dtw1"] - ADD[k][n]["dtw2"]) < 1e-6 for k in ADD for n in range(4))
 if ONE:
     ROWS = [("dtw1", "Water level (open wells and borewells)", "#2171b5")]
+NOBORE = ARGS.get("bore") == "0"  # open wells only (the borewell answers failed their test in this basin)
+if NOBORE and not ONE:
+    ROWS = ROWS[:1]
 # one row per change, open wells and borewells side by side (2026-12-27: wider than tall, type the size of the other
 # figures of the cards)
 fig, axs = plt.subplots(len(CH), len(ROWS), figsize=(8.6 if len(ROWS) == 2 else 5.0, 3.2 * len(CH) + 0.5), sharey="row", squeeze=False)
@@ -74,7 +77,7 @@ fig.suptitle(ARGS.get("title", "Droughts and a change together: how much deeper 
              fontsize=11.5)
 from matplotlib.patches import Patch  # noqa: E402
 fig.tight_layout()
-H = [Patch(color="#b8c2c7", label="the droughts alone")] + ([Patch(color="#2171b5", label="added by the change")] if ONE else
+H = [Patch(color="#b8c2c7", label="the droughts alone")] + ([Patch(color="#2171b5", label="added by the change" + ("" if ONE else " (open wells)"))] if ONE or NOBORE else
      [Patch(color="#2171b5", label="added by the change (open wells)"), Patch(color="#b2182b", label="added by the change (borewells)")])
 fig.legend(handles=H, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncols=len(H), fontsize=9)
 fig.savefig(OUT, dpi=220, bbox_inches="tight")

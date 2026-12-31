@@ -173,6 +173,9 @@ def main():
     ap.add_argument("--combine-only", action="store_true")
     ap.add_argument("--pilots", help="tehsil list (overrides PILOTS_FILE)")
     ap.add_argument("--uids", help="file of MWS uids to fetch (overrides SUBBASIN_UIDS)")
+    ap.add_argument("--fields", default="et,runoff,precipitation",
+                    help="fields asked of get_mws_data (the API also serves ndvi_crop, ndvi_shrub, ndvi_tree); use with "
+                         "--out-dir so that replies with other fields are kept apart from the fortnightly ones")
     ap.add_argument("--out-dir", help="raw reply folder (default data/raw/core_stack/mws_fortnight)")
     ap.add_argument("--combine-out", help="combined table (default data/interim/mws_fortnight_pilots.csv.gz)")
     ap.add_argument("--reuse-from", help="another raw reply folder: a reply already there is copied, not fetched")
@@ -245,7 +248,7 @@ def main():
                 pairs = [GOOD[(di, te)]] + [x for x in pairs if x != GOOD[(di, te)]]
             for di_, te_ in pairs:
                 body, err = get("get_mws_data", {"state": st, "district": di_, "tehsil": te_, "mws_id": m["uid"],
-                                                 "fields": "et,runoff,precipitation"}, a.key_file)
+                                                 "fields": a.fields}, a.key_file)
                 if err != "HTTP 404":
                     if not err:
                         GOOD[(di, te)] = (di_, te_)

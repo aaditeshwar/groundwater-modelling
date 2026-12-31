@@ -28,6 +28,17 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = sys.argv[1].split(",")
 ARGS = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
+
+
+def KINDS(g0, g1):
+    """kinds of well drawn: both; open wells only with bore=0 (borewell answers failed their test there); one bar
+    called 'wells' where the place has one store, so that the two levels are the same series (31 Dec 2026)"""
+    if ARGS.get("bore") == "0":
+        return [("dtw1_may", SH, "open wells")]
+    same = np.allclose(g0.dtw1_may.values, g0.dtw2_may.values, atol=1e-9) and \
+        np.allclose(np.nan_to_num(g1.dtw1_may.values), np.nan_to_num(g1.dtw2_may.values), atol=1e-9)
+    return [("dtw1_may", SH, "wells")] if same else [("dtw2_may", DP, "borewells"), ("dtw1_may", SH, "open wells")]
+
 DIR = Path(ARGS.get("dir", ROOT / "data" / "processed"))
 LABELS = ARGS.get("labels", "|".join(NAMES)).split("|")
 OUT = Path(ARGS.get("out", ROOT / "docs" / "figures" / f"fig_reach_{NAMES[0]}.png"))
@@ -71,7 +82,7 @@ for row, (name, lab) in enumerate(zip(NAMES, LABELS)):
     ypos, ylab = [], []
     top = 0.0
     for r_i, r in enumerate(g0.index):
-        for k, (col, c, nm) in enumerate([("dtw2_may", DP, "borewells"), ("dtw1_may", SH, "open wells")]):
+        for k, (col, c, nm) in enumerate(KINDS(g0, g1)):
             p0 = g0.loc[r, col]
             p1 = g1[col].reindex(g0.index).loc[r]
             big = p1 if abs(np.nan_to_num(p1)) > abs(p0) else p0
