@@ -481,16 +481,16 @@ ugo_all = alluvium_tab(DU + 'village_mws_view_Hadiya.json',
  'about 2,600 hectares', 'Ganga', 2023, 2024, DU + 'card_facts_UGO_A4_1_12_233512.json', 'ugo')
 
 # ---- Upper Krishna on the final fit E34a3 (30 Dec 2026); built last, the other basins are made from `base`
-DK = '/mnt/user-data/uploads/z/gw-kru/final/data/processed/'
+DK = '/mnt/user-data/uploads/z/gw-kru/final_f1/data/processed/'   # 1 Jan 2027: refit KRU_F1_3 (no direct gauge targets)
 VK = json.load(open(DK + 'village_mws_view_Ramdurg.json'))
 for _v in VK['villages'].values(): _v['name'] = _v['name'].title()
 kru = re.sub(r'<script type="application/json" id="vm-data">.*?</script>',
              lambda m: '<script type="application/json" id="vm-data">' + json.dumps(VK, separators=(',', ':')) + '</script>', base, flags=re.S)
-for a, b in [('_e30a3.png', '_e34a3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_kru_e34a3.png'),
+for a, b in [('_e30a3.png', '_kru_f1_3.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_kru.png'),
              ('fig_region_maps_kru.png', 'fig_region_maps_kru_imd.png'), ('fig_region_rain_kru.png', 'fig_region_rain_kru_imd.png')]:
     kru = rep(kru, a, b)
 RK = [
- ("The pictures were redrawn on 28 December 2026 after the model was corrected.", "The pictures were redrawn on 30 December 2026 on the final version of the model, which uses rain-gauge rain throughout."),
+ ("The pictures were redrawn on 28 December 2026 after the model was corrected.", "The pictures were redrawn on 1 January 2027 after the model was fitted again without two river gauges whose dry-season readings could not be trusted."),
  ("Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 410 and 870 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 440 millimetres.",
   "Bars of the rain of each year from 2017-18 to 2024-25 in this micro-watershed, between about 280 and 940 millimetres. The monsoons of 2018 and 2023 were drought monsoons, more than a quarter below the average monsoon of about 500 millimetres."),
  ("A usual monsoon (June to October) brings about 440 mm here.", "A usual monsoon (June to October) brings about 500 mm here."),
@@ -502,7 +502,7 @@ RK = [
  ("water here about 1 centimetre higher, neighbours unchanged", "water here a few centimetres higher, neighbours unchanged"),
  ("Open wells are off by about 3.5 metres and borewells by about 6 metres for the change over a season.", "Open wells are off by about 3 metres and borewells by about 6 metres for the change over a season."),
  ("but about one micro-watershed in twelve still fills to the surface in most wet years, mostly where canals and tanks feed the ground.", "but about one micro-watershed in fifteen still fills to the surface in most wet years."),
- ("(model version E30a3, 29 December 2026)", "(model version E34a3, 30 December 2026)"),
+ ("(model version E30a3, 29 December 2026)", "(model version KRU_F1_3, 1 January 2027)"),
  ("Open-well depths were off by about 3.5 metres, and borewell depths by about 6 metres", "Open-well depths were off by about 3 metres, and borewell depths by about 6 metres"),
 ]
 for a, b in RK:
@@ -510,7 +510,7 @@ for a, b in RK:
     kru = kru.replace(a, b)
 for w in ('e30a3', 'E30a3', 'Being corrected', '440 mm'):
     if w in kru: print('LEFT KRU', w, kru.count(w))
-facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_E34a3_18_44157.json')), separators=(',', ':')) + '</script>'
+facts_kru = '<script type="application/json" id="facts">' + json.dumps(json.load(open(DK + 'card_facts_KRU_F1_3_18_44157.json')), separators=(',', ':')) + '</script>'
 DW = '/mnt/user-data/uploads/z/gw-wei/final/data/processed/'
 wei_all = mk_withheld('wei',
  [('_e30a3.png', '_wei_a2_2.png'), ('fig_uc_u3_years.png', 'fig_uc_u3_years_wei.png'), ('_kru.png', '_wei.png'), ('locator_18_44157', 'locator_4_105500')],
@@ -714,7 +714,7 @@ import os, pandas as pd
 # U1 (user, 31 Dec): how well the rise and fall between seasons is predicted, beside the depth. From each main fit's
 # <run>_perf_by_region.csv (wells in districts left out in turn), regions weighted by their number of changes:
 # (observed swing m, modelled swing m, r of changes, error m, error if no change were assumed m) for open wells, borewells
-SWING = {'kru': ((5.3, 4.5, 0.63, 3.21, 4.11), (8.1, 5.1, 0.45, 6.21, 7.06)), 'bhu': ((7.6, 6.8, 0.80, 2.97, 4.87), (10.9, 4.0, 0.43, 7.13, 8.64)),
+SWING = {'kru': ((5.3, 4.4, 0.64, 3.11, 4.06), (8.1, 4.6, 0.42, 6.01, 6.59)), 'bhu': ((7.6, 6.8, 0.80, 2.97, 4.87), (10.9, 4.0, 0.43, 7.13, 8.64)),
          'tuu': ((4.6, 4.1, 0.64, 2.90, 3.78), (9.7, 7.2, 0.30, 8.83, 7.46)), 'tau': ((7.5, 5.8, 0.63, 4.00, 5.39), (5.3, 0.3, 0.12, 5.35, 5.34)),
          'cau': ((5.3, 4.7, 0.66, 3.08, 4.14), (8.4, 3.8, 0.24, 7.20, 7.47)), 'mau': ((6.7, 5.0, 0.61, 3.76, 4.69), (14.2, 7.0, 0.44, 8.09, 9.64)), 'wei': ((7.3, 5.4, 0.68, 3.62, 4.92), (9.0, -0.1, -0.13, 7.09, 7.05)), 'gom': ((4.2, 3.2, 0.82, 1.49, 2.53), (0, 0, 0, 0, 0)), 'ugo': ((4.0, 3.0, 0.63, 2.32, 2.76), (0, 0, 0, 0, 0))}
 def swing(k, h):
@@ -742,7 +742,7 @@ def twographs(k, run, h, hide):
         h, c = re.subn(r'<img src="fig_uc_%s_%s\.png"([^>]*)>' % (re.escape(u), re.escape(run)), f, h); n += c
     print('two pictures', k, n)
     return h
-_TWO = {'kru': ('e34a3', False), 'tuu': ('tuu_t10_1', False), 'bhu': ('bhu_b10_3', True), 'tau': ('tau_u4_3', True), 'cau': ('cau_e2_2', True), 'wei': ('wei_a2_2', True)}
+_TWO = {'kru': ('kru_f1_3', False), 'tuu': ('tuu_t10_1', False), 'bhu': ('bhu_b10_3', True), 'tau': ('tau_u4_3', True), 'cau': ('cau_e2_2', True), 'wei': ('wei_a2_2', True)}
 _RUN = {'bhu': 'bhu_b10_3', 'tau': 'tau_u4_3', 'cau': 'cau_e2_2', 'wei': 'wei_a2_2'}
 def years_text(k, h):
     """31 Dec: the drought and the normal year of each basin's example, as the replays use them after 2017 was barred
@@ -772,8 +772,8 @@ def gaugemap(k, h):
                 'How fast groundwater drains to rivers cannot be seen in wells; the model learnt it from 18 river gauges of the Krishna basin and uses that rule here. '
                 'Of the %d gauges of the %s basin, %s the checks; %s compared with the model afterwards but not used to fit it. %d lie below dams, where the flow is set by releases and not by the ground.'
                 % (n, river, one, 'it was' if cmp_ == 1 else 'they were', dams))
-    T = {'kru': (KR[0], KR[1] + 'Two gauges inside the upper Krishna (ringed) were also used directly when the model was fitted. Their winter and summer readings are zero flow; '
-                 'both are seasonal stations, and it is not yet confirmed that they record through the dry season.'),
+    T = {'kru': (KR[0], KR[1] + 'No gauge is used directly in fitting the upper Krishna. Until 1 January 2027 two seasonal stations inside it were; their dry-season readings were all zero, '
+                 'which most likely means the station was closed, and they made the model drain far too little groundwater to streams above them.'),
          'bhu': (KR[0], KR[1] + 'No gauge was used directly in fitting the upper Bhima.'),
          'tuu': (KR[0], KR[1] + 'Three gauges on the Tungabhadra (ringed) were compared with the model afterwards, but not used to fit it.'),
          'tau': other('Tapi', 7, 3, 3, 1), 'cau': other('Cauvery', 18, 4, 8, 6), 'mau': other('Mahanadi', 22, 1, 13, 8), 'wei': other('Godavari', 30, 1, 18, 11)}
