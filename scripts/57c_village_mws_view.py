@@ -96,6 +96,9 @@ def main():
     cols = COLS
     sheet = pd.read_csv(ROOT / "data" / "processed" / f"village_balance_{TEHSIL}.csv")
     uids = sorted(set(ov[ov.vill_id.isin(vills)].uid))
+    if not uids:  # an empty list makes the SQL "uid IN ()", which the driver refuses with no hint of the cause
+        sys.exit(f"57c: no village of {TEHSIL} overlaps MWS {ARGS.get('mws')} by 5% or more "
+                 f"({int((ov.uid == ARGS.get('mws')).sum())} rows for it in mws_villages.csv): wrong tehsil for this MWS, or pass vills=")
     mp = pyogrio.read_dataframe(Path(settings.ACT4D_ROOT) / "base_layers" / "Microwatershed_v2_with_details.fgb",
                                 where=gisutil.where_in(uids), columns=["uid"]).to_crs(4326).set_index("uid")
     area = ov.drop_duplicates("uid").set_index("uid").mws_area_ha

@@ -250,7 +250,7 @@ def main():
     i = pick_mws(D)
     u = D.uids[i]
     r1, r2 = rings(D, i)
-    hr = D.cls[i] == "hard_rock"
+    hr = bool(getattr(D, "two", D.cls == "hard_rock")[i])  # two stores (hard rock; alluvium too under ALLUVIUM_TWO): borewells read and draw from the deeper one
     print(f"scenario MWS {u}: {D.region[i]}, {D.area[i]:.0f} ha, tehsil {D.tehsil[i]}, {len(r1)} neighbours "
           f"(+{len(r2)} in ring 2); draws from the {'deep' if hr else 'single'} store", flush=True)
     base_seq = list(range(len(YEARS0))) * CYCLES

@@ -198,7 +198,7 @@ def layer_drought(D, p, xy):
         getattr(D, name)[:, dry] = v0
     for name, v0 in saved_all.items():
         s95.year_arrays(D)[name][...] = v0
-    hr = np.array([c == "hard_rock" for c in D.cls])
+    hr = np.asarray(getattr(D, "two", D.cls == "hard_rock"), bool)  # two stores (hard rock; alluvium too under ALLUVIUM_TWO): borewells read and draw from the deeper one
     d1 = (zz["drought"].dtw1 - zz["normal"].dtw1).values
     one = one_store(D)  # one-store rock: borewells read the same level as open wells
     d2 = np.where(hr, (zz["drought"].dtw2 - zz["normal"].dtw2).values, np.where(one, d1, np.nan))
@@ -297,7 +297,7 @@ def layer_headroom(D, p, xy):
     nc = int(col.max()) + 1
     log(f"{nc} batches (median {int(np.median(np.bincount(col)))} MWS each); {len(tries)} bore counts; "
         f"{nc * len(tries) + 1} replays of {len(cyc)} years")
-    hr = np.array([c == "hard_rock" for c in D.cls])
+    hr = np.asarray(getattr(D, "two", D.cls == "hard_rock"), bool)  # two stores (hard rock; alluvium too under ALLUVIUM_TWO): borewells read and draw from the deeper one
     dcol = np.where(hr, "dtw2", "dtw1")
     base = s95.simulate_seq(D, p, cyc)
 
@@ -359,7 +359,7 @@ def layer_retain(D, p, xy):
     for c_ in ("discharge", "spill"):
         if c_ not in base:
             base[c_] = 0.0
-    hr = np.array([c == "hard_rock" for c in D.cls])
+    hr = np.asarray(getattr(D, "two", D.cls == "hard_rock"), bool)  # two stores (hard rock; alluvium too under ALLUVIUM_TWO): borewells read and draw from the deeper one
 
     def per_uid(t, c_):
         return t.groupby("uid")[c_].sum().reindex(D.uids).values
@@ -433,7 +433,7 @@ def layer_retain(D, p, xy):
 def layer_depth(D, p, xy):
     t = s95.simulate_seq(D, p, list(range(len(YEARS0))))
     z = t[t.season == "Z"].groupby("uid")[["dtw1", "dtw2"]].median().reindex(D.uids)
-    hr = np.array([c == "hard_rock" for c in D.cls])
+    hr = np.asarray(getattr(D, "two", D.cls == "hard_rock"), bool)  # two stores (hard rock; alluvium too under ALLUVIUM_TWO): borewells read and draw from the deeper one
     out = pd.DataFrame(dict(uid=D.uids, region=D.region, aquifer=aquifer_label(D), may_depth_open_wells_m=z.dtw1.values,
                             may_depth_borewells_m=np.where(hr, z.dtw2.values, np.where(one_store(D), z.dtw1.values, np.nan))))
     edges, labels = [-np.inf, 2, 5, 10, 20, np.inf], ["< 2 m", "2-5 m", "5-10 m", "10-20 m", "> 20 m"]
