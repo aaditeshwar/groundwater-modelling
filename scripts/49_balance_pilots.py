@@ -190,6 +190,16 @@ CANAL_RO = float(os.environ.get("CANAL_RO", "0"))
 # along the canals and in the canal-running seasons, not in the rain recharge of every MWS. A trial value, not an
 # estimate: the canal layer has no discharge or command area for Uttar Pradesh.
 CANAL_MULT = float(os.environ.get("CANAL_MULT", "1") or 1)
+# CANAL_DIST_MM=<M> (1 Jan 2027; default 0 = off): M mm a year of extra other-source recharge as the mean over all MWS
+# that have a district figure, spread in proportion to the surface-water share of each MWS's district (FAO AQUASTAT
+# district table, about 2001; useful-water-datasets static/fao_gmia, `to_core.py --csv`; file CANAL_DIST_FILE).
+# WHY: with rain recharge held at the official figure the Ganga-plain fits lose storage faster than GRACE allows, and
+# extra recharge placed along the canal LINES (CANAL_MULT up to 6) did not help: it flooded those MWS and drained away.
+# Canal water is applied over the whole command, so its seepage and return belong where surface water irrigates.
+# A trial amount, not an estimate: the table gives areas, not volumes. Split between monsoon and the rest of the year
+# as the basin's existing other-source recharge is.
+CANAL_DIST_MM = float(os.environ.get("CANAL_DIST_MM", "0") or 0)
+CANAL_DIST_FILE = os.environ.get("CANAL_DIST_FILE", "") or str(I / "gmia_sw_share_mws.csv")
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
 # where < 20 % of both-level pairs fall over the monsoon by > 1 m; never scored in validation
 JALDOOT = float(os.environ.get("JALDOOT", "0"))
@@ -597,7 +607,27 @@ def cgwb_other_recharge(uids):
         out = out.mul(np.where(cm, CANAL_MULT, 1.0), axis=0)
         print(f"CANAL_MULT={CANAL_MULT}: {int(cm.sum())} canal MWS; mean other-source recharge {before:.0f} -> "
               f"{float(out.sum(axis=1).mean()):.0f} mm a year over all MWS, {float(out[cm].sum(axis=1).mean()):.0f} in canal MWS")
-    return out.reindex(uids)
+    out = out.reindex(uids)
+    if CANAL_DIST_MM > 0:
+        g = pd.read_csv(CANAL_DIST_FILE, dtype={"mws_id": str}).drop_duplicates("mws_id").set_index("mws_id").sw_share
+        w = g.reindex(out.index)
+        have = w.notna()
+        if have.sum() < 0.5 * len(out) or not float(w[have].mean()) > 0:
+            raise SystemExit(f"CANAL_DIST_MM: only {int(have.sum())} of {len(out)} MWS have a district surface-water "
+                             f"share in {CANAL_DIST_FILE}")
+        add = CANAL_DIST_MM * (w / float(w[have].mean())).fillna(0.0)          # mean over MWS with a figure = M
+        tot = out.fillna(0).sum(axis=0)
+        fm = float(tot["om"] / tot.sum()) if float(tot.sum()) > 0 else 0.5     # the basin's own monsoon share
+        before = float(out.fillna(0).sum(axis=1).mean())
+        out = out.fillna(0)
+        out["om"] += add * fm
+        out["on"] += add * (1 - fm)
+        print(f"CANAL_DIST_MM={CANAL_DIST_MM:g}: {int(have.sum())} of {len(out)} MWS with a district share "
+              f"(median {float(w[have].median()):.2f}, 10th-90th pct {float(w[have].quantile(0.1)):.2f}-"
+              f"{float(w[have].quantile(0.9)):.2f}); mean other-source recharge {before:.0f} -> "
+              f"{float(out.sum(axis=1).mean()):.0f} mm a year, largest added {float(add.max()):.0f}; "
+              f"{fm:.0%} of it in the monsoon")
+    return out
 
 
 def same_station_map():
