@@ -73,6 +73,14 @@ def source_arrays(D):
     e1[ii, yy, s] = bw.shallow_mm.fillna(0).values
     e2[ii, yy, s] = bw.deep_mm.fillna(0).values
     S["et"] = (np.where(hr[:, None, None], e1, e1 + e2), np.where(hr[:, None, None], e2, 0.0))
+    # ALLUVIUM_TWO (1 Jan 2027): in two-store alluvium the ET and MI sources were still wholly on the shallow store
+    # (found on YAM_B1: deep share 43%, not 47%). ET source: split by ALLU_DEEP_SHARE like the CGWB volume; MI source:
+    # the census's own shallow/deep volumes per MWS. No effect when ALLUVIUM_TWO is off.
+    al = getattr(D, "two", hr) & ~hr
+    if al.any():
+        sh = b49.ALLU_DEEP_SHARE
+        S["et"] = (np.where(al[:, None, None], (1 - sh) * (e1 + e2), S["et"][0]),
+                   np.where(al[:, None, None], sh * (e1 + e2), S["et"][1]))
     mv = pd.read_csv(P / "mi6_pumping_volume_mws.csv", dtype={"uid": str})
     mv = mv[mv.uid.isin(D.ix)]
     m1, m2 = np.zeros((D.n, 3)), np.zeros((D.n, 3))
@@ -81,8 +89,8 @@ def source_arrays(D):
         for (u, st), v in g.items():
             for k, f in w.items():
                 (m1 if st == "shallow" else m2)[D.ix[u], k] += v * f
-    m1 = np.where(hr[:, None], m1, m1 + m2)
-    m2 = np.where(hr[:, None], m2, 0.0)
+    m1 = np.where((hr | al)[:, None], m1, m1 + m2)
+    m2 = np.where((hr | al)[:, None], m2, 0.0)
     S["mi"] = (np.repeat(m1[:, None, :], ny, axis=1), np.repeat(m2[:, None, :], ny, axis=1))
     return S
 

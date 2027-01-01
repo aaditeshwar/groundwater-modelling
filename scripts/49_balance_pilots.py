@@ -1054,7 +1054,20 @@ def load():
     for c in ["alluvium", "hard_rock"]:
         m = D.cls == c
         d1[m & np.isnan(d1)] = np.nanmedian(d1[m]) if np.isfinite(d1[m]).any() else 6.0
-    d2 = np.where(np.isnan(d2), d1 + np.where(D.two, 10.0, 0.0), d2)
+    # D2_GAP=measured (1 Jan 2027; default off): where a two-store alluvium MWS has no deep well, start the deeper
+    # store at the shallow level plus the median gap measured where both are known, not plus 10 m. Why: on YAM_B1 92%
+    # of alluvium MWS started from the assumed 10 m gap against a measured median of about 15 m, and leakage is
+    # proportional to the gap, so those MWS got less inflow and carried the whole deep-store loss.
+    gap = np.where(D.two, 10.0, 0.0)
+    if os.environ.get("D2_GAP", "") == "measured":
+        al2 = D.two & (D.cls != "hard_rock")
+        both = al2 & np.isfinite(d2)
+        if both.sum() >= 10:
+            g = float(np.median((d2 - d1)[both]))
+            gap = np.where(al2, g, gap)
+            print(f"D2_GAP=measured: alluvium deep store starts {g:.1f} m below the shallow level where no deep well "
+                  f"({int((al2 & np.isnan(d2)).sum())} MWS; {int(both.sum())} with both)", flush=True)
+    d2 = np.where(np.isnan(d2), d1 + gap, d2)
     d2 = np.where(D.single, d1, d2)  # one store: no separate deep level to start from
     D.d1_0, D.d2_0 = d1, d2
 
