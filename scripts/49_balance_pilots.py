@@ -1095,6 +1095,7 @@ def load():
     first = o[o.after == "Z"].sort_values("year_end").groupby(["uid", "deep"]).dtw_m.first()
     d1 = np.array([first.get((u, False), np.nan) for u in uids])
     d2 = np.array([first.get((u, True), np.nan) for u in uids])
+    d1_meas = np.isfinite(d1)  # before the class median fills the gaps (used by D2_GAP=measured)
     for c in ["alluvium", "hard_rock"]:
         m = D.cls == c
         d1[m & np.isnan(d1)] = np.nanmedian(d1[m]) if np.isfinite(d1[m]).any() else 6.0
@@ -1105,12 +1106,23 @@ def load():
     gap = np.where(D.two, 10.0, 0.0)
     if os.environ.get("D2_GAP", "") == "measured":
         al2 = D.two & (D.cls != "hard_rock")
-        both = al2 & np.isfinite(d2)
+        deep_m = al2 & np.isfinite(d2)
+        both = deep_m & d1_meas
+        # (fixed 1 Jan 2027: "with both" used to count MWS whose shallow level was the class median, so the gap compared
+        # deep wells with a basin-median shallow level: 29 of 188 truly had both in YAM, none of 21 in UGO.) With 10 or
+        # more MWS where both are measured the gap is their median; else the difference of the two class medians, said
+        # so in the log; with fewer than 5 deep-well MWS the switch does nothing.
+        g, how = None, ""
         if both.sum() >= 10:
-            g = float(np.median((d2 - d1)[both]))
+            g, how = float(np.median((d2 - d1)[both])), f"median of {int(both.sum())} MWS with both levels measured"
+        elif deep_m.sum() >= 5 and (al2 & d1_meas).sum() >= 5:
+            g = float(np.median(d2[deep_m]) - np.median(d1[al2 & d1_meas]))
+            how = (f"median deep level of {int(deep_m.sum())} MWS minus median shallow level of "
+                   f"{int((al2 & d1_meas).sum())} MWS (only {int(both.sum())} with both)")
+        if g is not None and g > 0:
             gap = np.where(al2, g, gap)
             print(f"D2_GAP=measured: alluvium deep store starts {g:.1f} m below the shallow level where no deep well "
-                  f"({int((al2 & np.isnan(d2)).sum())} MWS; {int(both.sum())} with both)", flush=True)
+                  f"({int((al2 & np.isnan(d2)).sum())} MWS; {how})", flush=True)
     d2 = np.where(np.isnan(d2), d1 + gap, d2)
     d2 = np.where(D.single, d1, d2)  # one store: no separate deep level to start from
     D.d1_0, D.d2_0 = d1, d2
