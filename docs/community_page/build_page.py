@@ -588,11 +588,17 @@ for w_ in ('4,515', 'Ramdurg'):
 # 1 Jan 2027 (user: pictorial ways to explain the model): how far the family of fits agrees, card by card, all basins
 _fam = ('<div class="panel prose"><h2>How far equally good versions of the model agree</h2><p>For each basin several versions of the model fit the wells about equally well. '
         'Where they give nearly the same answer, the answer does not hang on choices nobody can settle; where they differ, read the pattern and not the number. '
-        'The picture shows, for each basin\'s example and each card\'s main number, how far the versions spread. A tick marks the cases where they agree within 10 per cent: 20 of 63. '
-        'The number of new borewells an area can take is the most agreed; the fall after three droughts and the effect of a factory or a thirstier crop are the least. '
-        'In the Gomti and the middle Ganga the versions are nearly the same model, so their close agreement on water levels says little.</p></div>\n'
+        'The first picture shows, for each basin\'s example and each card\'s main number, how far the versions spread in size. A tick marks the cases where they agree within 20 per cent: 36 of 63. '
+        'The number of new borewells an area can take is the most agreed; the fall after three droughts and the effect of a thirstier crop are the least. '
+        'In the Gomti and the middle Ganga the versions are nearly the same model, so their close agreement on water levels says little.</p>'
+        '<p>The second picture asks less: do the versions at least move the same way? For every store and flow of water in the model, and every micro-watershed, '
+        'it counts how often all versions rise together or fall together from one season to the next, and from one year to the next. They do in 92 to 100 cases out of 100 from season to season, '
+        'and in 90 to 98 from year to year. So the versions mostly disagree about how much, not about which way. The weakest point is how much groundwater drains to streams from year to year: '
+        'there the versions move the same way in only 64 to 92 cases out of 100.</p></div>\n'
         '<figure class="fig"><img src="fig_family_agreement.png" alt="A grid with nine river basins down and seven card answers across. Each cell gives the spread of that answer across the versions of the model, as a percentage. '
-        'Room for new borewells agrees within 10 per cent in seven of nine basins; the fall after three droughts in one." loading="lazy"></figure>\n')
+        'Room for new borewells agrees within 20 per cent in seven of nine basins; the fall after three droughts in three." loading="lazy"></figure>\n'
+        '<figure class="fig"><img src="fig_family_direction.png" alt="Two grids with nine river basins down and twelve stores and flows of water across. Each cell gives the share of cases in which all versions of the model move that store or flow the same way, '
+        'from season to season in the upper grid and from year to year in the lower one. Most cells are above 90 per cent; drainage to streams is lowest, 64 to 92 per cent from year to year." loading="lazy"></figure>\n')
 assert METHOD.rstrip().endswith('</section>')
 METHOD = METHOD.rstrip()[:-len('</section>')] + _fam + '</section>'
 def finish(k, h):
