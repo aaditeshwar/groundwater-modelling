@@ -23,7 +23,7 @@ LAND = [("Trees", [6], "#2e7d32"), ("Shrub and scrub", [12], "#a5b56a"), ("Orcha
 COMPASS = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"]
 
 
-def surface(npz, out, place, season="2023-24", check=None):
+def surface(npz, out, place, season="2023-24", check=None, lines=None):
     z = np.load(npz)
     dem, lulc, ins, lon, lat = z["dem"], z["lulc"], z["inside"], z["lon"], z["lat"]
     lon0, lat0, c = lon[ins].min(), lat[ins].min(), np.cos(np.deg2rad(lat[ins].mean()))
@@ -84,7 +84,38 @@ def surface(npz, out, place, season="2023-24", check=None):
     # drainage lines (user, 31 Dec): cells whose catchment is at least 30 hectares, from the catchment-area raster
     # (values in hectares), drawn on the surface; thicker where the catchment is larger. Cells on the rim of the MWS
     # are left out and values above the pour point's are ignored: on the rim a cell can catch a neighbour's stream.
-    if "ca" in z.files:
+    nline = 0
+    if lines:
+        # the repaired drainage lines (useful-water-datasets, clipped by 98l; user, 31 Dec 2026): drawn on the surface
+        # where they run inside the MWS, thicker with Strahler order. They replace the raster-derived dots below.
+        import json as _json
+        lo0, dlo, la0, dla = lon[0, 0], lon[0, 1] - lon[0, 0], lat[0, 0], lat[1, 0] - lat[0, 0]
+        zl = 0.012 * (zmax - base)
+        for ft in _json.load(open(lines))["features"]:
+            gm = ft["geometry"]
+            parts = [gm["coordinates"]] if gm["type"] == "LineString" else gm["coordinates"]
+            o = float(ft["properties"].get("strahler") or 1)
+            for pc in parts:
+                pc = np.asarray(pc, float)[:, :2]
+                if len(pc) < 2:
+                    continue
+                seg = np.hypot(np.diff(pc[:, 0]), np.diff(pc[:, 1])); t = np.r_[0, np.cumsum(seg)]
+                n = max(int(t[-1] / abs(dlo) * 2), 2); tt = np.linspace(0, t[-1], n)   # two points a cell
+                lo_, la_ = np.interp(tt, t, pc[:, 0]), np.interp(tt, t, pc[:, 1])
+                jj = np.rint((lo_ - lo0) / dlo).astype(int); ii = np.rint((la_ - la0) / dla).astype(int)
+                ok = (ii >= 0) & (ii < R) & (jj >= 0) & (jj < C)
+                ok[ok] &= ins[ii[ok], jj[ok]]
+                if ok.sum() < 2:
+                    continue
+                # unbroken runs inside the MWS
+                edges = np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]))
+                for a0, a1 in zip(edges[::2], edges[1::2]):
+                    if a1 - a0 < 2:
+                        continue
+                    xx, yy = km(lo_[a0:a1], la_[a0:a1])
+                    ax.plot(xx, yy, dem[ii[a0:a1], jj[a0:a1]] + zl, color="#1f6fb5", lw=0.5 + 0.45 * o, zorder=3, solid_capstyle="round")
+                    nline += 1
+    if "ca" in z.files and not nline:
         ca = np.array(z["ca"], dtype=float)
         core = ins.copy()
         core[1:, :] &= ins[:-1, :]; core[:-1, :] &= ins[1:, :]; core[:, 1:] &= ins[:, :-1]; core[:, :-1] &= ins[:, 1:]
@@ -123,4 +154,4 @@ def surface(npz, out, place, season="2023-24", check=None):
         check(fig, out, final_width_in=9.0, min_pt=8)
     plt.close(fig)
     return dict(place=place, seen=seen, ex=round(EX), zmin=round(zmin), zmax=round(zmax), km=(round(float(xr), 1), round(float(yr), 1)),
-                entries=len(ent), share={k: round(100 * v, 1) for k, v in share.items() if v > 0})
+                entries=len(ent), share={k: round(100 * v, 1) for k, v in share.items() if v > 0}, lines=('repaired' if nline else 'raster'), n_lines=nline)

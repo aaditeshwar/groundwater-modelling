@@ -585,6 +585,16 @@ for a_, b_ in [
     METHOD = METHOD.replace(a_, b_)
 for w_ in ('4,515', 'Ramdurg'):
     if w_ in re.sub(r'<[^>]+>', ' ', METHOD): print('LEFT METHOD', w_, [METHOD[max(0, m.start()-60):m.start()+40] for m in re.finditer(w_, METHOD)][:4])
+# 1 Jan 2027 (user: pictorial ways to explain the model): how far the family of fits agrees, card by card, all basins
+_fam = ('<div class="panel prose"><h2>How far equally good versions of the model agree</h2><p>For each basin several versions of the model fit the wells about equally well. '
+        'Where they give nearly the same answer, the answer does not hang on choices nobody can settle; where they differ, read the pattern and not the number. '
+        'The picture shows, for each basin\'s example and each card\'s main number, how far the versions spread. A tick marks the cases where they agree within 10 per cent: 20 of 63. '
+        'The number of new borewells an area can take is the most agreed; the fall after three droughts and the effect of a factory or a thirstier crop are the least. '
+        'In the Gomti and the middle Ganga the versions are nearly the same model, so their close agreement on water levels says little.</p></div>\n'
+        '<figure class="fig"><img src="fig_family_agreement.png" alt="A grid with nine river basins down and seven card answers across. Each cell gives the spread of that answer across the versions of the model, as a percentage. '
+        'Room for new borewells agrees within 10 per cent in seven of nine basins; the fall after three droughts in one." loading="lazy"></figure>\n')
+assert METHOD.rstrip().endswith('</section>')
+METHOD = METHOD.rstrip()[:-len('</section>')] + _fam + '</section>'
 def finish(k, h):
     i, j = panel(h); h = h[:i] + METHOD + h[j:]
     m = re.search(r'<p class="lede">.*?</p>', h, flags=re.S)
