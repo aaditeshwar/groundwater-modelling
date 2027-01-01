@@ -36,6 +36,11 @@ def main():
     ap.add_argument("--root", default=settings.ACT4D_ROOT)
     ap.add_argument("--basin", default="04")
     ap.add_argument("--radius-km", type=float, default=5.0)
+    # --hybas (2 Jan 2027): a HydroBASINS level-12 table (csv, or any file pyogrio reads) with HYBAS_ID and UP_AREA.
+    # WHY: GRRR outlets are HydroBASINS outlets, and the raster reading at the point cannot tell a small side sub-basin
+    # from the main river beside it (Krishna: outlets paired to gauges carried 0.001-0.004 of the river's flow). With
+    # the table, the outlet's catchment is GRRR's own upstream area and the raster reading is kept only as a check.
+    ap.add_argument("--hybas", default="")
     a = ap.parse_args()
     R, I = Path(a.root), ROOT / "data" / "interim"
     tag = f"basin_{a.basin}"
@@ -66,6 +71,17 @@ def main():
         arr, _ = M.read_rc(r - k, r + k + 1, c - k, c + k + 1)
         return np.nanmax(arr) / scale if np.isfinite(arr).any() else np.nan
     o["raster_catch_km2"] = [catch(x, y) for x, y in zip(o[lon], o[lat])]
+    if a.hybas:
+        hb = pd.read_csv(a.hybas) if a.hybas.endswith(".csv") else pyogrio.read_dataframe(a.hybas, read_geometry=False)
+        hb.columns = [c.upper() for c in hb.columns]
+        up = hb.drop_duplicates("HYBAS_ID").set_index(hb.drop_duplicates("HYBAS_ID").HYBAS_ID.astype("int64")).UP_AREA
+        key = pd.to_numeric(o[gid].astype(str).str.extract(r"(\d{6,})")[0], errors="coerce")
+        o["raster_check_km2"] = o.raster_catch_km2
+        o["up_area_km2"] = key.map(up).values
+        print(f"--hybas: {int(o.up_area_km2.notna().sum())} of {len(o)} outlets with an upstream area; raster/upstream "
+              f"ratio median {(o.raster_check_km2 / o.up_area_km2).median():.2f}, within 0.8-1.25 for "
+              f"{int((o.raster_check_km2 / o.up_area_km2).between(0.8, 1.25).sum())}", flush=True)
+        o["raster_catch_km2"] = o.up_area_km2.where(o.up_area_km2.notna(), o.raster_catch_km2)  # used for pairing below
 
     rows = []
     for i, p in o.iterrows():
@@ -94,7 +110,9 @@ def main():
     Q["month"] = Q.time.dt.month
     st = Q.groupby("gauge_id").agg(q_mean=("streamflow", "mean"), days=("streamflow", "size"))
     st["q_dry_mean"] = Q[Q.month.isin([1, 2, 3, 4, 5])].groupby("gauge_id").streamflow.mean()
+    st["q_novmay_mean"] = Q[Q.month.isin([11, 12, 1, 2, 3, 4, 5])].groupby("gauge_id").streamflow.mean()
     o = o.merge(st, left_on="gauge_id", right_index=True, how="left")
+    o["q_novmay_mm"] = o.q_novmay_mean * 86.4 * 212 / o.raster_catch_km2  # Nov-May (212 days), mm over the catchment
     o["q_mm_yr"] = o.q_mean * 86.4 * 365.25 / o.raster_catch_km2
     o.to_csv(I / f"{tag}_grrr_mws.csv", index=False)
 
