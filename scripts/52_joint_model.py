@@ -78,7 +78,7 @@ def source_arrays(D):
     # the census's own shallow/deep volumes per MWS. No effect when ALLUVIUM_TWO is off.
     al = getattr(D, "two", hr) & ~hr
     if al.any():
-        sh = b49.ALLU_DEEP_SHARE
+        sh = getattr(D, "allu_share", np.full(len(hr), b49.ALLU_DEEP_SHARE))[:, None, None]  # per tehsil with ALLU_SHARE_TEHSIL=1
         S["et"] = (np.where(al[:, None, None], (1 - sh) * (e1 + e2), S["et"][0]),
                    np.where(al[:, None, None], sh * (e1 + e2), S["et"][1]))
     mv = pd.read_csv(P / "mi6_pumping_volume_mws.csv", dtype={"uid": str})
@@ -93,8 +93,9 @@ def source_arrays(D):
     m1 = np.where(hr[:, None], m1, mt)
     m2 = np.where(hr[:, None], m2, 0.0)
     if al.any():  # the census volume file has no deep volume in alluvium (YAM_B3): split by ALLU_DEEP_SHARE as well
-        m1 = np.where(al[:, None], (1 - b49.ALLU_DEEP_SHARE) * mt, m1)
-        m2 = np.where(al[:, None], b49.ALLU_DEEP_SHARE * mt, m2)
+        sh2 = getattr(D, "allu_share", np.full(len(hr), b49.ALLU_DEEP_SHARE))[:, None]
+        m1 = np.where(al[:, None], (1 - sh2) * mt, m1)
+        m2 = np.where(al[:, None], sh2 * mt, m2)
     S["mi"] = (np.repeat(m1[:, None, :], ny, axis=1), np.repeat(m2[:, None, :], ny, axis=1))
     return S
 

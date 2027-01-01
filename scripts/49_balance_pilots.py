@@ -876,10 +876,54 @@ def load():
     hr = D.cls == "hard_rock"
     D.W1 = np.where(hr[:, None, None], D.W1, D.W)
     D.W2 = np.where(hr[:, None, None], D.W2, 0.0)
+    D.allu_share = np.full(D.n, ALLU_DEEP_SHARE)
     if ALLUVIUM_TWO:
+        if os.environ.get("ALLU_SHARE_TEHSIL", "0") == "1":
+            # ALLU_SHARE_TEHSIL=1 (1 Jan 2027, approved): the deep share of alluvium pumping per tehsil from the MI census
+            # (medium + deep tube wells' share of horsepower x hours, else of wells in use), not one share for the
+            # basin. WHY: on YAM_B1/B3 the deep store balanced at the MWS that hold deep wells and lost water
+            # everywhere else; one basin share puts deep pumping where there may be few deep tube wells.
+            sh_t = _tehsil_deep_share()
+            af_ = ROOT / "config" / "mi6_tehsil_alias.csv"
+            alias = {}
+            if af_.exists():
+                a_ = pd.read_csv(af_, dtype=str)
+                alias = {(_norm(r.state), _norm(r.tehsil)): r.mi6_block for r in a_.itertuples()}
+            keys = [_mi6_key(st_, t_, alias) for st_, t_ in zip(D.state, D.tehsil)]
+            got = np.array([sh_t.get(k, np.nan) for k in keys])
+            D.allu_share = np.where(np.isfinite(got), got, ALLU_DEEP_SHARE)
+            a_ = D.two & ~hr
+            print(f"ALLU_SHARE_TEHSIL: deep share per tehsil for {int((np.isfinite(got) & a_).sum())} of {int(a_.sum())} "
+                  f"two-store alluvium MWS (median {np.median(D.allu_share[a_]) if a_.any() else float('nan'):.2f}, "
+                  f"10th-90th pct {np.percentile(D.allu_share[a_], 10) if a_.any() else float('nan'):.2f}-"
+                  f"{np.percentile(D.allu_share[a_], 90) if a_.any() else float('nan'):.2f}); others {ALLU_DEEP_SHARE:.2f}",
+                  flush=True)
         al = (D.two & ~hr)[:, None, None]
-        D.W2 = np.where(al, ALLU_DEEP_SHARE * D.W, D.W2)
-        D.W1 = np.where(al, (1 - ALLU_DEEP_SHARE) * D.W, D.W1)
+        shr = D.allu_share[:, None, None]
+        D.W2 = np.where(al, shr * D.W, D.W2)
+        D.W1 = np.where(al, (1 - shr) * D.W, D.W1)
+
+    D.ret = np.tile(RET, (D.n, 1))
+    if os.environ.get("RET_CROP", "0") == "1":
+        # RET_CROP=1 (1 Jan 2027, approved): return flow of pumped irrigation by crop, not by season: RET_PADDY (0.45)
+        # of the water pumped for rice and RET_OTHER (0.15) of the rest. WHY: Marechal et al. 2006 measured 40-51% under
+        # rice and 10-18% under vegetables and flowers in a granite basin (Maheshwaram); the fixed 0.30 / 0.20 is near
+        # neither. Rice's share of irrigation: kharif = rice pixels / cropped pixels, rabi and summer = pixels with two
+        # or three rice crops / double- and triple-cropped pixels (paddy maps of script 09h, mean of the map years).
+        rp, ro = float(os.environ.get("RET_PADDY", "0.45")), float(os.environ.get("RET_OTHER", "0.15"))
+        pm = pd.read_csv(I / "paddy_mws_pilots.csv", dtype={"uid": str})
+        pm = pm.groupby("uid")[["n_px", "f_paddy", "f_paddy2", "n_single_kharif", "n_double", "n_triple"]].mean()
+        pm = pm.reindex(D.uids)
+        crop_k = ((pm.n_single_kharif + pm.n_double + pm.n_triple) / pm.n_px).values
+        crop_r = ((pm.n_double + pm.n_triple) / pm.n_px).values
+        with np.errstate(divide="ignore", invalid="ignore"):
+            wk = np.clip(np.nan_to_num(pm.f_paddy.values / crop_k, nan=0.0, posinf=1.0), 0.0, 1.0)
+            wr = np.clip(np.nan_to_num(pm.f_paddy2.values / crop_r, nan=0.0, posinf=1.0), 0.0, 1.0)
+        D.ret = np.column_stack([rp * wk + ro * (1 - wk)] + [rp * wr + ro * (1 - wr)] * (len(RET) - 1))
+        print(f"RET_CROP: return flow {rp:.2f} under rice, {ro:.2f} otherwise; rice share of irrigation kharif median "
+              f"{np.median(wk):.2f} (90th pct {np.percentile(wk, 90):.2f}), rabi/summer {np.median(wr):.2f}; return share "
+              f"kharif median {np.median(D.ret[:, 0]):.2f}, rabi {np.median(D.ret[:, 1]):.2f} (was {RET[0]:.2f} / {RET[1]:.2f}); "
+              f"{int(pm.f_paddy.isna().sum())} MWS without a paddy value take the non-rice share", flush=True)
 
     if NOWCAST:
         carry_forward(D)
@@ -1186,6 +1230,42 @@ def _mi6_key(state, tehsil, alias):
     config/mi6_tehsil_alias.csv (matching by state too: the same name exists in several states)"""
     t = alias.get((_norm(state), _norm(tehsil)), tehsil)
     return _norm(state) + "|" + _norm(t)
+
+
+def _tehsil_deep_share():
+    """{MI6 key (state|tehsil): share of groundwater irrigation effort that is medium + deep tube wells} from the MI6
+    village tables: horsepower x hours (kharif + rabi) where the census gives it for most rows of a file, else wells in
+    use. Tehsils with fewer than 50 wells in use in all are left out (the caller falls back to ALLU_DEEP_SHARE)."""
+    import glob
+    files = sorted(glob.glob(str(ROOT / "data" / "processed" / "mi6_village" / "MI6_GW_*_village.csv.gz")))
+    rows = []
+    for fpath in files:
+        typ = Path(fpath).name.split("_")[2]
+        if typ not in ("DGW", "STW", "MTW", "DTW"):
+            continue
+        x = pd.read_csv(fpath, usecols=lambda c: c in ("state", "state_name", "block_tehsil", "block_tehsil_name",
+                                                       "n_in_use", "hp_x_hours_kharif", "hp_x_hours_rabi"))
+        tcol = "block_tehsil" if "block_tehsil" in x else "block_tehsil_name"
+        scol = "state" if "state" in x else "state_name"
+        x = x[x.n_in_use > 0]
+        st = x[scol].astype(str) if scol in x else pd.Series("", index=x.index)
+        hp = (x["hp_x_hours_kharif"].fillna(0) + x["hp_x_hours_rabi"].fillna(0)) if "hp_x_hours_kharif" in x \
+            else pd.Series(0.0, index=x.index)
+        rows.append(pd.DataFrame({"t": [_norm(a) + "|" + _norm(b) for a, b in zip(st, x[tcol].astype(str))],
+                                  "deep": typ in ("MTW", "DTW"), "hp": hp.values, "n": x.n_in_use.astype(float).values}))
+    if not rows:
+        return {}
+    x = pd.concat(rows)
+    g = x.groupby(["t", "deep"])[["hp", "n"]].sum().unstack("deep").fillna(0.0)
+    out = {}
+    for t, r in g.iterrows():
+        hp_s, hp_d = r.get(("hp", False), 0.0), r.get(("hp", True), 0.0)
+        n_s, n_d = r.get(("n", False), 0.0), r.get(("n", True), 0.0)
+        if n_s + n_d < 50:
+            continue
+        out[t] = float(hp_d / (hp_s + hp_d)) if hp_s + hp_d > 0 and min(hp_s, hp_d) >= 0 and (hp_s > 0 or n_s == 0) \
+            else float(n_d / (n_s + n_d))
+    return out
 
 
 def _tehsil_dry_tables():
@@ -1517,7 +1597,7 @@ def simulate(D, p, keep=False):
                     # step a season, drainage from a table near the surface at the start (75 mm in a rabi from 52 mm
                     # stored above d0) overshot to well below d0, so a year that filled the aquifer ended its summer
                     # deeper than a drought year that did not (U3.1 map: 360 MWS shallower after the drought, E7t)
-                    rest = R + ro_ + chan + RET[s] * W - W1 - L + lat + seep - tg - (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
+                    rest = R + ro_ + chan + D.ret[:, s] * W - W1 - L + lat + seep - tg - (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
                     Dis = np.minimum(Dis, np.maximum(p["sy1"] * 1000 * np.maximum(p["d0"] - d1, 0.0) + rest, 0.0))
                 dqin = np.zeros(n)
                 rb = getattr(D, "route_base", None)
@@ -1530,7 +1610,7 @@ def simulate(D, p, keep=False):
                         x_ = (Dis - fr * rb["discharge"][:, yi, s]) - cap_ - (chan - fr * rb["channel"][:, yi, s])
                         dqin = D.route_M @ D.route_lu.solve(x_)
                         chan = chan_of(D.qin[:, yi, s] * fq + dqin)
-                dS1 = R + ro_ + chan + RET[s] * W - W1 - Dis - L + lat + seep - tg - \
+                dS1 = R + ro_ + chan + D.ret[:, s] * W - W1 - Dis - L + lat + seep - tg - \
                     (D.ind1[:, s] + D.pa1[:, yi, s]) * fr
                 dS2 = L - W2 - (D.ind2[:, s] + D.pa2[:, yi, s]) * fr + lat2 + R2
                 if LEAK_MID:
@@ -1577,9 +1657,9 @@ def simulate(D, p, keep=False):
                         lost = np.where(over, stor(bme) - tgt, 0.0)  # loss the store cannot supply above its bottom
                         cut = np.minimum(lost, W1)  # only pumping is cut; other outflows go on (mass stays balanced)
                         sf1, W1 = sf1 + cut, W1 - cut
-                        dS1 = dS1 + cut * (1 - RET[s])  # less pumping, and less return flow from it
+                        dS1 = dS1 + cut * (1 - D.ret[:, s])  # less pumping, and less return flow from it
                         W = W - cut
-                        nz = depth(tgt + cut * (1 - RET[s]))
+                        nz = depth(tgt + cut * (1 - D.ret[:, s]))
                     a1 = np.where(hr, nz - d1, a1)
                     room1 = np.where(has, np.maximum(stor(p["d0"]) - stor(np.maximum(nz, p["d0"])), 0.0), np.nan)
                     bucket1 = np.where(has, stor(p["d0"]) - stor(np.maximum(bm, p["d0"])), np.nan)
@@ -1612,7 +1692,7 @@ def simulate(D, p, keep=False):
                     nd2 = np.where(hr, np.clip(d2y - cum2 / (sto * 1000), 0.0, 300.0), nd1)
                     if s == 2 and last:
                         d2y, cum2 = nd2.copy(), np.zeros(n)
-                for k_, v_ in (("recharge", R), ("recharge2", R2), ("channel", chan), ("return", RET[s] * W), ("W1", W1),
+                for k_, v_ in (("recharge", R), ("recharge2", R2), ("channel", chan), ("return", D.ret[:, s] * W), ("W1", W1),
                                ("W2", W2), ("discharge", Dis), ("leakage", L), ("lateral", lat), ("lateral2", lat2),
                                ("shortfall1", sf1), ("shortfall2", sf2), ("spill", spq), ("dS1", dS1), ("dS2", dS2),
                                ("seepage", seep), ("tree_gw", tg), ("dqin", dqin), ("other_recharge", ro_),
