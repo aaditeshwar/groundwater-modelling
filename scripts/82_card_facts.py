@@ -39,7 +39,7 @@ MAP RULES (a basin map as a whole):
 MWS whose numbers are withheld are to be drawn hatched on the map.
 
 Usage: python scripts/82_card_facts.py <run processed dir> mws=<uid> query=<name> [dir=data/processed]
-         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [family=<card_facts json,...>] [family_tol=0.10] [family_maps=<processed dir,...>] [out=<json>]
+         [later_rmse=<m>] [alt=<processed dir of the second fit>] [bore=<card_facts json of the borewell fit>] [family=<card_facts json,...>] [family_tol=0.20] [family_maps=<processed dir,...>] [out=<json>]
   needs in dir: query_<name>_*.csv/json (96), query_<name>_nr_*.csv, query_<name>_dq_*.csv, sanity_<RUN>.csv and
   sanity_<RUN>_<uid>.json (81); in the run dir: map_*.csv
 """
@@ -431,7 +431,7 @@ def main():
     # comma separated; this run is a member). Per output: if the members agree within FAMILY_TOL (range over mean), one
     # number is quoted; else the range is quoted and the card is read one step more cautiously.
     if ARGS.get("family"):
-        tol = float(ARGS.get("family_tol", 0.10))
+        tol = float(ARGS.get("family_tol", 0.20))   # 20% since 1 Jan 2027 (user; it was 10%)
         mem = [dict(run=RUNNAME, facts=F)] + [json.loads(Path(x).read_text()) for x in ARGS["family"].split(",") if x]
         def spread(get):
             v = [float(get(m["facts"])) for m in mem]
