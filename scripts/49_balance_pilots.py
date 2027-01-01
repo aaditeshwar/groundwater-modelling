@@ -348,6 +348,26 @@ def logit(p):
 # one body of water tapped at two depths. The one-store class then takes the hard-rock ranges for transmissivity and
 # for the specific-yield factor (the yield stays the GEC norm of each MWS times that factor), not alluvium's. Not for a
 # basin that also has true alluvium (the two would share class values): the load stops there.
+# ALLUVIUM_TWO=1 (1 Jan 2027; default off; user: "worth trying the shallow and deep stores in Yamuna Middle"): alluvium
+# gets two stores as hard rock has: a shallow one read by dug wells over a deeper one read by tube wells, with leakage
+# between them. WHY: in the Yamuna Middle 236 deep wells in alluvium stand at a November median of 30.0 m against 10.2 m
+# at 351 open wells, and the single store gives about 13 m for both; all alluvium pumping sat on the one store although
+# the Minor Irrigation Census assigns 27% of it to deep tube wells and 20% to medium ones. With the switch:
+#   * structure: D.two marks every MWS with two stores (hard rock, and alluvium); alluvium keeps its own class for
+#     priors, bounds and class values (its shallow yield, transmissivity, recharge), and gains the deep-store
+#     parameters with hard rock's ranges; it gets NO top zone (that belongs to weathered rock);
+#   * pumping: the withdrawal table has no deep share in alluvium, so ALLU_DEEP_SHARE of each MWS's pumping is drawn
+#     from the deeper store (default 0.47 = deep + medium tube wells' share of census volumes in the Yamuna Middle);
+#   * wells: deep wells in alluvium become targets of the deeper store.
+ALLUVIUM_TWO = os.environ.get("ALLUVIUM_TWO", "0") == "1"
+ALLU_DEEP_SHARE = float(os.environ.get("ALLU_DEEP_SHARE", "0.47") or 0.47)
+if ALLUVIUM_TWO:
+    for _nm in USED["hard_rock"]:
+        if _nm == "sy1" or _nm in USED["alluvium"]:
+            continue
+        USED["alluvium"].append(_nm)
+        BOUNDS["alluvium"].setdefault(_nm, BOUNDS["hard_rock"][_nm])
+        PRIOR["alluvium"].setdefault(_nm, PRIOR["hard_rock"][_nm])
 SINGLE_STORE = [x for x in os.environ.get("SINGLE_STORE", "").split(",") if x]
 if SINGLE_STORE:
     for _nm in ("logT", "sy1"):
@@ -667,6 +687,10 @@ def load():
             raise SystemExit("SINGLE_STORE is not for a sub-basin that also has alluvium MWS")
         print(f"SINGLE_STORE: {int(D.single.sum())} of {len(D.subtype)} MWS ({', '.join(SINGLE_STORE)}) run with one store", flush=True)
     D.cls = np.where((D.subtype == "alluvium") | D.single, "alluvium", "hard_rock")
+    D.two = (D.cls == "hard_rock") | ((D.subtype == "alluvium") & ALLUVIUM_TWO)   # MWS with two stores (structure)
+    if ALLUVIUM_TWO:
+        print(f"ALLUVIUM_TWO: {int(((D.subtype == 'alluvium')).sum())} alluvium MWS run with two stores; "
+              f"{ALLU_DEEP_SHARE:.0%} of their pumping from the deeper one", flush=True)
     ny, ns = len(YEARS), 3
     yi = {y: i for i, y in enumerate(YEARS)}
 
@@ -800,7 +824,7 @@ def load():
         D.rshape[has] = sh[has]
         D.spill_has, D.spill_years = has, set(int(y) for y in e.year.unique())
         ind = industrial_mm(uids)
-        hr0 = D.cls == "hard_rock"
+        hr0 = D.two
         for k in range(ns):
             D.ind1[:, k] = np.where(hr0, 0.0, ind) * DAYS[k] / DAYS.sum()
             D.ind2[:, k] = np.where(hr0, ind, 0.0) * DAYS[k] / DAYS.sum()
@@ -852,6 +876,10 @@ def load():
     hr = D.cls == "hard_rock"
     D.W1 = np.where(hr[:, None, None], D.W1, D.W)
     D.W2 = np.where(hr[:, None, None], D.W2, 0.0)
+    if ALLUVIUM_TWO:
+        al = (D.two & ~hr)[:, None, None]
+        D.W2 = np.where(al, ALLU_DEEP_SHARE * D.W, D.W2)
+        D.W1 = np.where(al, (1 - ALLU_DEEP_SHARE) * D.W, D.W1)
 
     if NOWCAST:
         carry_forward(D)
@@ -1026,7 +1054,7 @@ def load():
     for c in ["alluvium", "hard_rock"]:
         m = D.cls == c
         d1[m & np.isnan(d1)] = np.nanmedian(d1[m]) if np.isfinite(d1[m]).any() else 6.0
-    d2 = np.where(np.isnan(d2), d1 + np.where(D.cls == "hard_rock", 10.0, 0.0), d2)
+    d2 = np.where(np.isnan(d2), d1 + np.where(D.two, 10.0, 0.0), d2)
     d2 = np.where(D.single, d1, d2)  # one store: no separate deep level to start from
     D.d1_0, D.d2_0 = d1, d2
 
@@ -1125,7 +1153,7 @@ def set_deep_shrink(D, exclude=None, quiet=False):
         lv = lv[~lv.uid.map(lambda u: D.tehsil[D.ix[u]]).isin(exclude)]
     nd = lv.uid.map(lambda u: D.region[D.ix[u]]).value_counts()
     for j, (kind, r, nm) in enumerate(D.layout):
-        if kind == "region" and D.reg_cls[r] == "hard_rock" and nm in ("sy2", "sd2", "c", "f"):
+        if kind == "region" and (D.reg_cls[r] == "hard_rock" or (ALLUVIUM_TWO and r.split("|")[0] == "alluvium")) and nm in ("sy2", "sd2", "c", "f"):
             # a width named in REGION_SIG is kept (2026-12-26): DEEP_SHRINK reset it, so REGION_SIG=sd2:0.05 did
             # not hold the regions' sd2 (E8z: regions still ran from 0.003 to 0.077)
             D.zsig[j] = min(SIG_REGION * float(np.clip(np.sqrt(nd.get(r, 0) / DEEP_SHRINK), 0.2, 1.0)),
@@ -1237,7 +1265,7 @@ def setup_well_limit(D):
     n, ng = D.n, len(WL_GRID)
     D.dry1, D.dry2 = np.zeros((n, ng)), np.zeros((n, ng))
     D.wl_has = np.zeros(n, dtype=bool)
-    hr = D.cls == "hard_rock"
+    hr = D.two
     for i in range(n):
         tt = tabs.get(_mi6_key(D.state[i], D.tehsil[i], alias))
         if not tt:
@@ -1339,7 +1367,7 @@ CHANNEL_CAP = float(__import__("os").environ.get("CHANNEL_CAP", "0") or 0)
 
 def simulate(D, p, keep=False):
     n = D.n
-    hr = D.cls == "hard_rock"
+    hr = D.two   # two stores; with ALLUVIUM_TWO this takes in alluvium
     T = np.exp(p["logT"])
     if DIS_CAP:
         D.dis_cap = np.array([FALL_M_MONTH.get(t, 0.185) for t in D.subtype]) * p["sy1"] * 1000 / 30.0
@@ -1506,7 +1534,7 @@ def simulate(D, p, keep=False):
                 sy_surf = p["sy1"] * 1000  # yield at the surface, for the spill terms below
                 if SY_TOP > 0:
                     # the top zone also acts in one-store rock (SINGLE_STORE), which is weathered at the top like other hard rock
-                    syv, mt_ = p["sy1"] * 1000, np.where(hr | D.single, SY_TOP_MULT, 1.0)
+                    syv, mt_ = p["sy1"] * 1000, np.where((D.cls == "hard_rock") | D.single, SY_TOP_MULT, 1.0)
                     sy_surf = syv * mt_
                     # water missing below the surface down to depth z (mm): top zone at syv x mt_, below at syv
                     def1 = top_deficit(d1, syv, mt_) - dS1
@@ -1605,7 +1633,7 @@ def predict_obs(D, ob, dd1, dd2):
                                                      dd1[i_, y_, 1] + dd1[i_, y_, 2]))
     v2 = np.where(sp_ == 0, dd2[i_, y_, 0], np.where(sp_ == 2, JAN_FRAC * dd2[i_, y_, 1],
                                                      dd2[i_, y_, 1] + dd2[i_, y_, 2]))
-    use2 = ob.deep.values & (D.cls[ob.i.values] == "hard_rock")
+    use2 = ob.deep.values & D.two[ob.i.values]
     return np.where(use2, v2, v1)
 
 

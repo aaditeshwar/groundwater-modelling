@@ -525,7 +525,8 @@ def setup_grace(D):
 def grace_resid(D, p, dd1, dd2):
     if getattr(D, "grace", None) is None:
         return np.array([])
-    hr = D.cls == "hard_rock"
+    hr = getattr(D, "two", D.cls == "hard_rock")   # two stores (ALLUVIUM_TWO takes in alluvium)
+    rock = D.cls == "hard_rock"                    # the top zone belongs to weathered rock only
     sy2 = p["sd2"] if b49.DUAL_S2 else p["sy2"]
     dS1 = -dd1.sum(axis=2) * p["sy1"][:, None] * 1000
     if b49.SY_TOP > 0:
@@ -534,7 +535,7 @@ def grace_resid(D, p, dd1, dd2):
         n = dd1.shape[0]
         end = (D.d1_0[:, None] + np.cumsum(dd1.reshape(n, -1), axis=1)).reshape(dd1.shape)[:, :, -1]
         start = np.concatenate([D.d1_0[:, None], end[:, :-1]], axis=1)
-        mt = np.where(hr | getattr(D, "single", np.zeros(len(hr), bool)), b49.SY_TOP_MULT, 1.0)[:, None]
+        mt = np.where(rock | getattr(D, "single", np.zeros(len(hr), bool)), b49.SY_TOP_MULT, 1.0)[:, None]
 
         def missing(z):  # water missing below the surface down to depth z, mm
             return b49.top_deficit(z, p["sy1"][:, None] * 1000, mt)
