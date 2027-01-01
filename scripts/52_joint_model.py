@@ -89,8 +89,12 @@ def source_arrays(D):
         for (u, st), v in g.items():
             for k, f in w.items():
                 (m1 if st == "shallow" else m2)[D.ix[u], k] += v * f
-    m1 = np.where((hr | al)[:, None], m1, m1 + m2)
-    m2 = np.where((hr | al)[:, None], m2, 0.0)
+    mt = m1 + m2
+    m1 = np.where(hr[:, None], m1, mt)
+    m2 = np.where(hr[:, None], m2, 0.0)
+    if al.any():  # the census volume file has no deep volume in alluvium (YAM_B3): split by ALLU_DEEP_SHARE as well
+        m1 = np.where(al[:, None], (1 - b49.ALLU_DEEP_SHARE) * mt, m1)
+        m2 = np.where(al[:, None], b49.ALLU_DEEP_SHARE * mt, m2)
     S["mi"] = (np.repeat(m1[:, None, :], ny, axis=1), np.repeat(m2[:, None, :], ny, axis=1))
     return S
 
