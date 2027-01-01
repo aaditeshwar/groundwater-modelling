@@ -17,7 +17,10 @@ from pathlib import Path
 
 HOSTS = {
     "data.icrisat.org",   # 1 Jan 2027: ICRISAT district-level database, irrigated area by source (canal command proxy)
+    "storage.googleapis.com",   # 1 Jan 2027: ONLY the one FAO AQUASTAT file below (FAO's own bucket, linked from fao.org)
 }
+# hosts that serve many owners: only these exact paths
+ONLY_PATHS = {"storage.googleapis.com": {"/fao-aquastat.appspot.com/irrigation/docs/IND-gmia.xls"}}
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 ARGS = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def host_ok(u):
     p = urllib.parse.urlsplit(u)
-    return p.scheme == "https" and p.hostname in HOSTS and not p.username
+    if not (p.scheme == "https" and p.hostname in HOSTS and not p.username):
+        return False
+    return p.hostname not in ONLY_PATHS or (p.path in ONLY_PATHS[p.hostname] and not p.query)
 
 
 class SameHost(urllib.request.HTTPRedirectHandler):
