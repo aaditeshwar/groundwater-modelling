@@ -198,6 +198,13 @@ CANAL_MULT = float(os.environ.get("CANAL_MULT", "1") or 1)
 # Canal water is applied over the whole command, so its seepage and return belong where surface water irrigates.
 # A trial amount, not an estimate: the table gives areas, not volumes. Split between monsoon and the rest of the year
 # as the basin's existing other-source recharge is.
+# RO_NM_BLANK=skip (1 Jan 2027; default "zero" = as before): what to do with a block-year whose NON-MONSOON
+# other-source recharge is blank in our CGWB table. Until now a blank counted as zero. For every Uttar Pradesh block
+# the 2023 and 2024 rows are blank there and only 2025 has a figure, so the three-year mean the model uses held about
+# a fifth of the 2025 figure (Gomti 30 against 144 mm a year, middle Ganga 25 against 150, Yamuna 19 against 62).
+# With "skip" a block-year with a blank non-monsoon figure is left out of the mean, so the years that have both
+# figures decide. WHY a switch: the published fits were made with the old reading and must stay reproducible.
+RO_NM_BLANK = os.environ.get("RO_NM_BLANK", "zero")
 CANAL_DIST_MM = float(os.environ.get("CANAL_DIST_MM", "0") or 0)
 CANAL_DIST_FILE = os.environ.get("CANAL_DIST_FILE", "") or str(I / "gmia_sw_share_mws.csv")
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
@@ -581,6 +588,11 @@ def cgwb_other_recharge(uids):
     keep = (tot - RET_GW_CGWB * irr).clip(lower=0)
     frac = (keep / tot.where(tot > 0)).fillna(0)
     c["om"], c["on"] = om * frac, on * frac
+    if RO_NM_BLANK == "skip":
+        blank = c.rech_other_nonmonsoon.isna() & c.year.isin([2023, 2024, 2025]) & c.om.notna()
+        c.loc[blank, ["om", "on"]] = np.nan
+        print(f"RO_NM_BLANK=skip: {int(blank.sum())} block-years with a blank non-monsoon other-source figure left out "
+              f"(by year: {c[blank].year.value_counts().sort_index().to_dict()})")
     c = c[c.year.isin([2023, 2024, 2025]) & c.om.notna()]
     b = pd.read_csv(I / "gwra_blocks_2024.csv.gz")
     b[["om", "on"]] = block_join(c, b, ["om", "on"]).values
