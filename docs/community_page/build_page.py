@@ -1,6 +1,7 @@
 """Build index.html with a basin picker from kru_src.html (the upper Krishna page) and the Upper Bhima facts.
 Each basin's whole page body sits in a <template>; choosing a basin puts it into <main> and runs the page script again."""
 import json, re, sys
+import os
 S = open('kru_src.html').read()
 D = '/mnt/user-data/uploads/z/gw-bhu/final/data/processed/'
 b0 = S.index('<body>'); m0 = S.index('<main>') + 6; m1 = S.index('</main>')
@@ -688,6 +689,11 @@ def block(k, h):
                 '<figcaption><b>The ground above.</b> The real surface of the micro-watershed that holds the village, from the elevation and land-use maps of the CoRE Stack (land use of 2023-24). '
                 'It is turned so that the point where water leaves faces you. The blue lines are the streams, thicker where more land drains to them. %s Heights are drawn %s times taller than true so that the slopes show.</figcaption></figure>\n'
                 % (k, si['seen'], v_, si['km'][0], si['km'][1], si['zmin'], si['zmax'], sh, ent, si['ex']))
+    if os.path.exists('fig_network_%s.png' % k):   # 1 Jan 2027: the streams round the example, seen from above
+        fig += ('<figure class="fig"><img src="fig_network_%s.png" alt="A map of the streams round the micro-watershed that holds %s. Its outline is red, the streams inside it dark blue, the streams of its neighbours grey. '
+                'A green dot marks where a large stream enters from upstream and a blue dot where water leaves." loading="lazy">'
+                '<figcaption><b>The same streams from above.</b> The micro-watershed is one link in a chain: water enters from those upstream, picks up its own small streams, and leaves to the one below. '
+                'What happens to a stream here is felt downstream, which is why the cards also say what a change does to the stream below.</figcaption></figure>\n') % (k, v_)
     return h[:j] + fig + h[j:]
 BAS = [(k, n, v, block(k, h)) for k, n, v, h in BAS]
 def sharecap(k, h):
@@ -799,6 +805,19 @@ def gaugemap(k, h):
     if h.count(anchor) != 1: print('MISS gaugemap', k, h.count(anchor)); return h
     fig = ('</figure></div></div>\n<div class="panel"><h2>The river gauges behind the model</h2><div class="row wide"><figure class="step"><img class="zoom" src="fig_gauges_%s.png" alt="%s" loading="lazy">'
            '<figcaption><b>Which river gauges taught the model.</b> %s</figcaption></figure></div></div>\n</section>\n<section class="stack" id="p-questions">') % (k, alt, cap)
+    if os.path.exists('fig_region_params_%s.png' % k):   # 1 Jan 2027: fitted values by kind of ground, wells and their errors; dataset timeline
+        fig = fig.replace('</section>\n<section class="stack" id="p-questions">',
+            '<div class="panel"><h2>What the model worked out, and where it is most wrong</h2><div class="row wide"><figure class="step"><img class="zoom" src="fig_region_params_%s.png" '
+            'alt="Four maps of the basin. Three are coloured by what the model worked out for each kind of ground: the depth above which groundwater drains to streams, how much of it drains in a season, and how much water the ground holds per metre. '
+            'The fourth shows each observation well coloured by how wrong the model is there when the well\'s district is left out." loading="lazy">'
+            '<figcaption><b>One set of values for each kind of ground.</b> The model does not fit each place on its own: all places with the same rock and the same rain share one set of values, learnt from the wells in such ground. '
+            'The last map shows each observation well by how far the model is off when that well\'s whole district is kept back: at the middle about 2.3 metres at open wells and 4.9 at deep wells, and much more at a few.</figcaption></figure></div></div>\n'
+            '<div class="panel"><h2>The data behind the model</h2><div class="row wide"><figure class="step"><img class="zoom" src="fig_timeline_%s.png" '
+            'alt="A chart of the kinds of data the model uses, by year from 2017 to 2026: rain, runoff and plant water use every fortnight from July 2017; land-use maps to 2024; well readings, fewer after 2022; '
+            'satellite storage change from 2019 to 2024; river-gauge seasons; official block assessments from 2022; the irrigation census of 2017." loading="lazy">'
+            '<figcaption><b>What is known, year by year.</b> Rain, runoff and plant water use come every fortnight from July 2017, so the monsoon of 2017 lacks its June and is not used as a drought or a normal year. '
+            'Well readings thin out after 2022. The model is fitted on 2017 to 2021 and then asked to predict 2022 and 2023 as a test.</figcaption></figure></div></div>\n'
+            '</section>\n<section class="stack" id="p-questions">' % (k, k))
     return h.replace(anchor, fig)
 BAS = [(k, n, v, gaugemap(k, h)) for k, n, v, h in BAS]
 BAS = [(k, n, v, bwtag(breakeven_open(k, _RUN[k], h), _RUN[k]) if k in _RUN else h) for k, n, v, h in BAS]
