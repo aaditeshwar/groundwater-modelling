@@ -41,6 +41,11 @@ def main():
     f = pd.read_csv(ARGS.get("fortnight", ROOT / "data/interim/mws_fortnight_pilots.csv.gz"), dtype={"uid": str},
                     usecols=["uid", "date", "precip_mm"]).drop_duplicates(["uid", "date"])
     f = f[f.uid.isin(g.uid)]
+    if ARGS.get("dates", "all") == "mws":
+        # rows without CoRE rain are leftovers of a merge of two fetches (basin 03: 388 MWS carry 130 empty rows on the
+        # usual dates beside their own): they are not fortnights of that MWS and would cut its real ones in two
+        n0 = len(f); f = f[f.precip_mm.notna()]
+        print(f"dates=mws: {n0 - len(f)} rows without CoRE rain left out", flush=True)
     f["date"] = pd.to_datetime(f.date)
     dates = np.sort(f.date.unique())
     ends = np.append(dates[1:], dates[-1] + np.timedelta64(14, "D"))
