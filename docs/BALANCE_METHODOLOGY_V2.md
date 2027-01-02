@@ -500,10 +500,15 @@ error of 1.18 and a skill of 0.31, against 0.93 and 0.57 for the pooled trees. T
 lowest and most often regulated. Trained on all gauges with dam storage as a feature, the trees do as well on the 60
 gauges with little storage (1.02) and lose little when storage is set to zero at prediction (0.96 over all), which
 is how a node of the model would be treated. An ET term adds little, so the prior can rest on IMD rain alone and
-needs no second ET or runoff product. What remains before it can replace the Krishna prior: the attributes must be
-computed for the model's nodes from layers that exist for every MWS (the CAMELS-IND attributes exist only for its
-own catchments), the gauges with implausible flow must be screened, and no catchment of the Ganga plain is among
-the 234.
+needs no second ET or runoff product. The CAMELS-IND attributes exist only for its own catchments, so they were
+replaced by attributes that exist for every MWS of India (`108_catchment_mws_attrs.py`, from the useful-water-datasets
+store: thickness of soil, regolith and sediment, drainage density, dam capacity, the share under cane) and by the
+catchment's own mean rain. The score is the same: error 0.93, skill 0.57, with skill above zero in all 15 basins
+left out (dry seasons alone 1.01). Thickness carries most of what the attributes add (0.98 without it); GloFAS's
+calibrated groundwater parameters add nothing and are left out. So the prior can be written at the model's nodes
+with the same inputs it was trained on. What remains before it can replace the Krishna prior: writing it at the
+nodes and a trial refit; the gauges with implausible flow screened out of training; and the Ganga plain, where
+none of the 234 catchments lies.
 
 ### 5.4 The yearly storage change from satellite gravimetry
 
