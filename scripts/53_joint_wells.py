@@ -641,6 +641,7 @@ def resid(z, D, ob, A):
 START_SEED = _os.environ.get("START_SEED", "")
 START_SD = float(_os.environ.get("START_SD", "0.3") or 0.3)
 MAX_NFEV = int(_os.environ.get("MAX_NFEV", "0") or 0)
+DRAW_CHECK = float(_os.environ.get("DRAW_CHECK", "0") or 0)  # 0.95: parameter draws are kept only if they fit within the noise allowance (intervals())
 
 
 def fit_phys(D, ob, A, z0):
@@ -733,6 +734,37 @@ def intervals(D, z, ob, A, n_draw=40, seed=1):
     cov = np.linalg.pinv(J.T @ J) * s2
     rng = np.random.default_rng(seed)
     draws = rng.multivariate_normal(z, cov, size=n_draw, check_valid="ignore")
+    if DRAW_CHECK > 0:
+        # DRAW_CHECK=0.95 (2027-01-02, default off). The normal above is the linear picture of the fit. Where a
+        # parameter sits on the flat end of its transform (a pumping weight fitted at ~0 on the logit scale) the
+        # linear picture gives it a huge spread, and a draw lands at the other end of its range (weight 3, pumping
+        # five times the fit; UGO_F4_1: 15 of 40 draws) although such a set fits the wells far worse. So each draw
+        # is now held against the data: it is kept only if its own sum of squares (wells and priors, as fitted)
+        # is within the noise allowance of the fit's, SSE(fit) + s2 x chi-square quantile (DRAW_CHECK, number of
+        # parameters) - what a draw from the linear picture would satisfy with that probability. If few pass, the
+        # proposal is narrowed (its scale halved, printed); the kept sets are still all inside the allowance.
+        from scipy.stats import chi2
+        lim = float(np.sum(f0 ** 2)) + s2 * float(chi2.ppf(DRAW_CHECK, len(z)))
+        kept, tried, scale = [], 0, 1.0
+        pool = draws
+        while len(kept) < n_draw and tried < 60 * n_draw:
+            ok0 = len(kept)
+            for zd in pool:
+                tried += 1
+                if float(np.sum(resid(zd, D, ob, A) ** 2)) <= lim:
+                    kept.append(zd)
+                    if len(kept) == n_draw:
+                        break
+            if len(kept) < n_draw:
+                if len(kept) - ok0 < max(len(pool) // 4, 1):
+                    scale *= 0.5
+                pool = rng.multivariate_normal(z, cov * scale ** 2, size=n_draw, check_valid="ignore")
+        print(f"draw check {DRAW_CHECK}: {len(kept)} of {tried} draws kept (allowance {lim - float(np.sum(f0 ** 2)):.1f} "
+              f"on a sum of squares of {float(np.sum(f0 ** 2)):.1f}); proposal scale {scale:g}", flush=True)
+        if len(kept) < n_draw:  # the queries expect n_draw sets: the fit itself fills what is missing (no spread added)
+            print(f"draw check: only {len(kept)} sets passed; the rest are the fit itself", flush=True)
+            kept += [z.copy() for _ in range(n_draw - len(kept))]
+        draws = np.array(kept)
     # plan A2/A3 (2026-12-24): keep the fitted vector and the draws, so queries can rerun each parameter set
     np.save(P / "closed_param_draws.npy", np.vstack([z[None, :], draws]))  # row 0 = the fit
     cols = ["recharge", "seepage", "discharge", "lateral", "leakage", "W1", "W2", "dS1", "dS2", "dtw1", "dtw2"]
@@ -831,6 +863,19 @@ def main():
     print(f"{D.n} MWS, {ob.well.nunique()} wells, {len(ob)} changes, {ob.tehsil.nunique()} tehsils with wells")
     if _os.environ.get("TRANSFER_FROM"):
         return transfer(D, W, ob, _os.environ["TRANSFER_FROM"])
+    if _os.environ.get("REDRAW"):
+        # REDRAW=1 (2027-01-02): no fitting. The saved final fit (jointw_zfinal.npy, the well factors of
+        # jointw_amplification.csv) is read back and only the parameter draws and the intervals are remade
+        # (closed_param_draws.npy, closed_balance_intervals.csv.gz, closed_param_sd.csv); run with the fit's own switches.
+        if LEVEL_W > 0:
+            level_targets(D, quiet=True)
+        zf = np.load(P / "jointw_zfinal.npy")
+        amp = pd.read_csv(P / "jointw_amplification.csv", index_col=0).A
+        o2 = ob.reset_index(drop=True)
+        Af = o2.well.map(amp)
+        if Af.isna().any():
+            print(f"redraw: {int(Af.isna().sum())} changes at wells without a saved factor take 1", flush=True)
+        return intervals(D, zf, o2, Af.fillna(1.0).values)
     rows = []
 
     # temporal
