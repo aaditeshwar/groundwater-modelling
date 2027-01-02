@@ -82,6 +82,18 @@ def load_vectors(kw, bl, lines, box, m):
     return np.array(out.values)
 
 
+def landform(tr, h, w, bb):
+    """the 11-class landform raster (CoRE Stack, topographic position index on SRTM) comes as four tiles: those that
+    touch the window are read and laid over each other"""
+    out = np.zeros((h, w), "uint8")
+    for path, (x0, y0, x1, y1) in G["landform"]:
+        if x1 <= bb[0] or x0 >= bb[2] or y1 <= bb[1] or y0 >= bb[3]:
+            continue
+        a = warped(path, tr, h, w, Resampling.nearest)
+        out = np.where(out == 0, a, out)
+    return out
+
+
 def warped(path, tr, h, w, how):
     with rasterio.open(path) as src, WarpedVRT(src, crs="EPSG:4326", transform=tr, width=w, height=h, resampling=how) as v:
         return v.read(1)
@@ -111,7 +123,7 @@ def tile(win):
     most, few = int(kw["most"]), int(kw["few"])
     crop = ncrop >= most
     slope = warped(bl / "slope_percentage" / "slope_percentage.tif", tr, h, w, Resampling.bilinear)
-    land = warped(G["landform"], tr, h, w, Resampling.nearest)
+    land = landform(tr, h, w, bb)
     dist = warped(bl / "Pan_India_distance_to_nearest_drainage.tif", tr, h, w, Resampling.bilinear)
     sink = warped(bl / "Pan_India_natural_depression.tif", tr, h, w, Resampling.bilinear)
     wi = G["wtree"].query(tb)
@@ -142,10 +154,32 @@ def tile(win):
 
 
 def main():
+    """one sub-basin (sub=, run=), or several in turn: jobs=kru:KRU_F1_3:04,tau:TAU_U4_3:13 takes each sub-basin from its
+    clone <root>/gw-<sub> (or <root>/../gw-<sub> when <root> is itself a clone) with the drainage lines of that basin code"""
     root = Path(sys.argv[1]).resolve()
+    args = dict(a.split("=", 1) for a in sys.argv[2:])
+    if "jobs" not in args:
+        return run_one(root, args)
+    base = root if (root / "gw-kru").exists() else root.parent
+    for j in args["jobs"].split(","):
+        sb, run, code = j.split(":")
+        a = {k: v for k, v in args.items() if k != "jobs"}
+        a.update(sub=sb, run=run)
+        a.setdefault("lines", str(base.parent.parent / "useful-water-datasets" / "out" / "assets" / "drainage_lines" / f"basin_{code}" / "lines.parquet"))
+        print(f"==== {sb} ({run}), drainage lines of basin {code}", flush=True)
+        G.clear()
+        try:
+            run_one(base / f"gw-{sb}", a)
+        except Exception as e:  # one sub-basin failing must not stop the rest
+            import traceback
+            traceback.print_exc()
+            print(f"==== {sb} FAILED: {e}", flush=True)
+
+
+def run_one(root, args):
     kw = dict(most=5, few=2, slope=15, canal_m=1000, wb_ha=1, wb_m=200, big_ha=50, big_m=1000, river_order=5, river_m=500, procs=10,
               bl="/mnt/act4d/core_stack_data/base_layers", lines=str(root.parent.parent.parent / "useful-water-datasets" / "out" / "assets" / "drainage_lines" / "basin_04" / "lines.parquet"))
-    kw.update(a.split("=", 1) for a in sys.argv[2:])
+    kw.update(args)
     sub, run = kw["sub"], kw["run"]
     bl = Path(kw["bl"])
     I = root / "data" / "interim"
@@ -161,7 +195,13 @@ def main():
     m["idx"] = np.arange(1, len(m) + 1)
     box = tuple(m.total_bounds)
     water = load_vectors(kw, bl, kw["lines"], box, m)
-    lf = kw.get("landform") or "/mnt/act4d/core_stack_data/original/pan_india/terrain/terrain_fabdem_raster_terrain_raster_(fabdem)/terrain_fabdem_raster_terrain_raster_(fabdem)-0000065536-0000000000.tif"
+    # the SRTM-derived landform tiles (user, 2 Jan 2027: keep to the SRTM copy; a FABDEM copy also exists)
+    ld = Path(kw.get("landform_dir") or "/mnt/act4d/core_stack_data/original/pan_india/terrain/terrain_srtm_raster_terrain_raster_(srtm)")
+    lf = []
+    for f in sorted(ld.glob("*.tif")):
+        with rasterio.open(f) as src:
+            lf.append((f, tuple(src.bounds)))
+    print(f"landform tiles: {len(lf)} in {ld.name}", flush=True)
     G.update(kw=kw, bl=bl, landform=lf, mgeom=np.array(m.geometry.values), midx=m.idx.values, mtree=STRtree(m.geometry.values),
              wgeom=water, wtree=STRtree(water))
     full = from_bounds(*box, transform=T0).round_offsets().round_lengths()
