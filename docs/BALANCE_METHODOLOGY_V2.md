@@ -2025,7 +2025,7 @@ Until each patch of dry-season cropping can be assigned a water source (from the
 drought years and reservoir levels, planned), the map shows the cropping pattern and how it sits in the terrain,
 not which store of water feeds it.
 
-*Method* (`104_zones_pilot.py`; upper Bhima, all basalt). Per 10 m pixel, from the nine land-use years 2017-18 to
+*Method* (`104_zones_pilot.py`; first run on the upper Bhima, all basalt, then on the nine sub-basins). Per 10 m pixel, from the nine land-use years 2017-18 to
 2025-26 of the CoRE Stack (classes 8 single kharif, 9 single non-kharif, 10 double, 11 triple, 13 plantation):
 
 | Zone | Rule |
@@ -2051,27 +2051,70 @@ incised drainages and local valleys in plains; 3 upland incised drainages and st
 valleys; 10 lateral midslope drainage divides or local ridges in plains; 11 mountain tops or high ridges. The
 script groups them as the CoRE backend does (valley 1, 2, 4, 9; plain 5; sloping 6; steep 8; ridge 3, 7, 10, 11).
 
-*Result (upper Bhima).* High runoff 13% of the sub-basin, seasonal 10%, mixed 8%, perennial 21%, cropped and set
-aside 25%, other 23%.
+*Distance to a stream* is measured from the drainage lines themselves (lines of Strahler order 3 or more, burnt
+into the 10 m grid with a margin of 2.5 km, then the distance on the grid). The pan-India "distance to nearest
+drainage" raster of the base layers was used first and withdrawn: it gives over 1 km where lines lie 100 to 200 m
+apart, so it holds some other distance (perhaps to the line upstream). The first figures quoted from it (320 m
+against 549 m in the upper Bhima) are void.
 
-*Does the terrain agree?* Within the same MWS (3,436 MWS with at least 2 ha of each), perennial land is nearer the
-drainage line than seasonal land in 89% of MWS (medians 320 m against 549 m) and flatter in 89% (slope 1.8% against
-2.4%). The landform classes do not separate them: broad flat areas are 69% of the sub-basin, and the valley classes
-hold about 1% of either zone. The distances are from the pan-India distance-to-drainage raster, which showed jumps
-between neighbouring pixels and may not hold true nearest distance; the two medians are provisional until that is
-checked. An earlier test on observation wells (`103_well_position.py`, 534 dug wells) found no relation between a
-well's November-to-May fall and its height above the nearest stream, with the caveat that wells are sited where
-water is.
+*Result, nine sub-basins* (2 January 2027; shares in % of the sub-basin).
 
-*Does the model agree?* No. Over 2,127 MWS (at least 20% cropped, at most half of it set aside), the share of
-perennial land in an MWS is unrelated to the fitted model's (BHU_B10_3) shallow water level at the end of winter
-and of summer (Spearman +0.05 and +0.03; +0.06 and +0.04 within rock and rain class) and to the fall from the end
-of the monsoon to the end of summer (−0.01). Only pumping follows it (+0.57), partly by construction, because
-pumping is shared out by satellite ET. This is expected of a model that treats an MWS as one piece: the contrast is
-between upslope and valley land inside an MWS, not between MWS. Splitting each MWS into an upland and a valley part
-was to be tried only if this check showed a contrast; it did not, so the split is not pursued for now.
+| Sub-basin | High runoff | Seasonal | Mixed | Perennial | Set aside | Other |
+|---|---|---|---|---|---|---|
+| Upper Krishna | 13.5 | 10.8 | 9.3 | 24.3 | 22.8 | 19.3 |
+| Upper Bhima | 12.7 | 9.9 | 7.7 | 21.0 | 25.0 | 23.8 |
+| Upper Tungabhadra | 14.0 | 8.7 | 9.1 | 21.3 | 17.6 | 29.3 |
+| Upper Tapi | 19.6 | 20.7 | 8.0 | 16.2 | 16.5 | 19.1 |
+| Upper Cauvery | 18.0 | 1.0 | 2.7 | 21.5 | 27.1 | 29.6 |
+| Upper Mahanadi | 9.4 | 9.9 | 8.3 | 25.9 | 23.2 | 23.3 |
+| Wainganga | 12.8 | 6.2 | 5.5 | 18.8 | 18.8 | 37.9 |
+| Gomti | 1.6 | 0.6 | 2.1 | 55.0 | 16.4 | 24.3 |
+| Middle Ganga | 1.8 | 0.5 | 1.0 | 54.2 | 19.2 | 23.3 |
 
-![U6.2, pilot: zones from nine years of land use in the upper Bhima, and each zone's share of the sub-basin.](figures/zones_pilot_bhu_map.png){#fig:u62 width=90%}
+*Does the terrain agree?* Within the same MWS (MWS with at least 2 ha of each zone), in the seven hard-rock
+sub-basins perennial land is nearer a stream than seasonal land in 69 to 87% of MWS and flatter in 55 to 89%:
+
+| Sub-basin | MWS | Perennial nearer a stream (% of MWS) | Median distance, perennial / seasonal (m) | Perennial flatter (% of MWS) |
+|---|---|---|---|---|
+| Upper Krishna | 3,906 | 79 | 560 / 759 | 74 |
+| Upper Bhima | 3,436 | 87 | 514 / 731 | 89 |
+| Upper Tungabhadra | 1,701 | 84 | 564 / 733 | 72 |
+| Upper Tapi | 1,877 | 75 | 478 / 655 | 87 |
+| Upper Cauvery | 397 | 79 | 787 / 924 | 55 |
+| Upper Mahanadi | 2,087 | 69 | 549 / 644 | 76 |
+| Wainganga | 3,490 | 72 | 530 / 664 | 82 |
+
+The landform classes do not separate the zones: broad flat areas are 69% of the upper Bhima, and the valley classes
+hold about 1% of either zone. On the Ganga plain the division does not exist: more than half of the land is
+perennial and under 1% seasonal, so there is nothing to set against it (in the first run, with the withdrawn
+distance raster, perennial land was the flatter in only 34 and 40% of MWS). An earlier test on observation wells
+(`103_well_position.py`, upper Bhima, 534 dug wells) found no relation between a well's November-to-May fall and
+its height above the nearest stream, with the caveat that wells are sited where water is.
+
+*Does the model agree?* Hardly. Spearman correlation across MWS (at least 20% cropped, at most half of it set
+aside) between the share of perennial land and the main fit's shallow water level, plain and (in brackets) within
+rock and rain class; a negative value means shallower water under more perennial land, the expected direction:
+
+| Sub-basin | MWS | End of winter | End of summer | Pumping |
+|---|---|---|---|---|
+| Upper Krishna | 2,745 | −0.15 (−0.16) | −0.06 (−0.08) | +0.37 (+0.34) |
+| Upper Bhima | 2,127 | +0.05 (+0.06) | +0.03 (+0.04) | +0.57 (+0.56) |
+| Upper Tungabhadra | 1,330 | −0.09 (−0.09) | 0.00 (−0.04) | +0.30 (+0.37) |
+| Upper Tapi | 1,335 | +0.05 (+0.29) | +0.08 (+0.30) | +0.58 (+0.58) |
+| Upper Cauvery | 330 | −0.25 (−0.15) | −0.19 (−0.11) | −0.34 (−0.32) |
+| Upper Mahanadi | 1,474 | +0.17 (+0.18) | +0.15 (+0.17) | +0.38 (+0.40) |
+| Wainganga | 2,122 | +0.11 (+0.14) | +0.13 (+0.16) | +0.33 (+0.30) |
+| Gomti | 1,957 | +0.10 (+0.12) | +0.07 (+0.09) | +0.13 (+0.12) |
+| Middle Ganga | 1,797 | +0.18 (+0.19) | +0.20 (+0.21) | +0.23 (+0.20) |
+
+Only the upper Krishna, Tungabhadra and Cauvery lean the expected way, weakly. Pumping follows perennial land
+nearly everywhere, partly by construction, because pumping is shared out by satellite ET; where more pumping goes
+with deeper water (Tapi, Mahanadi, Wainganga, the plain) the sign is the pumping's. This is expected of a model
+that treats an MWS as one piece: the contrast is between upslope and valley land inside an MWS, not between MWS.
+Splitting each MWS into an upland and a valley part was to be tried only if this check showed a contrast; it did
+not, so the split is not pursued for now.
+
+![U6.2, pilot: zones from nine years of land use in the upper Krishna, and each zone's share of the sub-basin (`fig_zones_map.py`).](figures/zones_pilot_kru_map.png){#fig:u62 width=90%}
 
 ### 10.12 What is still needed before these go to a Gram Sabha
 
