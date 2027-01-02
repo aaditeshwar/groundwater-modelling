@@ -8,7 +8,7 @@ rain used in place of CoRE's (runoff stays CoRE's, which was computed on JAXA ra
 
 Usage: python scripts/79_imd_rain.py <imd dir with ind<year>_rfp25.grd> [fortnight=data/interim/mws_fortnight_pilots.csv.gz]
                                      [mws=data/processed/region_kru.csv] [tag=KRU]
-                                     [method=nearest] [mask=12.75:76.5,12.75:76.75]
+                                     [method=nearest] [mask=12.75:76.5,12.75:76.75] [dates=mws]
 Method: each MWS takes IMD's rain at its centre by bilinear interpolation between the four surrounding grid points
   (missing points left out); daily values are summed over each CoRE fortnight (from its date to the day before the
   next date; the last one 14 days).
@@ -80,10 +80,25 @@ def main():
         days.append(pd.date_range(f"{y}-01-01", periods=n))
     day, val = np.concatenate(days), np.vstack(vals)
     out = []
-    for d0, d1 in zip(dates, ends):
-        m = (day >= d0) & (day < d1)
-        if m.sum() == (d1 - d0) / np.timedelta64(1, "D"):
-            out.append(pd.DataFrame(dict(uid=g.uid.values, date=d0, imd_mm=np.round(val[m].sum(axis=0), 2))))
+    if ARGS.get("dates", "all") == "mws":
+        # dates=mws (2 Jan 2027): a fortnight runs to the next date OF THE SAME MWS. In basin 03, 512 MWS were fetched
+        # on other dates than the rest; with one date list for all, most fortnights would be cut to 1-6 days.
+        sig = f.sort_values("date").groupby("uid").date.agg(lambda q: tuple(q.values.astype("int64")))
+        col = pd.Series(np.arange(len(g)), index=g.uid.values)
+        for n_g, (key, uids) in enumerate(sig.groupby(sig).groups.items()):
+            dts = np.array(key, dtype="datetime64[ns]")
+            end = np.append(dts[1:], dts[-1] + np.timedelta64(14, "D"))
+            cc = col[list(uids)].values
+            for d0, d1 in zip(dts, end):
+                m = (day >= d0) & (day < d1)
+                if m.sum() == (d1 - d0) / np.timedelta64(1, "D"):
+                    out.append(pd.DataFrame(dict(uid=g.uid.values[cc], date=d0, imd_mm=np.round(val[m][:, cc].sum(axis=0), 2))))
+            print(f"date set {n_g + 1}: {len(cc)} MWS, {len(dts)} dates", flush=True)
+    else:
+        for d0, d1 in zip(dates, ends):
+            m = (day >= d0) & (day < d1)
+            if m.sum() == (d1 - d0) / np.timedelta64(1, "D"):
+                out.append(pd.DataFrame(dict(uid=g.uid.values, date=d0, imd_mm=np.round(val[m].sum(axis=0), 2))))
     o = pd.concat(out)
     o.to_csv(ROOT / "data/interim" / f"imd_rain_{TAG}_mws_fortnight.csv.gz", index=False)
     x = f.merge(o, on=["uid", "date"])
