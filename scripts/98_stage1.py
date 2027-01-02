@@ -171,6 +171,10 @@ def main():
                     "extrapolated to over 1,000 mm of baseflow a season, more than the rain; such values are not a prior")
     ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
                     "between them adds (plan A8)")
+    ap.add_argument("--train-table", default="", help="write the training table (one row per gauge-season: target, "
+                    "features, catchment area, dam share, basin) to this csv, and beside it <name>_catch.csv.gz with "
+                    "the MWS of each training catchment (2 Jan 2027: for pooling basins and adding catchment features "
+                    "such as rock shares in 98b_stage1_pool.py). Changes nothing else")
     a = ap.parse_args()
     global SFX, SPREAD
     SFX = (("_incloss" if a.losses else "_inc") if a.increments else "") + ("_closed" if a.closed else "")  # beside the outputs earlier runs used
@@ -250,6 +254,7 @@ def main():
             return [h for h in cand if not any(gU[h] < gU[k] for k in cand if k != h)]
         excl = [x for x in a.exclude.split(",") if x]
         rows, n_neg, n_inc = [], 0, 0
+        catch = {}
         for r in g_all.itertuples():
             gname = r.stationCode
             if gname in reg or gname in excl:
@@ -264,6 +269,7 @@ def main():
             if not np.isfinite(A) or (ups_g and A < 50) or dams > a.max_dams or not U:
                 continue
             F = features(U, wb, p, area, dams, dd)
+            catch[gname] = (U, A)
             for (gg, wy, s), q in sb.items():
                 if gg != gname or (wy, s) not in F.index:
                     continue
@@ -295,6 +301,11 @@ def main():
                   f"{'kept (asinh target)' if a.losses else 'dropped'}", flush=True)
         for k in range(3):
             T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
+        if a.train_table:
+            T.assign(basin=a.basin, area_km2=T.gauge.map(lambda g: catch[g][1])).to_csv(a.train_table, index=False)
+            pd.DataFrame([(g, u) for g in sorted(set(T.gauge)) for u in sorted(catch[g][0])], columns=["gauge", "uid"]).assign(
+                area_ha=lambda d: d.uid.map(area).values).to_csv(a.train_table.replace(".csv", "_catch.csv.gz"), index=False)
+            print(f"training table written: {a.train_table}", flush=True)
         feats = [c for c in ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"] if c in T]
         print(f"targets: {T.gauge.nunique()} gauges (dropped as regulated: {len(reg)}), {len(T)} gauge-seasons", flush=True)
         X, y, gs = T[feats].values, T.y.values, T.gauge.values
