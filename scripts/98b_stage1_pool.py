@@ -12,7 +12,7 @@ per basin (--train-table), optionally adds catchment features (rock shares, slop
 The model is 98_stage1.py's: ridge regression on standardised features, alpha chosen by the left-out score.
 
 Usage : python scripts/98b_stage1_pool.py tables=<a.csv,b.csv,...> [extra=<csv with gauge + feature columns>]
-            [add=<extra columns to use, comma separated>] [drop=<base features to leave out>] [ref=04]
+            [add=<extra columns to use, comma separated>] [feats=<table columns in place of the usual features>] [drop=<base features to leave out>] [ref=04]
             [kind=whole] [max_dams=0.8] [exclude=<basin:gauge,...>] [only=<basin:gauge,...>] [cap=<extra column>:<max>,...]
             [out=<csv of per-row predictions>]
 Input : training tables (gauge, kind, wy, s, y, wb0, wb1, wb2, p0, log_area, dams, [ddens], s_K, s_R, s_Z, basin).
@@ -89,7 +89,8 @@ def main():
     keep = ~T.gauge.isin(ex) & (~T.basin.isin(onb) | T.gauge.isin(on))
     print(f"gauges left out by exclude=/only=: {sorted(set(T.gauge[~keep]))}")
     T = T[keep].copy()
-    feats = [c for c in BASE if c in T and T[c].notna().all() and c not in A.get("drop", "").split(",")]
+    base = [c for c in A["feats"].split(",") if c] if A.get("feats") else BASE     # feats=<columns of the tables> replaces the usual list
+    feats = [c for c in base if c in T and T[c].notna().all() and c not in A.get("drop", "").split(",")]
     if A.get("extra"):
         E = pd.read_csv(A["extra"])
         add = [c for c in A.get("add", "").split(",") if c] or [c for c in E.columns if c != "gauge"]
