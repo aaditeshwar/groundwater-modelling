@@ -810,18 +810,30 @@ def gaugemap(k, h):
           '6, grey crosses, for too little usable data or a poor match.',
           'How fast groundwater drains to rivers cannot be seen in wells; the model learns it from river gauges. Most gauges sit below dams, where the flow is set by releases and not by the ground, '
           'so only 18 of 59 could be used. ')
-    def other(river, n, cmp_, dams, rest):
-        one = 'one passed' if cmp_ == 1 else '%d passed' % cmp_
-        return ('Map of the %s basin with its main rivers and %d river gauges: %s the checks and %s compared with the model (green diamonds), %d lie below dams (yellow triangles) and %d were not used (grey crosses).'
-                % (river, n, one, 'was' if cmp_ == 1 else 'were', dams, rest),
+    def other(river, n, ok, bad, unv, dams, rest):
+        """2 Jan 2027: the gauges that had passed the screens were checked against rain and the long CWC record; the
+        map and the text name what that check found (user: label the gauges by what the check identified)."""
+        num = lambda c: {1: 'one', 2: 'two', 3: 'three', 4: 'four'}.get(c, str(c))
+        parts_alt, parts = [], []
+        if ok:
+            parts_alt.append('%s passed the checks and %s compared with the model (green diamond%s)' % (num(ok), 'was' if ok == 1 else 'were', '' if ok == 1 else 's'))
+            parts.append('%s passed every check and %s compared with the model afterwards, but not used to fit it' % (num(ok), 'was' if ok == 1 else 'were'))
+        if bad:
+            parts_alt.append('%s had a flow record that was found faulty (pink triangle%s pointing down)' % (num(bad), '' if bad == 1 else 's'))
+            parts.append('%s had passed the first screens but %s flow record turned out to be faulty when checked against rain and against the long official record' % (num(bad), 'its' if bad == 1 else 'their'))
+        if unv:
+            parts_alt.append('%s could not be verified (light blue plus signs)' % num(unv))
+            parts.append('%s could not be verified, because there is no long record to check the flow against or the catchment differs from the official one' % num(unv))
+        return ('Map of the %s basin with its main rivers and %d river gauges: %s; %d lie below dams (yellow triangles) and %d were not used (grey crosses).' % (river, n, '; '.join(parts_alt), dams, rest),
                 'How fast groundwater drains to rivers cannot be seen in wells; the model learnt it from 18 river gauges of the Krishna basin and uses that rule here. '
-                'Of the %d gauges of the %s basin, %s the checks; %s compared with the model afterwards but not used to fit it. %d lie below dams, where the flow is set by releases and not by the ground.'
-                % (n, river, one, 'it was' if cmp_ == 1 else 'they were', dams))
+                'No gauge of the %s basin was used to fit the model. Of its %d gauges, %s. %d lie below dams, where the flow is set by releases and not by the ground. '
+                'The daily flows here are worked out from automatic water-level readings and are less reliable than the hand-measured flows of the Krishna.'
+                % (river, n, '; '.join(parts), dams))
     T = {'kru': (KR[0], KR[1] + 'No gauge is used directly in fitting the upper Krishna. Until 1 January 2027 two seasonal stations inside it were; their dry-season readings were all zero, '
                  'which most likely means the station was closed, and they made the model drain far too little groundwater to streams above them.'),
          'bhu': (KR[0], KR[1] + 'No gauge was used directly in fitting the upper Bhima.'),
          'tuu': (KR[0], KR[1] + 'Three gauges on the Tungabhadra (ringed) were compared with the model afterwards, but not used to fit it.'),
-         'tau': other('Tapi', 7, 3, 3, 1), 'cau': other('Cauvery', 18, 4, 8, 6), 'mau': other('Mahanadi', 22, 1, 13, 8), 'wei': other('Godavari', 30, 1, 18, 11)}
+         'tau': other('Tapi', 7, 0, 3, 0, 3, 1), 'cau': other('Cauvery', 18, 1, 0, 3, 8, 6), 'mau': other('Mahanadi', 22, 0, 1, 0, 13, 8), 'wei': other('Godavari', 30, 0, 1, 0, 18, 11)}
     if k in ('gom', 'ugo'):   # 2 Jan 2027: no gauge map for the Ganga plain, but the same section, in words
         anchor = '</section>\n<section class="stack" id="p-questions">'
         if h.count(anchor) != 1: print('MISS gauge text', k, h.count(anchor)); return h

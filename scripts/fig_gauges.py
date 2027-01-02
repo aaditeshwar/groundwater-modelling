@@ -24,10 +24,17 @@ STYLE = {"prior": ("Taught the model how fast groundwater drains to rivers", "#0
          "reg": ("Left out: its flow pattern shows regulation by dams", "#D55E00", "s"),
          "dams": ("Left out: over 80% of its catchment lies above dams", "#E69F00", "^"),
          "cmp": ("Passed the checks: compared with the model, not used to fit it", "#009E73", "D"),
+         "bad": ("Checked later and found faulty: its flow record cannot be right", "#CC79A7", "v"),
+         "unv": ("Could not be verified: no long record to check its flow against, or its catchment differs", "#56B4E9", "P"),
          "other": ("Left out: too little usable data, or a poor match", "#7f7f7f", "X")}
 
 
-def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=None, label_at=(-1.3, 1.5), compared_only=False, ring_label="Also used directly in the fit"):
+def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=None, label_at=(-1.3, 1.5), compared_only=False, ring_label="Also used directly in the fit", flow_check=None):
+    """flow_check (2 Jan 2027): {stationCode: "bad" | "unv"} for gauges that had passed the screens and were compared
+    with the model, from the check of their flow record against rain and against the long CWC record in CAMELS-IND
+    (the flows outside the Krishna are GUARDIAN values from a rating curve on telemetered level, and several are
+    wrong). "bad": flow impossible or off by more than a factor of two; "unv": nothing to check against, or the
+    catchment area differs from CWC's by more than a fifth. Codes are matched without regard to case."""
     G = str(folder).rstrip("/") + "/"
     g = pd.read_csv(G + f"basin_{code}_gauges_mws.csv")
     # compared_only: the fit gave the gauges no weight (basins outside the Krishna): they are a category of their own,
@@ -43,6 +50,9 @@ def gauges(folder, code, basin_name, sub_name, out, prior_scores=None, check=Non
         fit = set()
     g["cat"] = [("prior" if c in prior else "cmp" if (compared_only and c in fit) else "reg" if c in reg else "dams" if s > 0.8 else "other")
                 for c, s in zip(g.stationCode, g.share_above_dams)]
+    if flow_check:
+        fc = {k.lower(): v for k, v in flow_check.items()}
+        g["cat"] = [fc.get(str(c).lower(), cat) if cat == "cmp" else cat for c, cat in zip(g.stationCode, g.cat)]
     if compared_only:
         fit = set()
     ST = dict(STYLE)
