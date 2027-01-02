@@ -555,6 +555,29 @@ draws and intervals of a finished run are remade without refitting (`REDRAW=1`).
 unchecked draws; some of their sets hold a pumping weight above 1 (all published fits but the Gomti's), and their
 ranges are to be remade and compared before they are trusted. The best-fit values are not affected.
 
+*The check alone narrows too much; the faulty coordinates are mended instead* (`DRAW_CAP=1`, 2 January 2027). With
+the check alone, enough draws passed only after the whole proposal was narrowed: to half width in the middle Ganga,
+to a quarter in the upper Bhima and the Wainganga, to 3% in the upper Krishna. That squeezes every parameter,
+also those the wells constrain, and the ranges came out implausibly tight (median width of the May open-well range
+over all MWS: upper Bhima 0.19 m, Wainganga 0.22 m; upper Krishna 0.12 m at the example). The fault sits in a few
+coordinates, so these are treated before drawing: (1) no parameter is drawn wider than its prior (in the linear
+picture a posterior cannot be wider than its prior, so a wider spread is the artefact of the flat transform): the
+rows and columns of the covariance are scaled down to the prior spread; (2) a pumping weight is drawn on its own
+scale and not on the logit scale, with the smaller of its linear spread and its prior spread. The check is then
+applied as before. Result: middle Ganga and Wainganga pass at full proposal width (40 of 79 and 40 of 83 draws
+kept), the upper Bhima at half width (40 of 139).
+
+| Median width of the May range over all MWS (m) | open wells: unchecked → check alone → cap and check | borewells |
+|---|---|---|
+| Middle Ganga (UGO_F4_1) | 14.07 → 0.90 → 1.66 | 48.80 → 1.22 → 2.42 |
+| Upper Bhima (BHU_B10_3) | 15.57 → 0.19 → 1.20 | 16.80 → 0.30 → 0.47 |
+| Wainganga (WEI_A2_2) | 4.46 → 0.22 → 1.23 | 3.38 → 0.17 → 0.47 |
+
+Two limits remain. Under `WEIGHTS=cgwb` the prior spread of the census and ET pumping weights is 0.01, so the
+ranges carry almost no uncertainty from those weights: pumping is the official block figure by construction (§4.8)
+and its error is an input error, outside these ranges. And the deep-store range in the upper Bhima is still tight
+(0.6 m at the example MWS). The large unchecked widths in the first column were the artefact, not information.
+
 ### 5.8 Yardsticks and corrections on top (not balance terms)
 
 - *The seasonal mean:* the mean change of the season and store in the other districts (or the earlier years), with
