@@ -13,7 +13,7 @@ The model is 98_stage1.py's: ridge regression on standardised features, alpha ch
 
 Usage : python scripts/98b_stage1_pool.py tables=<a.csv,b.csv,...> [extra=<csv with gauge + feature columns>]
             [add=<extra columns to use, comma separated>] [drop=<base features to leave out>] [ref=04]
-            [kind=whole] [max_dams=0.8] [exclude=<basin:gauge,...>] [only=<basin:gauge,...>]
+            [kind=whole] [max_dams=0.8] [exclude=<basin:gauge,...>] [only=<basin:gauge,...>] [cap=<extra column>:<max>,...]
             [out=<csv of per-row predictions>]
 Input : training tables (gauge, kind, wy, s, y, wb0, wb1, wb2, p0, log_area, dams, [ddens], s_K, s_R, s_Z, basin).
 Output: printed scores; with out=, every gauge-season with its left-out predictions (lobo, logo, ref).
@@ -76,7 +76,9 @@ def score(T, pred, label, by="basin"):
 
 def main():
     T = pd.concat([pd.read_csv(f, dtype={"basin": str}) for f in A["tables"].split(",")], ignore_index=True)
-    T = T[(T.kind == A.get("kind", "whole")) & (T.dams <= float(A.get("max_dams", "0.8")))].copy()
+    T = T[T.kind == A.get("kind", "whole")].copy()
+    if "dams" in T and T.dams.notna().any():      # tables from 106 (CAMELS-IND) carry no dam share; use cap=dam_mm:<mm> there
+        T = T[T.dams <= float(A.get("max_dams", "0.8"))].copy()
     T["gauge"] = T.basin + ":" + T.gauge.astype(str)
     # exclude=<basin:gauge,...> leaves gauges out; only=<basin:gauge,...> keeps just those gauges in the basins it
     # names (other basins stay whole). Why: the GUARDIAN discharges (rating curve on telemetry level; basins 03, 05,
@@ -96,6 +98,11 @@ def main():
         print(f"extra features {add}: {T.gauge[miss].nunique()} gauges without them are left out")
         T = T[~miss].copy()
         feats += add
+        for c in [x for x in A.get("cap", "").split(",") if x]:      # cap=<column>:<value>: keep gauges at or below it
+            col, val = c.split(":")
+            n0 = T.gauge.nunique()
+            T = T[E.set_index("gauge")[col].reindex(T.gauge).values <= float(val)].copy()
+            print(f"cap {col} <= {val}: {n0 - T.gauge.nunique()} gauges left out")
     T = T.reset_index(drop=True)
     print(f"features: {feats}")
     print(T.groupby("basin").agg(gauges=("gauge", "nunique"), gauge_seasons=("y", "size"), median_log_bf=("y", "median"),
