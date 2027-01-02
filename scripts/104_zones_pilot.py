@@ -98,8 +98,8 @@ def landform(tr, h, w, bb):
 
 def stream_distance(win, tr, h, w, halo=256):
     """metres to the nearest drainage line of order >= dist_order, measured here from the lines themselves (2 Jan 2027:
-    the pan-India 'distance to nearest drainage' raster gave over 1 km where lines lie 100-200 m apart, so it measures
-    something else). The lines are burnt into the window plus a halo of 256 pixels and the distance is taken on the
+    the pan-India 'distance to nearest drainage' raster is the distance to the nearest drainage UPSTREAM, by design,
+    and so gives over 1 km where lines lie 100-200 m apart; here the stream the land drains towards is wanted). The lines are burnt into the window plus a halo of 256 pixels and the distance is taken on the
     grid; beyond the halo (about 2.5 km) the distance is capped. One pixel is 8.983e-5 degrees: about 9.9 m north-south
     and 9.9 m x cos(latitude) east-west, allowed for by the sampling of the transform."""
     from scipy.ndimage import distance_transform_edt
