@@ -45,6 +45,7 @@ reg = pd.read_csv(I / "mws_regions_pilots_imd.csv", dtype={"uid": str})
 rc = next(c for c in reg.columns if reg[c].astype(str).str.contains(ROCK, case=False).any())
 w = w[w.uid.isin(set(reg[reg[rc].astype(str).str.contains(ROCK, case=False)].uid))]
 L = pd.read_csv(I / "wells_levels_pilots.csv.gz", dtype={"station_id": str})
+L["season"] = pd.to_numeric(L.season.astype(str).str[-1], errors="coerce")  # "season2" -> 2
 L = L[L.season.isin([2, 4]) & L.dtw_m.notna()]
 p = L.pivot_table(index=["source", "station_id", "year"], columns="season", values="dtw_m", aggfunc="median")
 may = p[2].groupby(level=[0, 1]).median().rename("may_m")
