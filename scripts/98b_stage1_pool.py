@@ -106,8 +106,10 @@ def main():
             print(f"cap {col} <= {val}: {n0 - T.gauge.nunique()} gauges left out")
     T = T.reset_index(drop=True)
     print(f"features: {feats}")
-    print(T.groupby("basin").agg(gauges=("gauge", "nunique"), gauge_seasons=("y", "size"), median_log_bf=("y", "median"),
-                                 median_rain_mm_day=("p0", "median"), median_dams=("dams", "median")).round(2).to_string())
+    agg = dict(gauges=("gauge", "nunique"), gauge_seasons=("y", "size"), median_log_bf=("y", "median"), median_rain_mm_day=("p0", "median"))
+    if "dams" in T:
+        agg["median_dams"] = ("dams", "median")
+    print(T.groupby("basin").agg(**agg).round(2).to_string())
     X, y = T[feats].values, T.y.values
     rows = []
     T["lobo"], a1 = left_out(X, y, T.basin.values)
