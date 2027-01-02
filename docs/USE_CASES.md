@@ -67,10 +67,10 @@ python scripts/94_run_variant.py <RUN> REDRAW=1 DRAW_CHECK=0.95 DRAW_CAP=1
 ```
 
 then rerun U1, U2 and the `sets=40` queries, the sanity rules and the card facts, and repack
-(`98p_pack_stage.py ... out=<new name>`). State of the run folders on 2 January, 16:40: `UGO_F4_1`, `BHU_B10_3`,
-`WEI_A2_2` hold cap-and-check sets; `KRU_F1_3`, `TUU_T10_1`, `TAU_U4_3`, `CAU_E2_2`, `YAM_F2_1`, `MAU_T1_2` hold
-check-alone sets (too narrow, not adopted); the original sets are beside them as `*.before_drawcheck`. The published
-tabs of the middle Ganga and the Mahanadi were built on check-alone sets; the seven older tabs on the original sets.
+(`98p_pack_stage.py ... out=<new name>`). State on 2 January, 18:00: all ten main fits hold cap-and-check sets
+(the original sets are beside them as `*.before_drawcheck`); the nine published tabs are built from the packs
+`_stage_<sub>_final_cap.tgz`; `YAM_F2_1` (not published) has its queries rebuilt but no pack. Family members and
+second starts still hold unchecked sets: only their best-fit answers are used (family ranges), not their sets.
 | `GOM/UGO/YAM_G1_1`, `G2_1` | `A_MAX=1.0 RO_ROOM=3`, `2` | set aside: more MWS at the surface, storage band fails in the Gomti and Yamuna Middle |
 | `GOM_H1_1`, `H2_1` | `STAGE1=stage1_prior_GOM_maighat.csv STAGE1_SIGMA=1.0` (drainage prior from the Maighat record), factor free and 1 | factor 1.25–1.40 when free; November level too shallow (2.6 m), later years 0.08 m worse |
 | `GOM/UGO/YAM_E1_1`, `E2_1` (before the correction) | `A_MAX=1.0 CANAL_DIST_MM=60`, `120` (canal recharge spread by FAO district surface-water share) | 120 passes in all three; superseded by the corrected table |
