@@ -2092,11 +2092,13 @@ sub-basins perennial land is nearer a stream than seasonal land in 69 to 87% of 
 | Upper Cauvery | 397 | 79 | 787 / 924 | 55 |
 | Upper Mahanadi | 2,087 | 69 | 549 / 644 | 76 |
 | Wainganga | 3,490 | 72 | 530 / 664 | 82 |
+| Gomti | 1,335 | 36 | 750 / 665 | 34 |
+| Middle Ganga | 902 | 38 | 716 / 660 | 40 |
 
 The landform classes do not separate the zones: broad flat areas are 69% of the upper Bhima, and the valley classes
 hold about 1% of either zone. On the Ganga plain the division does not exist: more than half of the land is
-perennial and under 1% seasonal, so there is nothing to set against it (in the first run, with the withdrawn
-distance raster, perennial land was the flatter in only 34 and 40% of MWS). An earlier test on observation wells
+perennial and under 1% seasonal, the ground is nearly level (median slopes of 0.35 to 0.61%), and the little
+seasonal land there is lies, if anything, nearer the streams than the perennial land (last two rows). An earlier test on observation wells
 (`103_well_position.py`, upper Bhima, 534 dug wells) found no relation between a well's November-to-May fall and
 its height above the nearest stream, with the caveat that wells are sited where water is.
 
