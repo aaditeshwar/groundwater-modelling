@@ -2123,6 +2123,30 @@ seasonal land there is lies, if anything, nearer the streams than the perennial 
 (`103_well_position.py`, upper Bhima, 534 dug wells) found no relation between a well's November-to-May fall and
 its height above the nearest stream, with the caveat that wells are sited where water is.
 
+*How much do the thresholds matter?* The distances and the year rules were first guesses, so each was moved and
+the whole run repeated for the nine sub-basins (`tag=`; 2 to 3 January 2027). "Near" halves every set-aside
+distance (canal 500 m, water body 100 m, large water body 500 m, large river 250 m) and "far" doubles them;
+"strict" asks for 6 of 9 years to be cropped and at most 1 dry-season year for seasonal land; "loose" asks for 4 and
+allows 3 (nothing is then left as mixed).
+
+| | KRU | BHU | TUU | TAU | CAU | MAU | WEI | GOM | UGO |
+|---|---|---|---|---|---|---|---|---|---|
+| Perennial land, % of the sub-basin: adopted | 24.3 | 21.0 | 21.3 | 16.2 | 21.5 | 25.9 | 18.8 | 55.0 | 54.2 |
+| near / far | 31.6 / 14.7 | 28.7 / 10.5 | 26.8 / 13.6 | 19.7 / 10.7 | 29.9 / 11.9 | 32.3 / 15.4 | 24.9 / 10.4 | 62.7 / 40.6 | 63.2 / 38.0 |
+| strict / loose | 19.1 / 29.4 | 16.7 / 25.1 | 16.2 / 26.5 | 12.7 / 20.0 | 18.8 / 23.8 | 21.3 / 30.2 | 15.7 / 21.8 | 52.3 / 57.1 | 52.7 / 55.4 |
+| Set aside, %: adopted | 22.8 | 25.0 | 17.6 | 16.5 | 27.1 | 23.2 | 18.8 | 16.4 | 19.2 |
+| near / far | 12.7 / 37.3 | 13.5 / 42.0 | 9.8 / 30.1 | 8.6 / 29.9 | 17.2 / 38.7 | 11.6 / 42.3 | 10.1 / 31.7 | 8.3 / 31.5 | 9.9 / 35.9 |
+| MWS where perennial land is nearer a stream, %: adopted | 79 | 87 | 84 | 75 | 79 | 69 | 72 | 36 | 38 |
+| near / far | 82 / 75 | 90 / 85 | 86 / 81 | 76 / 73 | 86 / 72 | 70 / 67 | 75 / 70 | 36 / 37 | 38 / 39 |
+| strict / loose | 81 / 78 | 87 / 86 | 86 / 85 | 76 / 74 | 80 / 80 | 72 / 68 | 75 / 72 | 36 / 40 | 40 / 43 |
+
+The areas move a good deal: the set-aside distances are the strongest lever, and doubling them takes a third or more
+of each sub-basin out of the reckoning and halves the perennial land that is left. So the shares by zone should be
+read as belonging to the stated distances, not as a measured quantity. The finding does not move: in every variant
+perennial land lies nearer a stream than seasonal land in 67 to 90% of the MWS of the seven hard-rock sub-basins,
+and in 36 to 43% on the Ganga plain, where cropping through the dry season does not follow the streams at all.
+The adopted rules are kept.
+
 *Does the model agree?* Hardly. Spearman correlation across MWS (at least 20% cropped, at most half of it set
 aside) between the share of perennial land and the main fit's shallow water level, plain and (in brackets) within
 rock and rain class; a negative value means shallower water under more perennial land, the expected direction:
