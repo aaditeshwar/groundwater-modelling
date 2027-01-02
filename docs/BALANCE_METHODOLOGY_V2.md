@@ -535,6 +535,26 @@ one fit only: not input errors, and not the difference between fits that the wel
 reason the borewell questions of §10 are also run on a second fit with high deep storage, and the wider range is
 quoted.
 
+*Each drawn set is held against the data* (switch `DRAW_CHECK=0.95`, from 2 January 2027). The covariance is the
+linear picture of the fit, on the transformed scale on which the parameters are fitted. Where a parameter sits on
+the flat end of its transform the picture fails: a pumping weight fitted at about zero barely moves the residuals
+when its logit moves, so its linear spread comes out huge, and a draw then lands at the other end of its range. In
+the corrected middle-Ganga fit (UGO_F4_1) the weight on the minor-irrigation census in Uttar Pradesh, fitted at
+0.0003, stood at its ceiling of 3 in 15 of the 40 sets. Pumping in those sets was about five times the fit's (about
+800 mm a year from the shallow store against 153), and the 90th percentile of the open-well level ran to 51 m by
+May 2025 against a fitted 7.7 m. Such a set is not "equally good": it fits the wells far worse, but no draw was
+ever checked. The earlier fit of the same basin (UGO_B4_1) showed a band of about ±1 m for the opposite reason,
+its weights sat so far down the scale that no draw moved them, so that band left the pumping weights out. A draw is
+now kept only if its own sum of squares (wells and priors, as in the fit) is no more than the fit's plus the noise
+allowance $s^2\,\chi^2_{0.95}(p)$, with $s^2$ the well residual variance and $p$ the number of parameters: the
+amount by which a draw from the linear picture would exceed the fit with probability 0.95 if the picture held.
+Draws are made until 40 pass; when fewer than a quarter of a batch pass, the proposal is narrowed (its scale
+halved), so the kept sets may under-fill the allowance but never leave it. UGO_F4_1: 40 of 149 kept at half scale,
+no weight above 0.09 in any set, open wells in May 2025 7.3 to 8.2 m; MAU_T1_2: 40 of 136 at half scale. The
+draws and intervals of a finished run are remade without refitting (`REDRAW=1`). Fits made before this date carry
+unchecked draws; some of their sets hold a pumping weight above 1 (all published fits but the Gomti's), and their
+ranges are to be remade and compared before they are trusted. The best-fit values are not affected.
+
 ### 5.8 Yardsticks and corrections on top (not balance terms)
 
 - *The seasonal mean:* the mean change of the season and store in the other districts (or the earlier years), with
