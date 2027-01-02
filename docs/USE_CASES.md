@@ -319,6 +319,21 @@ that drains to the stream, and the share that stays in the ground. With `mws=` a
 Where most of it stays, supply-side works make sense; elsewhere the answer is in crops and pumping. Methodology
 §13.11. (`layer=room`, the earlier map, depends on a fitted parameter and is not used.)
 
+### U6.2: Where is land cropped in the monsoon only, and where through the dry season? (pilot map)
+
+Not a query on a fitted run: a map from nine years of land use, terrain and distance to outside water
+(methodology §10.11a). Called a cropping map until a water-use classification from the NDVI series exists.
+
+```
+python scripts/104_zones_pilot.py <clone root> sub=bhu run=BHU_B10_3 procs=8
+# the rules are arguments: most=5 few=2 slope=15 canal_m=1000 wb_ha=1 wb_m=200 big_ha=50 big_m=1000 river_order=5 river_m=500
+```
+
+Writes `zones_pilot_<sub>.tif` (10 m; 1 high runoff, 2 seasonal, 3 mixed, 4 perennial, 5 cropped and set aside,
+6 other), `_coarse.tif` (every 10th pixel), `_mws.csv` (per MWS shares and terrain of the two zones) and
+`_check.txt` (terrain check and the check against the run's shallow water level). `run=` is used only for the list
+of MWS and for the last check. Upper Bhima: about 8 minutes on 8 processes.
+
 ### U1 for the basin (map)
 
 `python scripts/97_maps.py gw-var/E20h2 layer=depth`. Median May depth 2017–24 per MWS. The open-well map is usable; the

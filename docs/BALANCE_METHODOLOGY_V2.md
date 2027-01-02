@@ -1986,6 +1986,70 @@ includes water still on its way out.
 
 ![U6.1 for the basin: the share of added monsoon recharge that stays in the ground over 2017–24, per MWS (points at MWS centres). E23c3.](figures/map_retain_e30a3.png){#fig:u61map width=60%}
 
+### 10.11a U6.2: where land is cropped in the monsoon only, and where through the dry season (pilot map)
+
+*Question.* In basalt country field practice divides a valley into a seasonal zone up the slope, where the shallow
+groundwater drains away after the monsoon and only a kharif crop is taken, and a perennial zone lower down, where
+the water stays within reach and winter or summer crops are grown; steep and ridge land above both sheds the rain.
+Recharge happens mostly in the seasonal zone and groundwater is discharged and used in the perennial zone, so the
+two call for different measures (works up the slope, crops and pumping lower down). Can the zones be mapped from
+what is grown?
+
+*Why it is called a cropping map for now.* The rule below reads "a dry-season crop in most years" as "shallow
+groundwater is still within reach". That reading fails where the crop is watered from elsewhere. A borewell keeps
+land green on a ridge; nothing here removes that. Canal, tank and river water is removed only by distance (below).
+Until each patch of dry-season cropping can be assigned a water source (from the 30 m NDVI series, downscaled ET,
+drought years and reservoir levels, planned), the map shows the cropping pattern and how it sits in the terrain,
+not which store of water feeds it.
+
+*Method* (`104_zones_pilot.py`; upper Bhima, all basalt). Per 10 m pixel, from the nine land-use years 2017-18 to
+2025-26 of the CoRE Stack (classes 8 single kharif, 9 single non-kharif, 10 double, 11 triple, 13 plantation):
+
+| Zone | Rule |
+|---|---|
+| cropped | class 8, 9, 10, 11 or 13 in at least 5 of the 9 years |
+| perennial | cropped, and class 9, 10, 11 or 13 in at least 5 years |
+| seasonal | cropped, and class 9, 10, 11 or 13 in at most 2 years |
+| mixed | cropped, neither of the two |
+| set aside (outside water) | cropped, and within 1,000 m of a canal line; or within 200 m of a water body of at least 1 ha; or within 1,000 m of a water body of at least 50 ha; or within 500 m of a stream of Strahler order 5 or more |
+| high runoff | not cropped, and on an upper slope or a ridge-type landform (classes 3, 7, 8, 10, 11 below) or on a slope above 15% |
+| other | not cropped, not high runoff |
+
+The distances are first guesses and are arguments of the script; no sensitivity run has been made. They are crude
+in both directions: canal command areas are not mapped (the canal layer is lines, and its command-area field is
+mostly blank) and reach well beyond 1 km, while land near a canal line or a stream may be ordinary well-irrigated
+land. There is no reservoir polygon layer; reservoirs enter through the water-body polygons. Buffers are made in
+the UTM zone of the sub-basin.
+
+The landform layer is the CoRE Stack's 30 m terrain classification by topographic position index (the copy derived
+from SRTM; a FABDEM-derived copy also exists): 1 V-shape river valleys and deep narrow canyons; 2 lateral midslope
+incised drainages and local valleys in plains; 3 upland incised drainages and stream headwaters; 4 U-shape valleys;
+5 broad flat areas; 6 broad open slopes; 7 mesa tops; 8 upper slopes; 9 local ridges or hilltops within broad
+valleys; 10 lateral midslope drainage divides or local ridges in plains; 11 mountain tops or high ridges. The
+script groups them as the CoRE backend does (valley 1, 2, 4, 9; plain 5; sloping 6; steep 8; ridge 3, 7, 10, 11).
+
+*Result (upper Bhima).* High runoff 13% of the sub-basin, seasonal 10%, mixed 8%, perennial 21%, cropped and set
+aside 25%, other 23%.
+
+*Does the terrain agree?* Within the same MWS (3,436 MWS with at least 2 ha of each), perennial land is nearer the
+drainage line than seasonal land in 89% of MWS (medians 320 m against 549 m) and flatter in 89% (slope 1.8% against
+2.4%). The landform classes do not separate them: broad flat areas are 69% of the sub-basin, and the valley classes
+hold about 1% of either zone. The distances are from the pan-India distance-to-drainage raster, which showed jumps
+between neighbouring pixels and may not hold true nearest distance; the two medians are provisional until that is
+checked. An earlier test on observation wells (`103_well_position.py`, 534 dug wells) found no relation between a
+well's November-to-May fall and its height above the nearest stream, with the caveat that wells are sited where
+water is.
+
+*Does the model agree?* No. Over 2,127 MWS (at least 20% cropped, at most half of it set aside), the share of
+perennial land in an MWS is unrelated to the fitted model's (BHU_B10_3) shallow water level at the end of winter
+and of summer (Spearman +0.05 and +0.03; +0.06 and +0.04 within rock and rain class) and to the fall from the end
+of the monsoon to the end of summer (−0.01). Only pumping follows it (+0.57), partly by construction, because
+pumping is shared out by satellite ET. This is expected of a model that treats an MWS as one piece: the contrast is
+between upslope and valley land inside an MWS, not between MWS. Splitting each MWS into an upland and a valley part
+was to be tried only if this check showed a contrast; it did not, so the split is not pursued for now.
+
+![U6.2, pilot: zones from nine years of land use in the upper Bhima, and each zone's share of the sub-basin.](figures/zones_pilot_bhu_map.png){#fig:u62 width=90%}
+
 ### 10.12 What is still needed before these go to a Gram Sabha
 
 1. Wider ranges: the bands now cover the 40 parameter sets of one fit; they are still to be widened by the
