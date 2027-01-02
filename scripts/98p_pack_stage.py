@@ -28,7 +28,9 @@ def main():
     pats += [f"data/processed/sanity*{mn}*", f"data/processed/*{mn.lower()}*perf_by_region*",
              f"data/processed/village_balance_{teh}.csv", f"data/processed/village_mws_view_{teh}.json",
              f"data/processed/region_{sub}*.csv", f"docs/figures/*_{sub}.png", f"docs/figures/locator_{mws}*"]
-    out = root / "data" / "interim" / f"_stage_{sub}_final.tgz"
+    out = root / "data" / "interim" / kw.get("out", f"_stage_{sub}_final.tgz")  # out=<file name> (2027-01-02): a repack beside the earlier pack
+    if "/" in out.name or out.exists() and "out" in kw:
+        sys.exit(f"{out} exists already: pick another name")
     n = 0
     with tarfile.open(out, "w:gz") as t:
         for p in pats:
