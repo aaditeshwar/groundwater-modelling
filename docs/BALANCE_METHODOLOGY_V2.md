@@ -462,6 +462,21 @@ node against the regression's value, divided by a spread of 1.9 (a factor of abo
 storage goes back to its bound, so the weak prior is kept. The value 1.9 was first set from the misfit at the basin's own
 gauges, before their zeros were found (§7); it is to be set again from clean data (§9.2).
 
+*Does the Krishna prior carry to other rivers?* (`98b_stage1_pool.py`, 2 January 2027.) The prior is used in eight
+sub-basins outside the Krishna, so its error was measured there. Daily flows for the Godavari, Cauvery, Mahanadi and
+Tapi are available only as GUARDIAN values (a rating curve applied to telemetered river level, 2020 to 2024), and
+these had to be screened first: at all three Tapi gauges the dry-season flow is several times the rain, and of 22
+gauges that can be compared with the long CWC record in CAMELS-IND only 14 have a January-to-May median within a
+factor of two of it. On the 13 gauges that pass that check and whose catchment area agrees with CWC's (5 Godavari,
+5 Cauvery, 3 Mahanadi), the Krishna-trained regression has an error of 0.78 in log units and a correlation of 0.78,
+no worse than inside the Krishna (1.05, 0.82). Training on all four basins together and leaving each out in turn
+does not improve on it (0.85, 0.83 and 0.63 against 0.85, 0.82 and 0.61), and each basin's own gauges alone do
+worse. So the Krishna-only prior is kept, and the spread of 1.3 given to it in the fits is on the cautious side for
+hard rock. Two limits: the gauges that pass the check are the larger perennial rivers, since a river with a zero
+dry-season median cannot be compared by ratio; and none is alluvial, so nothing here supports the prior in the
+Gomti or the middle Ganga. Rock shares as features were not tried: 31 usable gauges in four basins cannot separate
+rock from basin.
+
 ### 5.4 The yearly storage change from satellite gravimetry
 
 *What is compared.* GRACE and GRACE Follow-On (JPL mascon solution RL06.3; each MWS takes the 0.5° cell that holds

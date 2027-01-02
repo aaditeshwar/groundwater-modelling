@@ -102,3 +102,19 @@ What this means for the design:
   the Ganga plain, one year each, and only if the aquifer layer confirms them. That cannot carry a prior for the
   Gomti or the middle Ganga. Their drainage needs another line of evidence (published dry-season flows such as the
   Gomti at Maighat used as a direct check, or the river-stage stations through the dry season).
+
+## Result (2 January 2027): tried, not adopted
+
+Steps 1 to 4 were run without rock shares (`98_stage1.py --train-table --links`, `98b_stage1_pool.py`).
+
+- The flows outside the Krishna are GUARDIAN values (rating curve on telemetered level). Many are wrong: all three
+  Tapi gauges (flow several times the rain), Saradaput (catchment five times too small and a flow that never falls
+  below 167 m3/s), and 8 of 22 gauges that can be compared with CAMELS-IND are off by more than a factor of two.
+- On the 13 GUARDIAN gauges that agree with CAMELS-IND in flow and area, the Krishna-only prior has an error of 0.78
+  (log units), against 1.05 inside the Krishna. The pooled prior, each basin left out, is no better (see methodology
+  §5.3). The adoption test of step 4 fails on its second half: pooling does not beat the Krishna-only model.
+- Rock shares were not added: with 31 usable gauges in four basins the feature cannot be told from the basin, and
+  the store has no rock or slope column (only soil and regolith thickness).
+
+So no refit follows. What stays open: the alluvium (no gauge evidence at all), and a cleaner flow record for the
+other basins (India-WRIS manual observations, as used for the Krishna, if they can be had for 2017 to 2024).
