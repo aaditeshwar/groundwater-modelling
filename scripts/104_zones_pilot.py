@@ -31,7 +31,7 @@ Outputs (data/interim of <root>):
                                  model put shallower water, late in the dry season, under MWS with more perennial land?
 
 Usage: python scripts/104_zones_pilot.py <root> sub=bhu run=BHU_B10_3 [bl=<base_layers>] [lines=<lines.parquet>]
-           [most=5 few=2 slope=15 canal_m=1000 wb_ha=1 wb_m=200 big_ha=50 big_m=1000 river_order=5 river_m=500 procs=10]
+           [most=5 few=2 slope=15 canal_m=1000 wb_ha=1 wb_m=200 big_ha=50 big_m=1000 river_order=5 river_m=500 procs=10 tag=_near]
 """
 import sys
 from multiprocessing import Pool
@@ -208,6 +208,7 @@ def run_one(root, args):
               bl="/mnt/act4d/core_stack_data/base_layers", lines=str(root.parent.parent.parent / "useful-water-datasets" / "out" / "assets" / "drainage_lines" / "basin_04" / "lines.parquet"))
     kw.update(args)
     sub, run = kw["sub"], kw["run"]
+    tag = kw.get("tag", "")  # added to the output names, so that a run with other distances or year rules keeps the adopted files
     bl = Path(kw["bl"])
     I = root / "data" / "interim"
     rp = root / "gw-var" / run / "data" / "processed"
@@ -242,7 +243,7 @@ def run_one(root, args):
     tabs = None
     step = 10
     coarse = np.zeros((len(range(0, H, step)), len(range(0, W, step))), "uint8")
-    with rasterio.open(I / f"zones_pilot_{sub}.tif", "w", **p) as dst, Pool(int(kw["procs"])) as pool:
+    with rasterio.open(I / f"zones_pilot_{sub}{tag}.tif", "w", **p) as dst, Pool(int(kw["procs"])) as pool:
         for k, (win, z, tab) in enumerate(pool.imap_unordered(tile, wins)):
             if z is None:
                 continue
@@ -255,7 +256,7 @@ def run_one(root, args):
             if k % 20 == 0:
                 print(f"  tile {k + 1} of {len(wins)}", flush=True)
     pc = dict(p, width=coarse.shape[1], height=coarse.shape[0], transform=tr_full * tr_full.scale(step, step))
-    with rasterio.open(I / f"zones_pilot_{sub}_coarse.tif", "w", **pc) as dst:
+    with rasterio.open(I / f"zones_pilot_{sub}{tag}_coarse.tif", "w", **pc) as dst:
         dst.write(coarse, 1)
     t = pd.DataFrame({q: v[1:] for q, v in tabs.items()})
     t.insert(0, "uid", m.uid.astype(str).values)
@@ -270,7 +271,7 @@ def run_one(root, args):
     for nm, k in (("seas", "n2"), ("per", "n4")):
         for q in ("dist", "valley", "sink", "slope"):
             t[f"{q}_{nm}"] = t[f"{q}_{nm}"] / t[k].where(t[k] > 0)
-    t.round(4).to_csv(I / f"zones_pilot_{sub}_mws.csv", index=False)
+    t.round(4).to_csv(I / f"zones_pilot_{sub}{tag}_mws.csv", index=False)
 
     L = [f"Zones pilot, {sub}, model run {run}; rules: most {kw['most']} of 9 years, few {kw['few']}, slope {kw['slope']}%, "
          f"canal {kw['canal_m']} m, water bodies {kw['wb_ha']} ha / {kw['wb_m']} m and {kw['big_ha']} ha / {kw['big_m']} m, "
@@ -311,7 +312,7 @@ def run_one(root, args):
     use = use.assign(q4=pd.qcut(use.share_perennial, 4, labels=False, duplicates="drop"))
     g = use.groupby("q4")[["share_perennial", "share_aside", "dtw_oct", "dtw_feb", "dtw_may", "fall", "pump"]].median().round(2)
     L += ["    " + ln for ln in g.to_string().split("\n")]
-    (I / f"zones_pilot_{sub}_check.txt").write_text("\n".join(L) + "\n")
+    (I / f"zones_pilot_{sub}{tag}_check.txt").write_text("\n".join(L) + "\n")
     print("\n".join(L), flush=True)
 
 
