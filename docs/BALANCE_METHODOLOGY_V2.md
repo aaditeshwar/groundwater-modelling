@@ -1084,7 +1084,7 @@ default; each is among the tests of §9.2.
 
 ## 7. Errors found in the data and corrected
 
-Five times the model's behaviour pointed to an error in the data or in how it was used. They are recorded because
+Six times the model's behaviour pointed to an error in the data or in how it was used. They are recorded because
 finding them changed the model more than any change of structure did, and because the same errors can sit in other
 basins.
 
@@ -1128,6 +1128,24 @@ basins.
    (§6.2, steps 10 and 11) replace it, and the use-case results of §10 are from the current default. A straddling MWS still takes the
    source shares of the first tehsil it is filed under, not the one holding most of it (869 MWS): a known
    approximation.
+
+6. *A table column read as empty, and the empty read as zero (Uttar Pradesh, found 1 January 2027).* In CGWB's
+   2023 and 2024 assessment reports for Uttar Pradesh the heading of the column "recharge from other sources,
+   non-monsoon" is split over several rows and lands one column to the right of its values, so the table reader
+   (`11_cgwb_tables_normalise.py`) never assigned the values to that variable. The model read the blank as zero
+   and took the median of three years, which is then zero: the three Ganga-plain sub-basins ran with 30 (Gomti),
+   25 (middle Ganga) and 19 (Yamuna Middle) mm a year of other-source recharge where the 2025 table gives 144,
+   150 and 62. The figures are printed in the reports (Biswan block, Sitapur: 3,838.84 ham in 2023, 4,893.03 in
+   2024, 4,778.63 in 2025). *How it was found:* the fits asked for about twice CGWB's rain recharge (§11.6), and a
+   trial that added 120 mm a year of canal recharge spread by district passed every limit with rain recharge at
+   CGWB's figure; the amount it needed was the 2025 table's. *Correction:* `RO_NM_BLANK=skip` leaves a block-year
+   with a blank non-monsoon figure out of the median, so the years that carry both figures decide (for Uttar
+   Pradesh, 2025). *Reach:* only these three sub-basins; the states of the other seven hold no such blanks, and
+   their other-source recharge is the same with either reading (54, 34, 60, 13, 57, 98 and 30 mm a year for the
+   upper Krishna, Bhima, Tungabhadra, Tapi, Cauvery, Mahanadi and the Wainganga). The reader itself is still to be
+   corrected; nine West Bengal blocks and one Gujarat block of 2024 have the same fault. What the model is offered
+   after the correction equals CGWB's own account: CGWB's recharge that is not from rain (190, 203 and 94 mm a
+   year) less a quarter of its irrigation extraction, which is the return flow the model adds itself (47, 54, 41).
 
 
 Three more are known and not yet corrected. CoRE's ET rasters hold no data for July–August 2024 in some MWS while
@@ -2444,7 +2462,11 @@ Two sub-basins of the Ganga were fitted on the standard line: the Gomti (2,343 M
 
 *What the standard line gives.* With recharge from rain held to at most 1.2 times CGWB's block figure the fits fail: the recharge factor sits at its cap, the storage loss is too large (Gomti −10.6 mm a year against a GRACE target of +6.4; middle Ganga −22.5 against −3.4) and in the middle Ganga the prior misfit is 1.37. Letting the factor rise to 2 (`ANCHOR=none A_MAX=2`) gives the adopted fits: the factor goes to 1.9–2.0, the prior misfit falls to 0.62 and 0.68, and the storage loss to −7.8 and −16.1 mm a year. The wells barely tell the two apart (Gomti 1.50 m with districts left out in both).
 
-*Is the missing water canal seepage?* Tested in the Gomti and rejected as the explanation. CGWB's other-source recharge (canals, tanks, return flow) is already in the model at 29 mm a year, against 179 mm of rain recharge; the freed fit adds about 166 mm. Tripling other-source recharge in the 15% of MWS crossed by a canal (`CANAL_MULT=3`) adds 21 mm a year over the basin, leaves the recharge factor at 1.78–1.89 and the wells unchanged, and puts four to five times as many MWS at the surface. An independent estimate from the Minor Irrigation Census cannot be made: in 52% of the Gomti's villages the minor-irrigation area exceeds the gross irrigated area, and the canal-irrigated area it implies is no higher in canal-crossed MWS (28.7%) than elsewhere (28.9%). The canal layer carries no command area or discharge for Uttar Pradesh.
+*Is the missing water canal seepage?* In part, and the first test of it was wrong. The fits above ran with other-source recharge (canals, tanks, return flow from surface irrigation) at 25 to 30 mm a year because of a reading error in the CGWB table (§7, error 6); the corrected figure is 144 mm a year in the Gomti, 150 in the middle Ganga and 62 in the Yamuna Middle. With it, and the recharge factor still free to 2 (runs `F2`, three starts each, all inside the limits): in the Gomti the factor falls to 1.4–1.7 (rain recharge 280 mm a year, not 333; other-source 110 taken up; specific yield 0.08–0.10, not 0.11–0.12), the cost is lower than the adopted fit's (999 against 1,015) and the three starts reach the same solution, but the error in later years is larger by 0.07 m (0.03 to 0.11) and the storage loss is −8.6 mm a year; in the middle Ganga and the Yamuna Middle the factor stays at 1.9–2.0. Holding rain recharge at CGWB's figure (factor 1) now passes the limits in all three, which it did not before, but only at the edge of the storage band in the Gomti (−8.99 and −9.00 in two starts) and the Yamuna Middle (−19.99 in one start, −38.7 in the other), and no such fit predicts the wells better. So the correction makes CGWB's rain recharge admissible; it does not by itself explain why the fit prefers more. Whether the adopted fits of these sub-basins are replaced by fits on the corrected input is a decision not yet taken.
+
+*Where the canal water is put, and how much is taken up.* Three things were tried and set aside. Tripling or raising six-fold the other-source recharge of the MWS crossed by a canal line (`CANAL_MULT`) floods those MWS (88 and 245 at the surface in the Gomti) and does not move the recharge factor: the canal layer for Uttar Pradesh holds lines only, with no command area. Spreading an added amount by the district's share of surface-water irrigation (FAO's Global Map of Irrigation Areas, about 2001; `CANAL_DIST_MM`) works (2 MWS at the surface) and was what exposed the reading error, but is not needed once the table is read correctly. Other-source recharge tapers to zero as the water table rises through the top 5 m (`RO_ROOM=5`); in the Gomti this cuts 35 of the 144 mm a year, most of it in rabi. A taper of 3 m or 2 m lets 15 to 23 mm more in, most of which drains, puts more MWS at the surface (19 and 59) and fails the storage band; 5 m is kept. The Minor Irrigation Census gives no independent estimate: in 52% of the Gomti's villages its minor-irrigation area exceeds the gross irrigated area, and its flag for a major or medium command covers 4% of the Gomti's area. Pumping is no independent check either: the model's pumping is CGWB's block irrigation extraction by construction (§4.8).
+
+*Drainage against the river.* The drainage prior of these sub-basins is the model trained on Krishna gauges (§5.3), none of them on an alluvial river. For the Gomti one published record of the outlet gauge was found (Maighat, 30,437 km², daily gauging June 2009 to May 2012; Kumar et al. 2025, doi 10.15406/ijh.2025.09.00398, read from a summary of the full text and to be checked against its tables): 192 mm of flow in 2009–10, of which 16% in winter and 6% in summer; about 62 mm over November to May if a third of the post-monsoon flow is counted to November. Against that the Krishna-trained prior asks for 148 mm over the same months, the adopted fit drains 222 mm a year (more than the river's whole flow in that year), and the fits on the corrected input drain 140 to 240. Google's reanalysis (GRRR), paired by upstream area (Appendix A), gives 8 mm over November to May in the Gomti, 3.4 in the middle Ganga and 1.6 in the Yamuna Middle, and 104, 43 and 22 mm over the year: about one eighth of the measured dry-season flow in the Gomti, so it is not used as a prior there. A prior built from the Maighat flows (`98g_prior_from_flow.py`; 0.42 and 0.125 mm a day in rabi and summer, spread 1.0) lowers the recharge factor to 1.25–1.40 and drainage over November to May to 139 mm, but the November water table rises to 2.6 m (3.56 measured), the storage loss is −9.03 and later years are worse by 0.08 m (0.04 to 0.12). The model cannot at once hold the wells, the storage trend and a river flow this low: either water leaves the shallow store by a path the model does not have (use by crops and trees from a water table at 3 m, flow to deeper layers), or the drainage term should not be compared with river flow alone. Open (§9.1). No measured flow was found for the other two sub-basins.
 
 *Adopted with two stated caveats (user's decision, 31 December).* The storage trend is judged against the absolute band (target ± 15 mm a year) that applies where the target is small: Gomti −7.8 inside −9 to +21, middle Ganga −16.1 inside −18 to +12. (i) In the Gomti the sign of the trend is wrong, and in the middle Ganga the loss is several times the target. (ii) Recharge from rain at about twice CGWB's figure is unexplained; the village accounts show where it goes (in Gonda Rao, Gomti: rain 790 mm, held in soil 355, recharge 332, wells 129, drainage to the stream 249), with soil and plant use low and stream drainage high for the plain. November level at the open-well MWS: Gomti 3.74 m against 3.56 measured; middle Ganga 5.37 against 6.47. Well readings stop in 2022 in both.
 
@@ -2549,15 +2571,7 @@ The filter does not separate reservoir release from baseflow, so regulated gauge
 Baseflow indices and dry-season baseflow per gauge were first computed before the closed-station zeros were found
 (§7) and are not given here; they are to be recomputed on the screened record.
 
-**Google flood-forecasting reanalysis (GRRR).** Modelled daily flow (2015–2026) at 1,918 outlets in the Krishna; 1,854
-match an MWS on the graph within 30% of their raster catchment (`88`). At 38 CWC gauges a GRRR outlet sits within 5 km
-with a raster catchment within 25%: median ratio GRRR/CWC 0.88 for mean flow, median
-correlation of log daily flows 0.67 (the dry-season comparison is to be redone on the screened record). But at several gauges the paired outlet carries far less water than the river
-(Melaganur 0.001, Arjunwad 0.002, Yadgir 0.004 of CWC): those outlets are small HydroBASINS sub-basins beside the main
-river, and the raster check cannot tell them from the river itself. GRRR's own upstream area (HydroBASINS `UP_AREA`)
-is needed to pair outlets reliably; until then GRRR is a check only. GRRR knows no reservoirs, so it is closest to CWC
-at undammed gauges (Mahishi 0.97, Kalmane 0.82 for mean flow). Chuphal & Mishra's reconstruction (Zenodo 15637826, to
-2021) is the second independent check.
+**Google flood-forecasting reanalysis (GRRR).** Modelled daily flow (2015–2026) at 1,918 outlets in the Krishna. GRRR's outlets are HydroBASINS level-12 outlets, and each is paired to the MWS on the routing chain within 5 km whose drainage area is closest to the outlet's own upstream area (HydroBASINS `UP_AREA`; `88 --hybas`). The area read off the flow raster at the point is kept as a check only: its median ratio to the upstream area is 0.99, but it lies within 0.8–1.25 for only 1,237 of the 1,918 outlets, because the raster cannot tell a small sub-basin beside the main river from the river itself (with raster pairing the outlets paired to Melaganur, Arjunwad and Yadgir carried 0.001 to 0.004 of the river's flow; by upstream area 2.25, 1.33 and 0.98). At 41 CWC gauges an outlet sits within 5 km with a catchment within 25%: median ratio GRRR/CWC 1.10 for mean flow and 1.38 for January to May, median correlation of log daily flows 0.72. Single gauges still differ widely (Marol 8.2 times CWC), and the dry-season ratio is unstable where CWC's own dry flow is under 1 m³/s. GRRR knows no reservoirs, so it is closest at undammed gauges (Mahishi 0.97). It is a check, not a target; in the Gomti it gives about one eighth of the measured dry-season flow (§11.6). Chuphal & Mishra's reconstruction (Zenodo 15637826, to 2021) is the second independent check.
 
 **Data quality.** Daredu (Munneru) reports a mean of 1,263 m³/s from a 2,637 km² catchment, about 15 m of runoff a year;
 its record is set aside until checked. Nandre (Yerala) matches no MWS: the raster gives 3,024 km² at the gauge, the
