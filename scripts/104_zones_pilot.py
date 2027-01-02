@@ -71,7 +71,9 @@ def load_vectors(kw, bl, lines, box, m):
         ln = gpd.read_parquet(lines)
         if ln.crs is None:
             ln = ln.set_crs(4326)
-        ln = ln[ln.strahler >= int(kw["river_order"])].cx[box[0]:box[2], box[1]:box[3]]
+        ln = ln.cx[box[0] - 0.05:box[2] + 0.05, box[1] - 0.05:box[3] + 0.05]
+        G["streams"] = np.array(ln[ln.strahler >= int(kw["dist_order"])].geometry.values)
+        ln = ln[ln.strahler >= int(kw["river_order"])]
         parts.append(ln.to_crs(utm).buffer(float(kw["river_m"])))
     else:
         print("no drainage lines: big rivers are not set aside", flush=True)
@@ -92,6 +94,31 @@ def landform(tr, h, w, bb):
         a = warped(path, tr, h, w, Resampling.nearest)
         out = np.where(out == 0, a, out)
     return out
+
+
+def stream_distance(win, tr, h, w, halo=256):
+    """metres to the nearest drainage line of order >= dist_order, measured here from the lines themselves (2 Jan 2027:
+    the pan-India 'distance to nearest drainage' raster gave over 1 km where lines lie 100-200 m apart, so it measures
+    something else). The lines are burnt into the window plus a halo of 256 pixels and the distance is taken on the
+    grid; beyond the halo (about 2.5 km) the distance is capped. One pixel is 8.983e-5 degrees: about 9.9 m north-south
+    and 9.9 m x cos(latitude) east-west, allowed for by the sampling of the transform."""
+    from scipy.ndimage import distance_transform_edt
+    from shapely.geometry import box as sbox
+    if G.get("stree") is None:
+        return np.full((h, w), np.nan, "float32")
+    H, W = h + 2 * halo, w + 2 * halo
+    tr2 = tr * tr.translation(-halo, -halo)
+    x0, y1 = tr2 * (0, 0)
+    x1, y0 = tr2 * (W, H)
+    ix = G["stree"].query(sbox(x0, y0, x1, y1))
+    if len(ix) == 0:
+        return np.full((h, w), halo * 9.9, "float32")
+    m = features.rasterize((G["streams"][i] for i in ix), out_shape=(H, W), transform=tr2, fill=0, dtype="uint8", all_touched=True)
+    lat = 0.5 * (y0 + y1)
+    dy = abs(tr.e) * 110574.0
+    dx = abs(tr.a) * 111320.0 * np.cos(np.radians(lat))
+    d = distance_transform_edt(m == 0, sampling=(dy, dx))
+    return d[halo:halo + h, halo:halo + w].astype("float32")
 
 
 def warped(path, tr, h, w, how):
@@ -124,7 +151,7 @@ def tile(win):
     crop = ncrop >= most
     slope = warped(bl / "slope_percentage" / "slope_percentage.tif", tr, h, w, Resampling.bilinear)
     land = landform(tr, h, w, bb)
-    dist = warped(bl / "Pan_India_distance_to_nearest_drainage.tif", tr, h, w, Resampling.bilinear)
+    dist = stream_distance(win, tr, h, w)
     sink = warped(bl / "Pan_India_natural_depression.tif", tr, h, w, Resampling.bilinear)
     wi = G["wtree"].query(tb)
     aside = features.rasterize((G["wgeom"][i] for i in wi), out_shape=(h, w), transform=tr, fill=0, dtype="uint8").astype(bool) \
@@ -177,7 +204,7 @@ def main():
 
 
 def run_one(root, args):
-    kw = dict(most=5, few=2, slope=15, canal_m=1000, wb_ha=1, wb_m=200, big_ha=50, big_m=1000, river_order=5, river_m=500, procs=10,
+    kw = dict(most=5, few=2, slope=15, canal_m=1000, wb_ha=1, wb_m=200, big_ha=50, big_m=1000, river_order=5, river_m=500, dist_order=3, procs=10,
               bl="/mnt/act4d/core_stack_data/base_layers", lines=str(root.parent.parent.parent / "useful-water-datasets" / "out" / "assets" / "drainage_lines" / "basin_04" / "lines.parquet"))
     kw.update(args)
     sub, run = kw["sub"], kw["run"]
@@ -203,7 +230,7 @@ def run_one(root, args):
             lf.append((f, tuple(src.bounds)))
     print(f"landform tiles: {len(lf)} in {ld.name}", flush=True)
     G.update(kw=kw, bl=bl, landform=lf, mgeom=np.array(m.geometry.values), midx=m.idx.values, mtree=STRtree(m.geometry.values),
-             wgeom=water, wtree=STRtree(water))
+             wgeom=water, wtree=STRtree(water), stree=STRtree(G["streams"]) if G.get("streams") is not None else None)
     full = from_bounds(*box, transform=T0).round_offsets().round_lengths()
     c0, r0, W, H = int(full.col_off), int(full.row_off), int(full.width), int(full.height)
     tr_full = wtransform(full, T0)
@@ -247,14 +274,14 @@ def run_one(root, args):
 
     L = [f"Zones pilot, {sub}, model run {run}; rules: most {kw['most']} of 9 years, few {kw['few']}, slope {kw['slope']}%, "
          f"canal {kw['canal_m']} m, water bodies {kw['wb_ha']} ha / {kw['wb_m']} m and {kw['big_ha']} ha / {kw['big_m']} m, "
-         f"rivers of order {kw['river_order']} / {kw['river_m']} m", ""]
+         f"rivers of order {kw['river_order']} / {kw['river_m']} m; distance to streams of order {kw['dist_order']} or more, from the lines", ""]
     tot = t[[f"n{k}" for k in range(1, 7)]].sum()
     nm = {1: "high runoff", 2: "seasonal (kharif only)", 3: "mixed", 4: "perennial (dry-season crops)", 5: "cropped, set aside (outside water)", 6: "other"}
     L.append("Share of the sub-basin by zone:")
     L += [f"  {nm[k]:38s} {100 * tot[f'n{k}'] / tot.sum():5.1f} %" for k in range(1, 7)]
     ok = t[(t.n2 >= 200) & (t.n4 >= 200)]
     L += ["", f"(a) Is perennial land lower down than seasonal land? Within the same MWS ({len(ok)} MWS with at least 2 ha of each):"]
-    for q, lab in (("dist", "distance to the nearest drainage line, m"), ("valley", "share on valley landforms"), ("sink", "sink depth"), ("slope", "slope, %")):
+    for q, lab in (("dist", f"distance to the nearest stream of order {kw['dist_order']} or more, m"), ("valley", "share on valley landforms"), ("sink", "sink depth"), ("slope", "slope, %")):
         d = ok[f"{q}_per"] - ok[f"{q}_seas"]
         L.append(f"  {lab:44s} perennial {ok[f'{q}_per'].median():8.3f}  seasonal {ok[f'{q}_seas'].median():8.3f}  "
                  f"perennial lower in {100 * (d < 0).mean():.0f}% of MWS")
