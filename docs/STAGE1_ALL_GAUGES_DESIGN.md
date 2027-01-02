@@ -61,10 +61,11 @@ closed-station zeros treated as missing. Increments between gauges (`--increment
 - *Stage 1 of the Krishna fits changes.* It must not, unless adopted on purpose: the Krishna-only file stays the
   default input of the Krishna, Bhima and Tungabhadra fits until a refit is approved.
 
-## Decisions needed before step 5
+## Decisions (user, 2 January 2027, 18:46)
 
-- Whether a better leave-one-basin-out score is enough to refit all nine sub-basins, or only those outside the
-  Krishna.
-- Whether CAMELS-IND catchments outside the five basins (for example in the Ganga plain, if any pass the screens)
-  may train the prior, given that their rain and runoff inputs would have to be built from CoRE for catchments
-  the project has no MWS graph for.
+- **All nine sub-basins are refitted if the new prior is adopted, the Krishna ones included,** for consistency: one
+  prior, built one way, behind every tab. The last "what could go wrong" point therefore applies only until
+  adoption: the Krishna-only file stays the default until the scores of step 4 are reported.
+- **CAMELS-IND catchments outside the five basins may train the prior where needed** (above all alluvial ones). The
+  MWS connectivity graph exists for all of India, so their catchments and inputs are built the same way as
+  elsewhere; what has to be fetched for them is CoRE's fortnightly hydrology for the MWS of each catchment.
