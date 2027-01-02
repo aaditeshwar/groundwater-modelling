@@ -824,7 +824,7 @@ def gaugemap(k, h):
         if unv:
             parts_alt.append('%s could not be verified (light blue plus signs)' % num(unv))
             parts.append('%s could not be verified, because there is no long record to check the flow against or the catchment differs from the official one' % num(unv))
-        return ('Map of the %s basin with its main rivers and %d river gauges: %s; %d lie below dams (yellow triangles) and %d were not used (grey crosses).' % (river, n, '; '.join(parts_alt), dams, rest),
+        return ('Map of the %s basin with its main rivers and %d river gauges: %s; %d lie below dams (yellow triangles) and %d %s not used (grey cross%s).' % (river, n, '; '.join(parts_alt), dams, rest, 'was' if rest == 1 else 'were', '' if rest == 1 else 'es'),
                 'How fast groundwater drains to rivers cannot be seen in wells; the model learnt it from 18 river gauges of the Krishna basin and uses that rule here. '
                 'No gauge of the %s basin was used to fit the model. Of its %d gauges, %s. %d lie below dams, where the flow is set by releases and not by the ground. '
                 'The daily flows here are worked out from automatic water-level readings and are less reliable than the hand-measured flows of the Krishna.'
