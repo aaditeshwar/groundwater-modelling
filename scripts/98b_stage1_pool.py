@@ -13,7 +13,8 @@ The model is 98_stage1.py's: ridge regression on standardised features, alpha ch
 
 Usage : python scripts/98b_stage1_pool.py tables=<a.csv,b.csv,...> [extra=<csv with gauge + feature columns>]
             [add=<extra columns to use, comma separated>] [drop=<base features to leave out>] [ref=04]
-            [kind=whole] [max_dams=0.8] [out=<csv of per-row predictions>]
+            [kind=whole] [max_dams=0.8] [exclude=<basin:gauge,...>] [only=<basin:gauge,...>]
+            [out=<csv of per-row predictions>]
 Input : training tables (gauge, kind, wy, s, y, wb0, wb1, wb2, p0, log_area, dams, [ddens], s_K, s_R, s_Z, basin).
 Output: printed scores; with out=, every gauge-season with its left-out predictions (lobo, logo, ref).
 """
@@ -23,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 A = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-ALPHAS = [0.1, 1.0, 3.0, 10.0, 30.0, 100.0]
+ALPHAS = [0.1, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0]
 BASE = ["wb0", "wb1", "wb2", "p0", "log_area", "dams", "ddens", "s_R", "s_Z"]
 
 
@@ -77,6 +78,15 @@ def main():
     T = pd.concat([pd.read_csv(f, dtype={"basin": str}) for f in A["tables"].split(",")], ignore_index=True)
     T = T[(T.kind == A.get("kind", "whole")) & (T.dams <= float(A.get("max_dams", "0.8")))].copy()
     T["gauge"] = T.basin + ":" + T.gauge.astype(str)
+    # exclude=<basin:gauge,...> leaves gauges out; only=<basin:gauge,...> keeps just those gauges in the basins it
+    # names (other basins stay whole). Why: the GUARDIAN discharges (rating curve on telemetry level; basins 03, 05,
+    # 08, 13) are grossly wrong at some stations (all three Tapi gauges: several times the rain), 2 Jan 2027.
+    ex = set(x for x in A.get("exclude", "").split(",") if x)
+    on = set(x for x in A.get("only", "").split(",") if x)
+    onb = {x.split(":")[0] for x in on}
+    keep = ~T.gauge.isin(ex) & (~T.basin.isin(onb) | T.gauge.isin(on))
+    print(f"gauges left out by exclude=/only=: {sorted(set(T.gauge[~keep]))}")
+    T = T[keep].copy()
     feats = [c for c in BASE if c in T and T[c].notna().all() and c not in A.get("drop", "").split(",")]
     if A.get("extra"):
         E = pd.read_csv(A["extra"])
