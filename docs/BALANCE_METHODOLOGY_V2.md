@@ -477,6 +477,34 @@ dry-season median cannot be compared by ratio; and none is alluvial, so nothing 
 Gomti or the middle Ganga. Rock shares as features were not tried: 31 usable gauges in four basins cannot separate
 rock from basin.
 
+*A prior from gauges across India* (`106`, `106b`, 3 January 2027; under test, not yet used in any fit). CAMELS-IND
+holds observed daily flow (CWC, 1980 to 2020), boundaries and attributes for 242 catchments. On the MWS map 234 of
+them have an area within 0.8 to 1.25 of CWC's (median ratio 0.98). Their overlap with CoRE's hydrology, which starts
+in July 2017, is 141 gauge-seasons at 85 gauges: too little to learn from. The dataset's own catchment-mean rain
+(the IMD grid, the product the fits use) gives instead 16,092 gauge-seasons at 234 gauges in 15 basins for 1981 to
+2018. Models were scored by leaving each basin out in turn (error in log units, skill against the seasonal mean of
+the other basins):
+
+| Model, features | Error | Skill |
+|---|---|---|
+| Ridge: rain of the season and of the two before, area, season | 1.13 | 0.37 |
+| Ridge: the same with GLEAM rain minus ET | 1.09 | 0.41 |
+| Ridge: rain and rock shares | 1.15 | 0.34 |
+| Ridge: rain, rock, soil, terrain, dam storage | 1.08 | 0.42 |
+| Boosted trees: rain only | 1.03 | 0.48 |
+| Boosted trees: rain and all attributes | 0.94 | 0.56 |
+
+On the same rows outside the Krishna, a ridge trained on the Krishna's 41 gauges alone (today's kind of prior) has an
+error of 1.18 and a skill of 0.31, against 0.93 and 0.57 for the pooled trees. The gain is largest in the monsoon
+(0.77 against 1.33), clear in winter (0.90 against 1.03) and small in summer (1.11 against 1.17), when flows are
+lowest and most often regulated. Trained on all gauges with dam storage as a feature, the trees do as well on the 60
+gauges with little storage (1.02) and lose little when storage is set to zero at prediction (0.96 over all), which
+is how a node of the model would be treated. An ET term adds little, so the prior can rest on IMD rain alone and
+needs no second ET or runoff product. What remains before it can replace the Krishna prior: the attributes must be
+computed for the model's nodes from layers that exist for every MWS (the CAMELS-IND attributes exist only for its
+own catchments), the gauges with implausible flow must be screened, and no catchment of the Ganga plain is among
+the 234.
+
 ### 5.4 The yearly storage change from satellite gravimetry
 
 *What is compared.* GRACE and GRACE Follow-On (JPL mascon solution RL06.3; each MWS takes the 0.5° cell that holds
