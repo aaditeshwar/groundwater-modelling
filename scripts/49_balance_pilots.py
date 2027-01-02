@@ -205,6 +205,12 @@ CANAL_MULT = float(os.environ.get("CANAL_MULT", "1") or 1)
 # With "skip" a block-year with a blank non-monsoon figure is left out of the mean, so the years that have both
 # figures decide. WHY a switch: the published fits were made with the old reading and must stay reproducible.
 RO_NM_BLANK = os.environ.get("RO_NM_BLANK", "zero")
+# CGWB_SPLIT=merge (2 Jan 2027; default "" = as before). In the parsed tables of Chhattisgarh (2024, 2025) and of 26
+# Karnataka blocks (2024) a block sits on two rows, recharge on one and extraction on the other. The return flow from
+# groundwater irrigation (RET_GW_CGWB x irrigation extraction) was then not taken off the row that carries the
+# other-source recharge, which is too high by about 20 mm a year in the upper Mahanadi (98 against 78). With "merge"
+# the blank extraction of a row is filled from the block's other row of the same state and year.
+CGWB_SPLIT = os.environ.get("CGWB_SPLIT", "")
 CANAL_DIST_MM = float(os.environ.get("CANAL_DIST_MM", "0") or 0)
 CANAL_DIST_FILE = os.environ.get("CANAL_DIST_FILE", "") or str(I / "gmia_sw_share_mws.csv")
 # JALDOOT=w: add clean Jaldoot May->Oct changes (74) as extra observations, each counting w (0 = off); only states
@@ -583,7 +589,15 @@ def cgwb_other_recharge(uids):
     area = table_area(c)
     om = c.rech_other_monsoon / area * 1000
     on = c.rech_other_nonmonsoon.fillna(0) / area * 1000
-    irr = c.extraction_irr.fillna(0) / area * 1000
+    ir = c.extraction_irr
+    if CGWB_SPLIT == "merge":
+        keys = ([c.state.astype(str).str.lower().str.strip()] if "state" in c else []) + [c.u, c.year]
+        fill = ir.groupby(keys).transform("max")
+        n = int((ir.isna() & fill.notna() & c.rech_other_monsoon.notna() & c.year.isin([2023, 2024, 2025])).sum())
+        ir = ir.where(ir.notna(), fill)
+        print(f"CGWB_SPLIT=merge: irrigation extraction taken from the block's other row of the same year for {n} "
+              f"block-years that carry recharge on one row and extraction on another")
+    irr = ir.fillna(0) / area * 1000
     tot = (om + on)
     keep = (tot - RET_GW_CGWB * irr).clip(lower=0)
     frac = (keep / tot.where(tot > 0)).fillna(0)
