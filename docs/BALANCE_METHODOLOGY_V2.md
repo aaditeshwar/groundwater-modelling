@@ -578,6 +578,15 @@ ranges carry almost no uncertainty from those weights: pumping is the official b
 and its error is an input error, outside these ranges. And the deep-store range in the upper Bhima is still tight
 (0.6 m at the example MWS). The large unchecked widths in the first column were the artefact, not information.
 
+*The middle values move too.* A what-if answer (U3 to U6) is quoted as the middle of the 40 sets, not as the best
+fit's own value, so removing the runaway sets also moved the quoted numbers, mostly downwards. At the example MWS:
+textile unit, fall at borewells after 24 years, upper Bhima 4.47 → 3.85 m, upper Tapi 5.05 → 4.24 m (open wells
+4.20 → 2.35 m), upper Tungabhadra 1.44 → 1.33 m, Wainganga 5.54 → 5.67 m; sugarcane, fall at borewells, upper Tapi
+2.45 → 1.57 m; fall after three droughts, upper Bhima 0.37 → 0.20 m, upper Tapi 0.12 → 0.03 m. The Gomti and the
+middle Ganga change by a few centimetres. Several sanity rules that had fired on "sets differ by more than twice
+the answer" no longer fire, which lifts the droughts card of the upper Tungabhadra example from "read the pattern"
+to "use with care".
+
 ### 5.8 Yardsticks and corrections on top (not balance terms)
 
 - *The seasonal mean:* the mean change of the season and store in the other districts (or the earlier years), with
