@@ -48,6 +48,29 @@ For river-flow questions in the Western Ghats of the upper Tungabhadra read `TUU
 | `UGO_F4_1..2` | the same on the two-store line | pass; 76–81 MWS at the surface (163), districts left out 1.92 m (1.82) |
 | `GOM/UGO/YAM_F1_1..2`, `UGO_F3_1..2` | `A_MAX=1.0` (rain recharge at CGWB's figure) | pass only at the edge of the storage band in the Gomti and Yamuna Middle (one Yamuna start fails); two-store middle Ganga fails by 0.05–0.2 |
 | `GOM/UGO/YAM_I1_1` | `A_MAX=1.3` (Gomti), `1.4` | factor at its cap; Gomti fails the band by 0.01 |
+
+**Adopted on 2 January 2027** (user: refit on the corrected official table, even if a little worse on wells). These
+replace the main fits of the table above for the Gomti, middle Ganga, Yamuna Middle and upper Mahanadi.
+
+| Sub-basin | Main fit | Switch on top of the earlier main fit | Second start | Family | Published |
+|---|---|---|---|---|---|
+| Gomti | `GOM_F2_2` (one store) | `RO_NM_BLANK=skip` | `GOM_F2_1` | `GOM_Fe2`, `GOM_Ff2` | tab rebuilt |
+| Middle Ganga | `UGO_F4_1` (two stores) | `RO_NM_BLANK=skip` | `UGO_F4_2` | `UGO_Fg5`, `UGO_Fs5` | tab rebuilt; borewell answers withheld (unseen-borewell skill −0.15) |
+| Yamuna Middle | `YAM_F2_1` (one store) | `RO_NM_BLANK=skip` | `YAM_F2_3` | `YAM_Fh1` | not published: deep tube wells 13 m against 30 m measured |
+| Upper Mahanadi | `MAU_T1_2` | `CGWB_SPLIT=merge` | `MAU_T1_3` | `MAU_Pf3` (`MAU_Pe3` stopped at its evaluation cap, left out) | tab rebuilt |
+
+**Ranges (the 40 parameter sets), 2 January 2027.** Every run made before this date drew its sets without checking
+them against the wells (methodology §5.7). To remake the sets of a finished run without refitting:
+
+```
+python scripts/94_run_variant.py <RUN> REDRAW=1 DRAW_CHECK=0.95 DRAW_CAP=1
+```
+
+then rerun U1, U2 and the `sets=40` queries, the sanity rules and the card facts, and repack
+(`98p_pack_stage.py ... out=<new name>`). State of the run folders on 2 January, 16:40: `UGO_F4_1`, `BHU_B10_3`,
+`WEI_A2_2` hold cap-and-check sets; `KRU_F1_3`, `TUU_T10_1`, `TAU_U4_3`, `CAU_E2_2`, `YAM_F2_1`, `MAU_T1_2` hold
+check-alone sets (too narrow, not adopted); the original sets are beside them as `*.before_drawcheck`. The published
+tabs of the middle Ganga and the Mahanadi were built on check-alone sets; the seven older tabs on the original sets.
 | `GOM/UGO/YAM_G1_1`, `G2_1` | `A_MAX=1.0 RO_ROOM=3`, `2` | set aside: more MWS at the surface, storage band fails in the Gomti and Yamuna Middle |
 | `GOM_H1_1`, `H2_1` | `STAGE1=stage1_prior_GOM_maighat.csv STAGE1_SIGMA=1.0` (drainage prior from the Maighat record), factor free and 1 | factor 1.25–1.40 when free; November level too shallow (2.6 m), later years 0.08 m worse |
 | `GOM/UGO/YAM_E1_1`, `E2_1` (before the correction) | `A_MAX=1.0 CANAL_DIST_MM=60`, `120` (canal recharge spread by FAO district surface-water share) | 120 passes in all three; superseded by the corrected table |
