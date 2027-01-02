@@ -2077,9 +2077,14 @@ script groups them as the CoRE backend does (valley 1, 2, 4, 9; plain 5; sloping
 
 *Distance to a stream* is measured from the drainage lines themselves (lines of Strahler order 3 or more, burnt
 into the 10 m grid with a margin of 2.5 km, then the distance on the grid). The pan-India "distance to nearest
-drainage" raster of the base layers was used first and set aside: it holds the distance to the nearest drainage
-*upstream* of the pixel, which is what it was built for, whereas this check needs the distance to the stream the
-land drains *towards*. It is not a fault of the layer. The first figures quoted from it (320 m against 549 m in the
+drainage" raster of the base layers was used first and set aside: by the CoRE team's description it holds the
+distance to the nearest drainage *upstream* of the pixel, whereas this check needs the distance to the stream the
+land drains *towards*. It is not a fault of the layer. A test in one 20 km window of the upper Bhima agrees with
+that description as far as it goes: the raster's zero pixels are the drainage lines of all orders (this check uses
+order 3 and above), and its values match the straight distance to the nearest drainage pixel that lies *higher*
+than the pixel (rank correlation 0.86, median ratio 1.00, 60% within a quarter), against 0.76 and a ratio of 2.4
+for the plain nearest one. The file carries no note on how it was made, so the exact rule is the CoRE team's to
+confirm. The first figures quoted from it (320 m against 549 m in the
 upper Bhima) answered a different question and are void.
 
 *Result, nine sub-basins* (2 January 2027; shares in % of the sub-basin).
