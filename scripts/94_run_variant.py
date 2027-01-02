@@ -9,6 +9,10 @@ copy of data/processed, so variants run side by side. The defaults are the curre
 VAR=value pairs go on top. The run's output goes to <folder>/run.log and to this process's output. A value may name a
 file in another variant's folder as var:<NAME>/<path>, resolved against $VARIANTS_DIR, or in the main repo's gw-var
 as main:<NAME>/<path> (e.g. TRANSFER_FROM=main:B4/data/processed).
+
+    python3 scripts/94_run_variant.py <NAME> REDRAW=1 DRAW_CHECK=0.95
+remakes the parameter draws and intervals of the finished run <NAME> from its saved fit (no fitting, nothing copied;
+its switches are read from switches.json; output to <folder>/redraw.log).
 """
 import os
 import shutil
@@ -39,6 +43,31 @@ def main():
     name = sys.argv[1]
     vd = Path(os.environ.get("VARIANTS_DIR") or ROOT.parent / "gw-var")
     d = vd / name
+    import json
+    extra = dict(kv.split("=", 1) for kv in sys.argv[2:] if "=" in kv)
+    if extra.get("REDRAW"):
+        # REDRAW=1 (2027-01-02): an existing run's parameter draws and intervals are remade from its saved fit (53).
+        # Nothing is copied or linked, switches.json is read and not rewritten, and the output goes to redraw.log.
+        # The run's own switches come first, then the ones given here (REDRAW, DRAW_CHECK). The defaults are today's:
+        # for a run made before a default changed, give the old value here.
+        if not (d / "switches.json").exists():
+            sys.exit(f"{d}/switches.json not found: REDRAW needs a finished run")
+        own = json.loads((d / "switches.json").read_text())
+        env = dict(os.environ, **DEFAULTS)
+        for k, v in {**own, **extra}.items():
+            env[k] = resolve(v, vd)
+        print(f"redraw of {name} in {d}; the run's switches {own}; on top {extra}", flush=True)
+        with open(d / "redraw.log", "w") as log:
+            p = subprocess.Popen([sys.executable, "scripts/53_joint_wells.py", "."], cwd=d, env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in p.stdout:
+                log.write(line)
+                log.flush()
+                sys.stdout.write(line)
+                sys.stdout.flush()
+            rc = p.wait()
+        print(f"redraw of {name} finished, exit {rc}", flush=True)
+        sys.exit(rc)
     if d.exists():
         sys.exit(f"{d} exists already: pick another name")
     (d / "data" / "processed").mkdir(parents=True)
@@ -52,8 +81,7 @@ def main():
         k, v = kv.split("=", 1)
         env[k] = resolve(v, vd)
     print(f"variant {name} in {d}; switches on top of CLOSED5: {sys.argv[2:]}", flush=True)
-    import json
-    (d / "switches.json").write_text(json.dumps(dict(kv.split("=", 1) for kv in sys.argv[2:] if "=" in kv), indent=1))
+    (d / "switches.json").write_text(json.dumps(extra, indent=1))
     with open(d / "run.log", "w") as log:
         p = subprocess.Popen([sys.executable, "scripts/53_joint_wells.py", "."], cwd=d, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
