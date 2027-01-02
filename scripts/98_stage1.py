@@ -171,6 +171,9 @@ def main():
                     "extrapolated to over 1,000 mm of baseflow a season, more than the rain; such values are not a prior")
     ap.add_argument("--increments", action="store_true", help="gauges with gauges upstream: fit what the catchment "
                     "between them adds (plan A8)")
+    ap.add_argument("--links", default="", help="the connectivity table to use (default <root>/data/interim/"
+                    "mws_connectivity.csv.gz); 2 Jan 2027: the main repo's copy is older than the clones' and cuts "
+                    "Krishna gauge catchments to a tenth of their area")
     ap.add_argument("--train-table", default="", help="write the training table (one row per gauge-season: target, "
                     "features, catchment area, dam share, basin) to this csv, and beside it <name>_catch.csv.gz with "
                     "the MWS of each training catchment (2 Jan 2027: for pooling basins and adding catchment features "
@@ -229,7 +232,7 @@ def main():
         if parts:
             dd = pd.concat(parts).drop_duplicates("mws_id").set_index("mws_id").iloc[:, 0]
             print(f"drainage density for {len(dd)} MWS", flush=True)
-    links = pd.read_csv(I / "mws_connectivity.csv.gz", dtype=str, usecols=["uid", "downstream"]).fillna("")
+    links = pd.read_csv(a.links or (I / "mws_connectivity.csv.gz"), dtype=str, usecols=["uid", "downstream"]).fillna("")
     up = upsets(links)
     if not a.load_model:
         # targets
@@ -302,7 +305,8 @@ def main():
         for k in range(3):
             T[f"s_{SEAS[k]}"] = (T.s == k).astype(float)
         if a.train_table:
-            T.assign(basin=a.basin, area_km2=T.gauge.map(lambda g: catch[g][1])).to_csv(a.train_table, index=False)
+            T.assign(basin=a.basin, area_km2=T.gauge.map(lambda g: catch[g][1]),
+                     mws_km2=T.gauge.map(lambda g: area.reindex(list(catch[g][0])).fillna(0).sum() / 100.0)).to_csv(a.train_table, index=False)
             pd.DataFrame([(g, u) for g in sorted(set(T.gauge)) for u in sorted(catch[g][0])], columns=["gauge", "uid"]).assign(
                 area_ha=lambda d: d.uid.map(area).values).to_csv(a.train_table.replace(".csv", "_catch.csv.gz"), index=False)
             print(f"training table written: {a.train_table}", flush=True)
