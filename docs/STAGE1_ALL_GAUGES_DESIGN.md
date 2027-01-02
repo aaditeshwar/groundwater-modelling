@@ -69,3 +69,36 @@ closed-station zeros treated as missing. Increments between gauges (`--increment
 - **CAMELS-IND catchments outside the five basins may train the prior where needed** (above all alluvial ones). The
   MWS connectivity graph exists for all of India, so their catchments and inputs are built the same way as
   elsewhere; what has to be fetched for them is CoRE's fortnightly hydrology for the MWS of each catchment.
+
+## Step 1, first count (2 January 2027, read-only)
+
+Project gauge tables (`basin_<code>_gauges_mws.csv`, yearly baseflow from script 87):
+
+| Basin | Gauges | At most 31% above dams | Water years of flow |
+|---|---|---|---|
+| Godavari (03) | 30 | 3 | 2019–2024 |
+| Krishna (04) | 59 | 11 | 2014–2024 |
+| Cauvery (05) | 18 | 6 | 2019–2024 |
+| Mahanadi (08) | 22 | 6 | 2019–2024 |
+| Tapi (13) | 7 | 3 | 2019–2024 |
+| Ganga (2A) | 567 | 397 | no flow (not published) |
+
+So 29 gauges pass the dam screen across five basins, against 11 in the Krishna alone, before the screens on days
+measured and closed stations. The Ganga has stations on the graph and no flow at any of them.
+
+CAMELS-IND (242 catchments with sufficient streamflow; daily flow 1980 to 2020): 16 have unconsolidated sediment as
+their main geology class. **None is in the Ganga basin.** They lie in the Godavari, Subernarekha,
+Brahmani-Baitarani, Mahi, Sabarmati, Narmada, Tapi and the coastal rivers. Their observations stop by March 2019
+in all but a few days: nine have 85% or more of water year 2017, none reaches 77% of 2018. The model's inputs start
+in 2017, so **these catchments give at most one usable year each**. Their geology fractions are coarse (halves and
+quarters), and two of them (Ayilam, Yennehole) have a porosity of 0.01, which is not loose sediment: the class has
+to be checked against the aquifer layer before any is called alluvial.
+
+What this means for the design:
+
+- The all-basin prior with rock shares is worth building for hard rock: the gauge count nearly triples and four
+  basins can be left out in turn.
+- For alluvium, point 1 of "Why" stays unsolved by gauges. At best a handful of small sediment catchments outside
+  the Ganga plain, one year each, and only if the aquifer layer confirms them. That cannot carry a prior for the
+  Gomti or the middle Ganga. Their drainage needs another line of evidence (published dry-season flows such as the
+  Gomti at Maighat used as a direct check, or the river-stage stations through the dry season).
