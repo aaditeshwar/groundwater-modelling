@@ -641,6 +641,7 @@ def resid(z, D, ob, A):
 START_SEED = _os.environ.get("START_SEED", "")
 START_SD = float(_os.environ.get("START_SD", "0.3") or 0.3)
 MAX_NFEV = int(_os.environ.get("MAX_NFEV", "0") or 0)
+DRAW_CAP = _os.environ.get("DRAW_CAP", "") not in ("", "0")  # no parameter drawn wider than its prior; pumping weights on their own scale
 DRAW_CHECK = float(_os.environ.get("DRAW_CHECK", "0") or 0)  # 0.95: parameter draws are kept only if they fit within the noise allowance (intervals())
 
 
@@ -733,7 +734,36 @@ def intervals(D, z, ob, A, n_draw=40, seed=1):
     s2 = float(np.sum(f0[:nobs] ** 2) / max(nobs - len(z), 1))
     cov = np.linalg.pinv(J.T @ J) * s2
     rng = np.random.default_rng(seed)
-    draws = rng.multivariate_normal(z, cov, size=n_draw, check_valid="ignore")
+    shape = lambda d: d
+    if DRAW_CAP:
+        # DRAW_CAP=1 (2027-01-02, default off; meant to go with DRAW_CHECK). The check alone had to narrow the whole
+        # proposal until enough draws passed (KRU_F1_3: to 3% of its width), which also squeezed the parameters the
+        # wells do constrain. The fault sits in a few coordinates only, so those are mended instead:
+        # (1) no parameter is drawn wider than its prior (a posterior cannot be wider than its prior in the linear
+        #     picture; a wider spread is the flat-transform artefact): rows and columns of the covariance are scaled;
+        # (2) a pumping weight is drawn on its own scale, not the logit scale: the draw's standardised deviate times
+        #     the smaller of its linear spread and its prior spread, added to the fitted weight.
+        sd0 = np.sqrt(np.clip(np.diag(cov), 1e-300, None))
+        nkc = getattr(D, "n_kc", 0)
+        nk = len(z) - D.n_phys - D.n_lam
+        cap = np.concatenate([np.asarray(D.zsig, float), np.full(D.n_lam, np.inf), np.full(min(nkc, nk), 0.5),
+                              np.full(max(nk - nkc, 0), K_RE_SD)])
+        f = np.minimum(1.0, cap / sd0)
+        cov = cov * f[:, None] * f[None, :]
+        sd1 = sd0 * f
+        il = np.arange(D.n_phys, D.n_phys + D.n_lam)
+        lam_fit = j52.LMAX / (1 + np.exp(-z[il]))
+        sd_nat = np.minimum(sd1[il] * lam_fit * (1 - lam_fit / j52.LMAX), np.array([j52.sd_l(k) for k, _ in D.lab]))
+        print(f"draw cap: {int((f < 1).sum())} of {len(z)} parameters drawn no wider than their prior; pumping weights "
+              f"drawn on their own scale (spread {sd_nat.min():.3f} to {sd_nat.max():.3f})", flush=True)
+
+        def shape(d):
+            d = np.array(d, float)
+            u = (d[:, il] - z[il]) / np.maximum(sd1[il], 1e-12)
+            q = np.clip((lam_fit + u * sd_nat) / j52.LMAX, 1e-6, 1 - 1e-6)
+            d[:, il] = np.log(q / (1 - q))
+            return d
+    draws = shape(rng.multivariate_normal(z, cov, size=n_draw, check_valid="ignore"))
     if DRAW_CHECK > 0:
         # DRAW_CHECK=0.95 (2027-01-02, default off). The normal above is the linear picture of the fit. Where a
         # parameter sits on the flat end of its transform (a pumping weight fitted at ~0 on the logit scale) the
@@ -758,7 +788,7 @@ def intervals(D, z, ob, A, n_draw=40, seed=1):
             if len(kept) < n_draw:
                 if len(kept) - ok0 < max(len(pool) // 4, 1):
                     scale *= 0.5
-                pool = rng.multivariate_normal(z, cov * scale ** 2, size=n_draw, check_valid="ignore")
+                pool = shape(rng.multivariate_normal(z, cov * scale ** 2, size=n_draw, check_valid="ignore"))
         print(f"draw check {DRAW_CHECK}: {len(kept)} of {tried} draws kept (allowance {lim - float(np.sum(f0 ** 2)):.1f} "
               f"on a sum of squares of {float(np.sum(f0 ** 2)):.1f}); proposal scale {scale:g}", flush=True)
         if len(kept) < n_draw:  # the queries expect n_draw sets: the fit itself fills what is missing (no spread added)
